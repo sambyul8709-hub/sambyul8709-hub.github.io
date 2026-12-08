@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>설치형 웹앱</title>
+<meta name="theme-color" content="#2b2b2b">
+<style>
+  :root{
+    --paper:#f6f5f1; --card:#ffffff; --ink:#1d1d1d; --muted:#6f6f6f; --line:#e6e3dc;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --paper:#141414; --card:#1e1e1e; --ink:#f2f2f2; --muted:#a5a5a5; --line:#2f2f2f; }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; background:var(--paper); color:var(--ink);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    display:flex; align-items:center; justify-content:center; padding:28px 18px;
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap{ width:100%; max-width:520px; }
+  h1{ font-size:20px; font-weight:900; letter-spacing:-.02em; margin:0 0 6px; }
+  .sub{ font-size:13.5px; color:var(--muted); margin:0 0 18px; line-height:1.55; }
+  .list{ display:flex; flex-direction:column; gap:12px; }
+  a.card{
+    display:flex; align-items:center; gap:14px; text-decoration:none; color:inherit;
+    background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px;
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  a.card:hover{ transform:translateY(-1px); box-shadow:0 8px 22px rgba(0,0,0,.07); }
+  a.card img{ width:52px; height:52px; border-radius:13px; flex:0 0 auto; }
+  .t{ font-weight:900; font-size:16px; letter-spacing:-.01em; }
+  .d{ font-size:12.5px; color:var(--muted); margin-top:3px; line-height:1.5; }
+  .foot{ margin:20px 0 0; font-size:12px; color:var(--muted); line-height:1.6; }
+  code{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>설치형 웹앱</h1>
+  <p class="sub">아래 앱을 열고 브라우저 메뉴에서 <b>홈 화면에 추가</b>·<b>앱 설치</b>를 누르면 앱처럼 쓸 수 있어요.</p>
+  <div class="list">
+    <a class="card" href="./class-journal/">
+      <img src="./class-journal/icon-192.png" alt="" width="52" height="52">
+      <div>
+        <div class="t">학급일지</div>
+        <div class="d">출결·학급화폐·루틴·업무참고를 구글 시트와 맞춰 쓰는 교실 기록장</div>
+      </div>
+    </a>
+    <a class="card" href="./bookshelf/">
+      <img src="./bookshelf/icon-192.png" alt="" width="52" height="52">
+      <div>
+        <div class="t">내 책장</div>
+        <div class="d">읽은 책과 읽을 책을 꽂아 두는 나만의 책장</div>
+      </div>
+    </a>
+  </div>
+  <p class="foot">앱 안의 자료는 각 앱의 <b>시트 연결</b> 설정으로 불러옵니다. 이 사이트에는 개인 자료가 들어 있지 않아요.</p>
+</div>
+</body>
+</html>
