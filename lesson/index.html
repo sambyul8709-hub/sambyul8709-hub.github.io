@@ -162,7 +162,7 @@
   .trow{ display:flex; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line-2); }
   .trow:last-child{ border-bottom:0; }
   .trow .lab{ font-size:14px; font-weight:800; }
-  .trow .sub{ font-size:11.5px; font-weight:700; color:var(--muted); margin-top:2px; line-height:1.45; }
+  .trow .sub{ font-size:11.5px; font-weight:700; color:var(--muted); margin-top:2px; line-height:1.45; word-break:keep-all; }
   .trow .grow{ flex:1; min-width:0; }
 
   .switch{ position:relative; width:52px; height:31px; border-radius:999px; border:1px solid var(--line);
@@ -196,6 +196,14 @@
   .toast.on{ opacity:1; transform:translate(-50%,0); }
   @media (prefers-color-scheme: dark){
     .toast{ background:rgba(232,240,234,.95); color:#101a14; }
+  }
+  /* 좁은 폰 — 칸을 조금 더 넓게 */
+  @media (max-width: 380px){
+    .wrap{ padding:0 10px; }
+    .cal{ padding:11px 8px 10px; }
+    .grid, .dow{ gap:4px; }
+    .day{ min-height:50px; border-radius:12px; }
+    .day .n{ font-size:14px; }
   }
 </style>
 </head>
@@ -256,7 +264,7 @@
       <div class="trow">
         <div class="grow">
           <div class="lab">이번 달 목표</div>
-          <div class="sub">기본 8회 · 다음 달에도 따로 정할 수 있어요</div>
+          <div class="sub">기본 8회 · 달마다 따로 정할 수 있어요</div>
         </div>
         <div class="stepper">
           <button id="goalMinus" aria-label="목표 줄이기">−</button>
