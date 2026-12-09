@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="탁구 레슨 체크">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3cb67e"/>
+      <stop offset="1" stop-color="#147042"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="115" ry="115" fill="url(#g)"/>
+  <g transform="translate(256 256) rotate(-30) translate(-256 -256)">
+    <!-- 손잡이 -->
+    <line x1="256" y1="300" x2="256" y2="452" stroke="#9e6a3a" stroke-width="72" stroke-linecap="round"/>
+    <line x1="256" y1="300" x2="256" y2="452" stroke="#c48d54" stroke-width="60" stroke-linecap="round"/>
+    <line x1="272" y1="316" x2="272" y2="436" stroke="#9e6a3a" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+    <!-- 블레이드 -->
+    <ellipse cx="256" cy="232" rx="122" ry="105" fill="#fcf6e8"/>
+    <ellipse cx="256" cy="232" rx="115" ry="99" fill="#e0543d"/>
+    <path d="M148 200 A115 99 0 0 0 364 200" fill="none" stroke="#bc3e2c" stroke-width="8" opacity=".35"/>
+  </g>
+  <!-- 공 -->
+  <circle cx="376" cy="115" r="37" fill="#ffffff"/>
+  <circle cx="368" cy="104" r="11" fill="#eef4ee"/>
+</svg>
