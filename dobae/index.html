@@ -1,0 +1,1331 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>도배 견적 수첩</title>
+<meta name="description" content="현장마다 방별로 세로 × 폭을 적으면 총 길이와 필요한 벽지 롤 수, 견적 금액까지 바로 계산되는 도배사 수첩.">
+<meta name="theme-color" content="#96451C">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="도배 견적">
+<meta name="application-name" content="도배 견적">
+<style>
+  :root{
+    --paper:#f7f3eb; --card:#ffffff; --card2:#fbf7f0; --ink:#171410; --muted:#5d574d;
+    --line:#e2dacb; --line2:#efe8dc;
+    --brand:#96451c; --brand2:#b85c2b; --brand-soft:#fbe9dc; --brand-ink:#7d3814;
+    --green:#1c6b45; --green-soft:#e6f4ec; --green-ink:#155737;
+    --red:#a72c20; --red-soft:#fcebe8;
+    --shadow:0 4px 16px rgba(60,40,20,.07);
+    --r:20px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --paper:#12100d; --card:#1d1a16; --card2:#26221c; --ink:#f5f0e7; --muted:#b6ac9d;
+      --line:#372f26; --line2:#2a241d;
+      --brand:#e9a273; --brand2:#f0b58c; --brand-soft:#31241a; --brand-ink:#f3bd94;
+      --green:#63cf9a; --green-soft:#14291f; --green-ink:#8fe3b4;
+      --red:#f0938a; --red-soft:#331613;
+      --shadow:none;
+    }
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden]{ display:none !important; }
+  html,body{ margin:0; }
+  html{ background:var(--paper); }
+  body{
+    background:var(--paper); color:var(--ink); min-height:100dvh;
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    -webkit-text-size-adjust:100%; letter-spacing:-.01em;
+    font-size:18px; line-height:1.45;
+    padding-bottom:calc(14px + env(safe-area-inset-bottom));
+  }
+  body.lock{ overflow:hidden; }
+  button{ font-family:inherit; color:inherit; cursor:pointer; }
+  input,select,textarea{ font-family:inherit; color:var(--ink); }
+  .wrap{ max-width:560px; margin:0 auto; padding:0 14px; }
+  small{ font-size:.72em; font-weight:800; }
+
+  /* ── 상단 ── */
+  .top{
+    position:sticky; top:0; z-index:30; padding-top:env(safe-area-inset-top);
+    background:color-mix(in srgb, var(--paper) 92%, transparent);
+    backdrop-filter:saturate(1.4) blur(12px); -webkit-backdrop-filter:saturate(1.4) blur(12px);
+    border-bottom:1px solid transparent;
+  }
+  .top.in{ border-bottom-color:var(--line); }
+  .hrow{ display:flex; align-items:center; gap:8px; min-height:60px; }
+  .brand{ display:flex; align-items:center; gap:7px; min-width:0; flex:1; }
+  .brand .mk{ font-size:21px; line-height:1; }
+  .brand h1{ margin:0; font-size:20px; font-weight:900; letter-spacing:-.04em; white-space:nowrap; }
+  .hbtn{
+    flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:5px;
+    min-height:44px; padding:0 12px; border-radius:13px; border:1px solid var(--line);
+    background:var(--card); font-size:15px; font-weight:900; color:var(--ink); letter-spacing:-.02em;
+  }
+  .hbtn b{ color:var(--brand-ink); font-variant-numeric:tabular-nums; }
+  .hbtn i{ font-style:normal; font-size:11px; color:var(--muted); }
+  .hbtn.icon{ width:44px; padding:0; font-size:19px; }
+  .hbtn:active{ transform:scale(.96); }
+
+  main{ padding-top:10px; display:flex; flex-direction:column; gap:10px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); }
+
+  /* ── 현장 정보 ── */
+  .site{ padding:12px 13px 13px; display:flex; flex-direction:column; gap:10px; }
+  .fld{ display:flex; flex-direction:column; gap:5px; min-width:0; }
+  .lb{ font-size:14px; font-weight:900; color:var(--muted); letter-spacing:-.01em; }
+  .lb .opt{ font-weight:700; font-size:12.5px; }
+  .inp{
+    width:100%; min-width:0; height:54px; border-radius:14px; border:1.5px solid var(--line);
+    background:var(--card2); padding:0 13px; font-size:19px; font-weight:800; outline:none;
+    transition:border-color .12s, box-shadow .12s;
+  }
+  .inp::placeholder{ color:var(--muted); font-weight:600; opacity:.75; }
+  .inp:focus{ border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft); background:var(--card); }
+  .inp.num{ font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+  .two{ display:grid; grid-template-columns:1fr; gap:10px; }
+  input[type="date"]{ font-size:18px; padding:0 12px; }
+  .selwrap{ position:relative; display:block; min-width:0; }
+  .selwrap select{ appearance:none; -webkit-appearance:none; padding-right:32px; font-size:18px; font-weight:800; }
+  .selwrap i{
+    position:absolute; right:12px; top:50%; transform:translateY(-50%);
+    font-style:normal; font-size:12px; color:var(--muted); pointer-events:none;
+  }
+  .rollline{
+    display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+    font-size:14px; font-weight:800; color:var(--brand-ink); background:var(--brand-soft);
+    border-radius:12px; padding:9px 11px; letter-spacing:-.01em;
+  }
+  .rollline b{ font-variant-numeric:tabular-nums; font-size:15px; }
+  .rollline .sp{ color:var(--muted); font-weight:700; }
+  .rollline button{
+    margin-left:auto; border:1px solid color-mix(in srgb,var(--brand) 30%,transparent);
+    background:var(--card); color:var(--brand-ink); border-radius:10px; padding:5px 10px;
+    font-size:13px; font-weight:900;
+  }
+  .customrow{ display:flex; align-items:center; gap:8px; }
+  .customrow .inp{ height:48px; max-width:120px; font-size:18px; }
+  .customrow span{ font-size:16px; font-weight:800; color:var(--muted); }
+
+  /* ── 방 탭 ── */
+  .tabs{
+    display:flex; gap:6px; overflow-x:auto; padding:2px 0 3px;
+    scrollbar-width:none; -ms-overflow-style:none;
+  }
+  .tabs::-webkit-scrollbar{ display:none; }
+  .tab{
+    flex:0 0 auto; display:inline-flex; align-items:center; gap:5px;
+    min-height:48px; padding:0 15px; border-radius:14px;
+    border:1.5px solid var(--line); background:var(--card); color:var(--ink);
+    font-size:17px; font-weight:900; letter-spacing:-.03em; box-shadow:var(--shadow);
+  }
+  .tab em{
+    font-style:normal; font-size:12px; font-weight:900; color:var(--muted);
+    background:var(--card2); border-radius:7px; padding:1px 5px; font-variant-numeric:tabular-nums;
+  }
+  .tab.on{ background:var(--brand); border-color:var(--brand); color:#fff; }
+  .tab.on em{ background:rgba(255,255,255,.22); color:#fff; }
+  .tab.add{ border-style:dashed; color:var(--brand-ink); background:transparent; box-shadow:none; }
+  .tab:active{ transform:scale(.97); }
+
+  /* ── 방 카드 ── */
+  .room{ padding:12px 13px 13px; }
+  .roomhd{ display:flex; align-items:center; gap:8px; min-height:34px; }
+  .roomhd h2{ margin:0; font-size:22px; font-weight:900; letter-spacing:-.045em; }
+  .rsub{
+    margin-left:auto; font-size:14px; font-weight:900; color:var(--green-ink);
+    background:var(--green-soft); border-radius:10px; padding:5px 9px; white-space:nowrap;
+    font-variant-numeric:tabular-nums; letter-spacing:-.02em;
+  }
+  .dots{
+    flex:0 0 auto; width:44px; height:44px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card2); color:var(--muted); font-size:20px; line-height:1; display:grid; place-items:center;
+  }
+  .dots:active{ transform:scale(.95); }
+  .items{ display:flex; flex-direction:column; gap:7px; margin-top:9px; }
+  .item{
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto 26px; align-items:center; gap:9px;
+    padding:10px 8px 10px 10px; border-radius:15px; border:1px solid var(--line2);
+    background:var(--card2); text-align:left; width:100%; min-height:62px;
+  }
+  .item:active{ background:var(--brand-soft); }
+  .item:focus-visible{ outline:3px solid var(--brand); outline-offset:1px; }
+  .kb{
+    flex:0 0 auto; min-width:44px; text-align:center; border-radius:10px; padding:6px 7px;
+    font-size:14.5px; font-weight:900; letter-spacing:-.02em; white-space:nowrap;
+    background:var(--brand-soft); color:var(--brand-ink); border:1px solid color-mix(in srgb,var(--brand) 24%,transparent);
+  }
+  .kb[data-k="문상"], .kb[data-k="문하"]{
+    background:#fff1d8; color:#7a4c00; border-color:#edd3a1;
+  }
+  .kb[data-k="창상"], .kb[data-k="창하"]{
+    background:#e3f0f7; color:#155a7a; border-color:#bcd8e7;
+  }
+  @media (prefers-color-scheme: dark){
+    .kb[data-k="문상"], .kb[data-k="문하"]{ background:#2e2411; color:#f2c67d; border-color:#4a3a1a; }
+    .kb[data-k="창상"], .kb[data-k="창하"]{ background:#11283a; color:#9fd0ea; border-color:#254458; }
+  }
+  .im{ min-width:0; }
+  .isz{ font-size:18px; font-weight:900; letter-spacing:-.02em; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .imemo{ font-size:13.5px; font-weight:700; color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .iv{ font-size:20px; font-weight:900; letter-spacing:-.03em; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .iv small{ color:var(--muted); font-size:13px; margin-left:1px; }
+  .ipen{ font-size:15px; color:var(--muted); text-align:center; }
+  .empty{
+    margin:10px 0 0; padding:18px 12px; border:1.5px dashed var(--line); border-radius:14px;
+    text-align:center; color:var(--muted); font-size:15px; font-weight:800; line-height:1.55;
+  }
+  .addbtn{
+    width:100%; min-height:56px; margin-top:10px; border-radius:14px;
+    border:1.5px dashed color-mix(in srgb,var(--brand) 45%,var(--line));
+    background:color-mix(in srgb,var(--brand-soft) 60%,transparent); color:var(--brand-ink);
+    font-size:18px; font-weight:900; letter-spacing:-.02em;
+  }
+  .addbtn:active{ transform:scale(.995); background:var(--brand-soft); }
+
+  /* ── 전체 물량 ── */
+  .total{ padding:13px 14px 14px; display:flex; flex-direction:column; gap:10px; }
+  .trow{ display:flex; align-items:baseline; gap:8px; font-size:15px; font-weight:900; color:var(--muted); }
+  .trow b{ margin-left:auto; font-size:24px; color:var(--ink); letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .trow b small{ font-size:14px; color:var(--muted); margin-left:1px; }
+  .rollbox{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    background:var(--green-soft); border:1px solid color-mix(in srgb,var(--green) 22%,transparent);
+    border-radius:15px; padding:11px 13px;
+  }
+  .rlab{ font-size:15.5px; font-weight:900; color:var(--green-ink); letter-spacing:-.02em; }
+  .rnum{ margin-left:auto; display:flex; align-items:baseline; gap:3px; color:var(--green-ink); }
+  .rnum b{ font-size:42px; font-weight:900; line-height:.95; letter-spacing:-.06em; font-variant-numeric:tabular-nums; }
+  .rnum span{ font-size:17px; font-weight:900; }
+  .rnote{ flex:1 0 100%; font-size:12.5px; font-weight:800; color:var(--green-ink); opacity:.85; font-variant-numeric:tabular-nums; }
+
+  /* ── 견적 ── */
+  .quote{ padding:0; overflow:hidden; }
+  .qhd{
+    width:100%; display:flex; align-items:center; gap:8px; padding:14px 14px; border:0; background:transparent;
+    font-size:17px; font-weight:900; text-align:left;
+  }
+  .qt{ letter-spacing:-.03em; }
+  .qopt{ font-size:12px; font-weight:900; color:var(--muted); background:var(--card2); border:1px solid var(--line); border-radius:999px; padding:3px 8px; }
+  .qheadsum{ margin-left:auto; font-size:17px; font-weight:900; color:var(--brand-ink); font-variant-numeric:tabular-nums; }
+  .chev{ font-style:normal; font-size:12px; color:var(--muted); transition:transform .15s; }
+  .qhd.open .chev{ transform:rotate(180deg); }
+  .qbody{ padding:0 14px 14px; display:flex; flex-direction:column; gap:11px; border-top:1px solid var(--line2); padding-top:12px; }
+  .qhint{ margin:0; font-size:13.5px; font-weight:700; color:var(--muted); line-height:1.5; }
+  .qrow{ display:flex; flex-direction:column; gap:4px; }
+  .qtop{ display:flex; align-items:center; gap:8px; }
+  .qtop label{ flex:1 1 auto; font-size:15.5px; font-weight:900; letter-spacing:-.02em; }
+  .qtop label small{ color:var(--muted); font-weight:800; }
+  .qin{ position:relative; display:inline-flex; align-items:center; flex:0 1 148px; min-width:0; }
+  .qin.sm{ flex:0 1 92px; }
+  .qin .inp{ height:50px; padding-right:30px; text-align:right; font-size:18px; }
+  .qin i{ position:absolute; right:12px; font-style:normal; font-size:14px; font-weight:900; color:var(--muted); pointer-events:none; }
+  .qtimes{ font-weight:900; color:var(--muted); }
+  .qcap{ margin:0; font-size:13px; font-weight:800; color:var(--muted); font-variant-numeric:tabular-nums; min-height:0; }
+  .qcap:empty{ display:none; }
+  .qsumrow{
+    display:flex; align-items:baseline; gap:8px; padding-top:10px; border-top:1px dashed var(--line);
+    font-size:16px; font-weight:900;
+  }
+  .qsumrow b{ margin-left:auto; font-size:26px; letter-spacing:-.04em; color:var(--brand-ink); font-variant-numeric:tabular-nums; }
+
+  /* ── 복사 버튼 ── */
+  .copybar{ margin-top:2px; padding:2px 0 4px; }
+  .copybtn{
+    width:100%; min-height:62px; border-radius:17px; border:0;
+    background:linear-gradient(150deg,var(--brand2),var(--brand)); color:#fff;
+    font-size:19px; font-weight:900; letter-spacing:-.02em;
+    box-shadow:0 8px 20px color-mix(in srgb,var(--brand) 32%,transparent);
+  }
+  .copybtn:active{ transform:scale(.99); filter:brightness(.96); }
+  .foot{ margin:2px 0 12px; text-align:center; font-size:12px; font-weight:700; color:var(--muted); line-height:1.6; }
+
+  /* ── 시트(아래에서 올라오는 창) ── */
+  .sheet{ position:fixed; inset:0; z-index:70; display:flex; align-items:flex-end; justify-content:center; }
+  .sheet .scrim{ position:absolute; inset:0; background:rgba(24,14,6,.52); }
+  .panel{
+    position:relative; width:100%; max-width:560px; background:var(--card);
+    border-radius:26px 26px 0 0; max-height:92dvh; display:flex; flex-direction:column;
+    box-shadow:0 -12px 40px rgba(0,0,0,.22); animation:up .2s ease;
+  }
+  @keyframes up{ from{ transform:translateY(16px); opacity:.5; } to{ transform:none; opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ .panel{ animation:none; } }
+  .phd{ display:flex; align-items:center; gap:8px; padding:15px 16px 10px; border-bottom:1px solid var(--line2); }
+  .phd h2{ margin:0; font-size:20px; font-weight:900; letter-spacing:-.04em; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .phd .x{
+    margin-left:auto; flex:0 0 auto; width:40px; height:40px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card2); color:var(--muted); font-size:17px; line-height:1;
+  }
+  .pbody{ padding:14px 16px calc(20px + env(safe-area-inset-bottom)); overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .pbody > .lb{ margin:14px 0 7px; }
+  .pbody > .lb:first-child{ margin-top:0; }
+  .kinds{ display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+  .kbtn{
+    min-height:58px; border-radius:14px; border:1.5px solid var(--line); background:var(--card2);
+    font-size:17px; font-weight:900; letter-spacing:-.02em; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:1px; line-height:1.15; padding:6px 2px;
+  }
+  .kbtn span{ font-size:11.5px; font-weight:800; color:var(--muted); letter-spacing:-.01em; }
+  .kbtn[aria-pressed="true"]{ background:var(--brand); border-color:var(--brand); color:#fff; }
+  .kbtn[aria-pressed="true"] span{ color:rgba(255,255,255,.82); }
+  .kbtn:active{ transform:scale(.97); }
+  .lenrow{ display:flex; gap:8px; }
+  .lenrow .inp{ height:62px; font-size:24px; font-weight:900; text-align:right; }
+  .seg{ flex:0 0 auto; display:flex; gap:3px; padding:4px; border-radius:14px; background:var(--card2); border:1.5px solid var(--line); }
+  .seg button{
+    min-width:54px; border:0; border-radius:10px; background:transparent; color:var(--muted);
+    font-size:16px; font-weight:900;
+  }
+  .seg button[aria-pressed="true"]{ background:var(--card); color:var(--brand-ink); box-shadow:0 1px 4px rgba(0,0,0,.10); }
+  .foldrow{ display:grid; grid-template-columns:64px 1fr 64px; gap:8px; }
+  .sq{
+    height:62px; border-radius:14px; border:1.5px solid var(--line); background:var(--card2);
+    font-size:26px; font-weight:900; line-height:1; color:var(--ink);
+  }
+  .sq:active{ transform:scale(.96); background:var(--brand-soft); }
+  .foldrow .inp{ height:62px; font-size:24px; font-weight:900; text-align:center; }
+  .prev{
+    display:flex; align-items:baseline; justify-content:center; gap:6px; flex-wrap:wrap;
+    margin:14px 0 4px; padding:13px 12px; border-radius:15px; background:var(--brand-soft);
+    color:var(--brand-ink); font-variant-numeric:tabular-nums;
+  }
+  .prev b{ font-size:20px; font-weight:900; letter-spacing:-.03em; }
+  .prev span{ font-size:19px; font-weight:900; letter-spacing:-.03em; }
+  .savebtn{
+    width:100%; min-height:60px; margin-top:14px; border:0; border-radius:16px;
+    background:linear-gradient(150deg,var(--brand2),var(--brand)); color:#fff;
+    font-size:19px; font-weight:900; letter-spacing:-.02em;
+    box-shadow:0 6px 16px color-mix(in srgb,var(--brand) 28%,transparent);
+  }
+  .savebtn:active{ transform:scale(.99); filter:brightness(.96); }
+  .delbtn{
+    width:100%; min-height:54px; margin-top:8px; border:1.5px solid var(--line); border-radius:16px;
+    background:var(--card); color:var(--red); font-size:17px; font-weight:900;
+  }
+  .delbtn:active{ background:var(--red-soft); }
+  .dangerbtn{
+    width:100%; min-height:58px; margin-top:16px; border:0; border-radius:16px;
+    background:var(--red); color:#fff; font-size:19px; font-weight:900;
+  }
+  .hint{ margin:0 0 10px; font-size:13.5px; font-weight:700; color:var(--muted); line-height:1.55; }
+
+  /* 현장 목록 */
+  .sitelist{ display:flex; flex-direction:column; gap:7px; }
+  .siterow{ display:flex; gap:7px; align-items:stretch; }
+  .sgo{
+    flex:1; min-width:0; text-align:left; display:flex; flex-direction:column; gap:2px;
+    padding:11px 12px; border-radius:15px; border:1.5px solid var(--line); background:var(--card2);
+  }
+  .siterow.on .sgo{ border-color:var(--brand); background:var(--brand-soft); }
+  .saddr{ font-size:17px; font-weight:900; letter-spacing:-.03em; overflow-wrap:anywhere; }
+  .smeta{ font-size:13px; font-weight:800; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .sdel{
+    flex:0 0 46px; border-radius:15px; border:1.5px solid var(--line); background:var(--card);
+    color:var(--red); font-size:17px;
+  }
+  .sdel:disabled{ opacity:.35; }
+  .sdel:active{ background:var(--red-soft); }
+
+  /* 방 고르기 칩 */
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; }
+  .chip{
+    min-height:46px; padding:0 13px; border-radius:13px; border:1.5px solid var(--line);
+    background:var(--card2); font-size:16px; font-weight:900; letter-spacing:-.02em;
+  }
+  .chip:active{ transform:scale(.97); background:var(--brand-soft); }
+  .chip[data-used="1"]{ border-style:dashed; background:transparent; color:var(--muted); }
+  .chip[data-used="1"]::after{ content:" · 있음"; font-size:12px; font-weight:800; }
+  .chip:disabled{ cursor:default; }
+
+  /* 설정 */
+  .srow{ display:flex; align-items:center; gap:10px; padding:5px 0; }
+  .srow .slb{ flex:1; font-size:16px; font-weight:900; letter-spacing:-.02em; }
+  .sun{ display:inline-flex; align-items:center; gap:5px; }
+  .sun .inp{ width:104px; height:50px; text-align:right; font-size:18px; }
+  .sun i{ font-style:normal; font-size:14px; font-weight:900; color:var(--muted); }
+  .divider{ height:1px; background:var(--line2); margin:12px 0 6px; }
+
+  /* 확인 창 */
+  .sheet.center{ align-items:center; padding:18px; }
+  .cbox{
+    position:relative; width:100%; max-width:380px; background:var(--card); border-radius:22px;
+    padding:22px 18px 18px; box-shadow:0 16px 50px rgba(0,0,0,.28); animation:up .18s ease;
+  }
+  .cbox h2{ margin:0 0 6px; font-size:20px; font-weight:900; letter-spacing:-.035em; }
+  .cbox p{ margin:0; font-size:15.5px;font-weight:700; color:var(--muted); line-height:1.55; overflow-wrap:anywhere; }
+
+  /* 토스트 */
+  .toast{
+    position:fixed; left:50%; bottom:calc(104px + env(safe-area-inset-bottom)); transform:translate(-50%, 12px);
+    z-index:95; max-width:calc(100% - 32px); padding:12px 18px; border-radius:14px;
+    background:rgba(28,18,10,.94); color:#fff; font-size:15.5px; font-weight:800; text-align:center;
+    opacity:0; pointer-events:none; transition:opacity .16s, transform .16s; line-height:1.4;
+  }
+  .toast.on{ opacity:1; transform:translate(-50%, 0); }
+
+  #copyArea{
+    width:100%; min-height:260px; border-radius:14px; border:1.5px solid var(--line);
+    background:var(--card2); padding:12px; font-size:15px; line-height:1.55; resize:vertical;
+    font-family:inherit; color:var(--ink);
+  }
+
+  @media (max-width:360px){
+    body{ font-size:17px; }
+    .wrap{ padding:0 11px; }
+    .brand h1{ font-size:18.5px; }
+    .hbtn{ padding:0 10px; font-size:14px; }
+    .site{ padding:11px 11px 12px; }
+    .room{ padding:11px 11px 12px; }
+    .item{ grid-template-columns:auto minmax(0,1fr) auto 20px; gap:7px; padding:9px 6px 9px 9px; }
+    .kb{ min-width:40px; font-size:13.5px; padding:5px 6px; }
+    .isz{ font-size:17px; }
+    .iv{ font-size:18px; }
+    .rnum b{ font-size:38px; }
+    .qin{ flex-basis:120px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top" id="top">
+  <div class="wrap hrow">
+    <div class="brand"><span class="mk" aria-hidden="true">🧻</span><h1>도배 견적 수첩</h1></div>
+    <button id="siteBtn" class="hbtn" aria-haspopup="dialog"><span>현장</span><b id="siteNum">1</b><i aria-hidden="true">▾</i></button>
+    <button id="gearBtn" class="hbtn icon" aria-label="설정" aria-haspopup="dialog">⚙</button>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+
+  <section class="card site" aria-label="현장 정보">
+    <label class="fld" for="addr">
+      <span class="lb">현장 주소</span>
+      <input id="addr" class="inp" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="동·호수까지 적어 두면 찾기 쉬워요">
+    </label>
+    <label class="fld" for="date"><span class="lb">날짜</span><input id="date" class="inp" type="date"></label>
+    <label class="fld" for="paper"><span class="lb">벽지</span>
+      <span class="selwrap"><select id="paper" class="inp">
+        <option value="silk">실크 (15.6m/롤)</option>
+        <option value="wide">광폭합지 (17.7m/롤)</option>
+        <option value="narrow">소폭합지 (12.5m/롤)</option>
+        <option value="custom">직접 설정</option>
+      </select><i aria-hidden="true">▾</i></span>
+    </label>
+    <div class="customrow" id="customRow" hidden>
+      <span>1롤 길이</span>
+      <input id="customLen" class="inp num" inputmode="decimal" autocomplete="off" aria-label="벽지 1롤 길이(m)">
+      <span>m</span>
+    </div>
+    <div class="rollline">
+      <span>1롤</span><b id="rollLenTxt">15.6m</b>
+      <span class="sp">·</span>
+      <span>여유</span><b id="marginTxt">10%</b>
+      <button id="editSet" type="button">바꾸기</button>
+    </div>
+  </section>
+
+  <nav class="tabs" id="tabs" aria-label="방 선택"></nav>
+
+  <section class="card room" aria-label="방 사이즈">
+    <div class="roomhd">
+      <h2 id="roomTitle">거실</h2>
+      <span class="rsub" id="roomSub">0.00m · 0롤</span>
+      <button id="roomBtn" class="dots" aria-label="방 이름 바꾸기 또는 방 지우기" aria-haspopup="dialog">⋯</button>
+    </div>
+    <div class="items" id="items"></div>
+    <button id="addItem" class="addbtn" type="button">+ 사이즈 넣기</button>
+  </section>
+
+  <section class="card total" aria-label="전체 물량">
+    <div class="trow"><span>전체 길이</span><b><span id="totM">0.00</span><small>m</small></b></div>
+    <div class="rollbox">
+      <span class="rlab">필요한 벽지</span>
+      <span class="rnum"><b id="totRoll">0</b><span>롤</span></span>
+      <span class="rnote" id="totNote">실크 15.6m/롤 · 여유 10%</span>
+    </div>
+  </section>
+
+  <section class="card quote" aria-label="견적 금액">
+    <button class="qhd" id="qToggle" type="button" aria-expanded="false" aria-controls="qBody">
+      <span class="qt">견적 금액</span><span class="qopt">선택</span>
+      <span class="qheadsum" id="qHeadSum"></span>
+      <i class="chev" aria-hidden="true">▾</i>
+    </button>
+    <div class="qbody" id="qBody" hidden>
+      <p class="qhint" id="qHint">단가를 넣으면 합계가 계산돼요. 비워 두면 물량만 보여요.</p>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="qRoll">벽지 단가 <small>(1롤)</small></label>
+          <span class="qin"><input id="qRoll" class="inp num" data-q="rollPrice" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="벽지 1롤 단가"><i>원</i></span>
+        </div>
+        <p class="qcap" id="qRollCap"></p>
+      </div>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="qQty">인건비</label>
+          <span class="qin sm"><input id="qQty" class="inp num" data-q="qty" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="인건비 품수"><i>품</i></span>
+          <span class="qtimes" aria-hidden="true">×</span>
+          <span class="qin"><input id="qUnit" class="inp num" data-q="unit" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="인건비 1품 단가"><i>원</i></span>
+        </div>
+        <p class="qcap" id="qLaborCap"></p>
+      </div>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="qMat">부자재</label>
+          <span class="qin"><input id="qMat" class="inp num" data-q="mat" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="부자재비"><i>원</i></span>
+        </div>
+        <p class="qcap" id="qMatCap"></p>
+      </div>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="qRem">철거비</label>
+          <span class="qin"><input id="qRem" class="inp num" data-q="rem" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="철거비"><i>원</i></span>
+        </div>
+        <p class="qcap" id="qRemCap"></p>
+      </div>
+      <div class="qsumrow" id="qSumRow" hidden><span>합계</span><b id="qSum">0원</b></div>
+    </div>
+  </section>
+
+  <div class="copybar">
+    <button id="copyBtn" class="copybtn" type="button">📋 카톡용 견적 복사</button>
+  </div>
+  <p class="foot">현장 기록은 이 폰에만 저장돼요 · 인터넷이 없어도 열립니다</p>
+</main>
+
+<!-- 현장 목록 -->
+<div class="sheet" id="siteSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="siteSheetTitle">
+    <div class="phd"><h2 id="siteSheetTitle">현장 목록</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="pbody">
+      <p class="hint">현장을 누르면 그 수첩으로 넘어가요. 지난 견적도 그대로 남아 있습니다.</p>
+      <div class="sitelist" id="siteList"></div>
+      <button id="newSite" class="addbtn" type="button">+ 새 현장 만들기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 사이즈 넣기/고치기 -->
+<div class="sheet" id="itemSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="itemTitle">
+    <div class="phd"><h2 id="itemTitle">사이즈 넣기</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="pbody">
+      <p class="lb">어디를 재셨어요?</p>
+      <div class="kinds" id="kinds" role="group" aria-label="구분"></div>
+      <p class="lb">세로 길이</p>
+      <div class="lenrow">
+        <input id="iLen" class="inp num" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="세로 길이">
+        <div class="seg" role="group" aria-label="단위">
+          <button type="button" data-unit="cm" aria-pressed="true">cm</button>
+          <button type="button" data-unit="m" aria-pressed="false">m</button>
+        </div>
+      </div>
+      <p class="lb">몇 폭</p>
+      <div class="foldrow">
+        <button id="fMinus" class="sq" type="button" aria-label="폭 줄이기">−</button>
+        <input id="iFold" class="inp num" inputmode="numeric" autocomplete="off" value="1" aria-label="폭 수">
+        <button id="fPlus" class="sq" type="button" aria-label="폭 늘리기">+</button>
+      </div>
+      <p class="lb">메모 <span class="opt">(선택)</span></p>
+      <input id="iMemo" class="inp" type="text" maxlength="30" autocomplete="off" placeholder="예) 창문 많은 쪽">
+      <div class="prev" id="iPrev" aria-live="polite"><b>0cm × 1폭</b><span>= 0.00m</span></div>
+      <button id="iSave" class="savebtn" type="button">저장</button>
+      <button id="iDel" class="delbtn" type="button" hidden>이 항목 지우기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 방 추가/이름 -->
+<div class="sheet" id="roomSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="roomSheetTitle">
+    <div class="phd"><h2 id="roomSheetTitle">방 추가</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="pbody">
+      <p class="lb">자주 쓰는 공간</p>
+      <div class="chips" id="roomChips" role="group" aria-label="자주 쓰는 공간"></div>
+      <p class="lb">방 이름 <span class="opt">(직접 적어도 돼요)</span></p>
+      <input id="rName" class="inp big" type="text" maxlength="12" autocomplete="off" placeholder="예) 안방, 부엌, 창고">
+      <button id="rSave" class="savebtn" type="button">저장</button>
+      <button id="rDel" class="delbtn" type="button" hidden>이 방 지우기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 설정 -->
+<div class="sheet" id="setSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="phd"><h2 id="setTitle">설정</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="pbody">
+      <p class="lb">벽지 1롤 길이</p>
+      <div class="srow"><span class="slb">실크</span><span class="sun"><input id="sSilk" class="inp num" inputmode="decimal" aria-label="실크 1롤 길이"><i>m</i></span></div>
+      <div class="srow"><span class="slb">광폭합지</span><span class="sun"><input id="sWide" class="inp num" inputmode="decimal" aria-label="광폭합지 1롤 길이"><i>m</i></span></div>
+      <div class="srow"><span class="slb">소폭합지</span><span class="sun"><input id="sNarrow" class="inp num" inputmode="decimal" aria-label="소폭합지 1롤 길이"><i>m</i></span></div>
+      <div class="srow"><span class="slb">직접 설정</span><span class="sun"><input id="sCustom" class="inp num" inputmode="decimal" aria-label="직접 설정 1롤 길이"><i>m</i></span></div>
+      <div class="divider"></div>
+      <div class="srow"><span class="slb">여유율</span><span class="sun"><input id="sMargin" class="inp num" inputmode="decimal" aria-label="여유율"><i>%</i></span></div>
+      <div class="srow"><span class="slb">기본 벽지 단가 <small>(1롤)</small></span><span class="sun"><input id="sRoll" class="inp num" inputmode="numeric" aria-label="기본 벽지 단가"><i>원</i></span></div>
+      <div class="srow"><span class="slb">기본 인건비 <small>(1품)</small></span><span class="sun"><input id="sLabor" class="inp num" inputmode="numeric" aria-label="기본 인건비 단가"><i>원</i></span></div>
+      <p class="hint" style="margin-top:12px">여유율은 롤 수를 넉넉히 잡는 비율이에요. 기본 단가는 견적이 비어 있는 현장에 채워 드립니다.</p>
+      <button id="sSave" class="savebtn" type="button">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 복사 내용(복사가 막혔을 때) -->
+<div class="sheet" id="copySheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="copyTitle">
+    <div class="phd"><h2 id="copyTitle">복사할 내용</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="pbody">
+      <p class="hint">아래 글을 길게 눌러 전체 선택한 뒤 복사해 주세요.</p>
+      <textarea id="copyArea" readonly aria-label="복사할 견적 내용"></textarea>
+      <button id="copyAgain" class="savebtn" type="button">다시 복사</button>
+    </div>
+  </div>
+</div>
+
+<!-- 확인 -->
+<div class="sheet center" id="confirmSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfMsg">
+    <h2 id="cfTitle">지울까요?</h2>
+    <p id="cfMsg"></p>
+    <button id="cfOk" class="dangerbtn" type="button">지우기</button>
+    <button class="delbtn" type="button" data-close>취소</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var KEY = 'dobae-quote-v1';
+  var KINDS = ['벽','문상','문하','창상','창하','천장'];
+  var KIND_HINT = { '벽':'벽 전체', '문상':'문 위쪽', '문하':'문 아래쪽', '창상':'창 위쪽', '창하':'창 아래쪽', '천장':'천장 전체' };
+  var QUICK = ['안방','거실','부엌','현관','창고','드레스룸','베란다','방1','방2','방3','방4'];
+  var PAPER = {
+    silk:   { label:'실크',      len:15.6 },
+    wide:   { label:'광폭합지',  len:17.7 },
+    narrow: { label:'소폭합지',  len:12.5 },
+    custom: { label:'직접 설정', len:15.6 }
+  };
+  var DEFAULTS = { silk:15.6, wide:17.7, narrow:12.5, custom:15.6, margin:10, rollPrice:'', laborUnit:'' };
+
+  function $(s){ return document.querySelector(s); }
+  function on(el, ev, fn){ if(el) el.addEventListener(ev, fn); }
+  function num(v){ var x = parseFloat(String(v == null ? '' : v).replace(/,/g,'')); return isFinite(x) ? x : 0; }
+  function fmt2(v){ return (Math.round((v + Number.EPSILON) * 100) / 100).toFixed(2); }
+  function fmoney(v){ return Math.round(v).toLocaleString('ko-KR'); }
+  function trim(v){ var x = num(v); return String(+x.toFixed(2)); }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+  function todayISO(){
+    var d = new Date(), p = function(n){ return String(n).padStart(2,'0'); };
+    return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate());
+  }
+  function uid(){ return 'x' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2,6); }
+  function korDate(iso){
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if(!m) return iso || '';
+    var d = new Date(+m[1], +m[2]-1, +m[3]);
+    var wd = ['일','월','화','수','목','금','토'][d.getDay()];
+    return m[1] + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일 (' + wd + ')';
+  }
+  function korShort(iso){
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    return m ? (+m[2]) + '/' + (+m[3]) : '';
+  }
+
+  /* ── 저장 구조 ── */
+  function mkRoom(name){ return { id:uid(), name:name, items:[] }; }
+  function mkSite(){
+    return {
+      id:uid(), addr:'', date:todayISO(), paper:'silk', customLen:'',
+      rooms:[mkRoom('거실'), mkRoom('방1'), mkRoom('방2')],
+      quote:{ rollPrice:'', qty:'', unit:'', mat:'', rem:'' }
+    };
+  }
+  function normItem(it){
+    return {
+      id: it && it.id || uid(),
+      kind: KINDS.indexOf(it && it.kind) >= 0 ? it.kind : '벽',
+      len: it && it.len != null ? String(it.len) : '',
+      unit: it && it.unit === 'm' ? 'm' : 'cm',
+      folds: Math.max(1, Math.round(num(it && it.folds) || 1)),
+      memo: it && it.memo ? String(it.memo) : ''
+    };
+  }
+  function normSite(st){
+    st = st || {};
+    var q = st.quote || {};
+    var rooms = Array.isArray(st.rooms) && st.rooms.length ? st.rooms : [mkRoom('거실'), mkRoom('방1'), mkRoom('방2')];
+    return {
+      id: st.id || uid(),
+      addr: typeof st.addr === 'string' ? st.addr : '',
+      date: /^\d{4}-\d{2}-\d{2}$/.test(st.date || '') ? st.date : todayISO(),
+      paper: PAPER[st.paper] ? st.paper : 'silk',
+      customLen: st.customLen != null ? String(st.customLen) : '',
+      rooms: rooms.map(function(r){
+        return {
+          id: r && r.id || uid(),
+          name: r && r.name ? String(r.name) : '방',
+          items: Array.isArray(r && r.items) ? r.items.map(normItem) : []
+        };
+      }),
+      quote: {
+        rollPrice: q.rollPrice != null ? String(q.rollPrice) : '',
+        qty: q.qty != null ? String(q.qty) : '',
+        unit: q.unit != null ? String(q.unit) : '',
+        mat: q.mat != null ? String(q.mat) : '',
+        rem: q.rem != null ? String(q.rem) : ''
+      }
+    };
+  }
+  function load(){
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e){ s = null; }
+    if(!s || !Array.isArray(s.sites) || !s.sites.length){
+      s = { v:1, active:null, settings:{}, sites:[mkSite()] };
+    }
+    s.settings = Object.assign({}, DEFAULTS, s.settings || {});
+    s.sites = s.sites.map(normSite);
+    s.active = s.sites.some(function(x){ return x.id === s.active; }) ? s.active : s.sites[0].id;
+    return s;
+  }
+
+  var S = load();
+  var cur = { room:null };
+  var qOpen = false;
+  var ed = { id:null, kind:'벽', unit:'cm' };
+  var roomMode = 'add';
+  var cfCb = null;
+  var saveTimer = null;
+
+  function site(){
+    for(var i=0;i<S.sites.length;i++){ if(S.sites[i].id === S.active) return S.sites[i]; }
+    return S.sites[0];
+  }
+  function room(){
+    var st = site();
+    for(var i=0;i<st.rooms.length;i++){ if(st.rooms[i].id === cur.room) return st.rooms[i]; }
+    return st.rooms[0] || null;
+  }
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  }
+  function saveSoon(){
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 180);
+  }
+
+  /* ── 계산 ── */
+  function rollLen(st){
+    if(st.paper === 'custom'){
+      return num(st.customLen) || num(S.settings.custom) || PAPER.custom.len;
+    }
+    return num(S.settings[st.paper]) || PAPER[st.paper].len;
+  }
+  function itemM(it){
+    var l = it.unit === 'm' ? num(it.len) : num(it.len) / 100;
+    return Math.max(0, l) * Math.max(0, num(it.folds));
+  }
+  function sizeText(it){
+    var v = trim(it.len) + (it.unit === 'm' ? 'm' : 'cm');
+    return v + ' × ' + it.folds + '폭';
+  }
+  function rollsFor(m, rl, margin){
+    if(!(rl > 0)) return 0;
+    return Math.ceil((m * (1 + margin/100)) / rl - 1e-9);
+  }
+  function compute(st){
+    var total = 0;
+    var rooms = st.rooms.map(function(r){
+      var m = 0;
+      r.items.forEach(function(it){ m += itemM(it); });
+      total += m;
+      return { room:r, m:m };
+    });
+    var rl = rollLen(st);
+    var mg = num(S.settings.margin);
+    return { rooms:rooms, total:total, rollLen:rl, margin:mg, rolls:rollsFor(total, rl, mg) };
+  }
+  function paperLabel(st){
+    return st.paper === 'custom' ? '직접 설정' : PAPER[st.paper].label;
+  }
+  function moneyOf(st, c){
+    var q = st.quote;
+    var rp = num(q.rollPrice), qty = num(q.qty), unit = num(q.unit), mat = num(q.mat), rem = num(q.rem);
+    var paper = rp > 0 ? rp * c.rolls : 0;
+    var labor = qty * unit;
+    var any = String(q.rollPrice).trim() !== '' || String(q.qty).trim() !== '' || String(q.unit).trim() !== '' ||
+              String(q.mat).trim() !== '' || String(q.rem).trim() !== '';
+    return { rp:rp, qty:qty, unit:unit, mat:mat, rem:rem, paper:paper, labor:labor,
+             sum: paper + labor + mat + rem, any: any };
+  }
+
+  /* ── 그리기 ── */
+  function setVal(el, v){
+    if(el && document.activeElement !== el) el.value = v;
+  }
+  function renderHeader(){
+    $('#siteNum').textContent = String(S.sites.length);
+  }
+  function renderSite(){
+    var st = site();
+    setVal($('#addr'), st.addr);
+    setVal($('#date'), st.date);
+    setVal($('#paper'), st.paper);
+    $('#customRow').hidden = (st.paper !== 'custom');
+    setVal($('#customLen'), st.paper === 'custom' ? (st.customLen || S.settings.custom) : '');
+    renderRollLine();
+  }
+  function renderRollLine(){
+    var st = site(), c = compute(st);
+    $('#rollLenTxt').textContent = trim(c.rollLen) + 'm';
+    $('#marginTxt').textContent = trim(c.margin) + '%';
+  }
+  function renderTabs(){
+    var st = site();
+    if(!cur.room || !st.rooms.some(function(r){ return r.id === cur.room; })){
+      cur.room = st.rooms[0] ? st.rooms[0].id : null;
+    }
+    var html = st.rooms.map(function(r){
+      var n = r.items.length;
+      return '<button type="button" class="tab' + (r.id === cur.room ? ' on' : '') + '" data-room="' + r.id +
+             '" aria-pressed="' + (r.id === cur.room) + '"><span>' + esc(r.name || '방') + '</span>' +
+             (n ? '<em>' + n + '</em>' : '') + '</button>';
+    }).join('');
+    html += '<button type="button" class="tab add" id="tabAdd">+ 방 추가</button>';
+    $('#tabs').innerHTML = html;
+  }
+  function renderRoom(){
+    var st = site(), r = room();
+    if(!r){
+      $('#roomTitle').textContent = '방이 없어요';
+      $('#roomSub').textContent = '';
+      $('#items').innerHTML = '';
+      return;
+    }
+    $('#roomTitle').textContent = r.name || '방';
+    var c = compute(st);
+    var mine = c.rooms.filter(function(x){ return x.room.id === r.id; })[0];
+    var m = mine ? mine.m : 0;
+    $('#roomSub').textContent = fmt2(m) + 'm · 약 ' + rollsFor(m, c.rollLen, c.margin) + '롤';
+    if(!r.items.length){
+      $('#items').innerHTML = '<p class="empty">아직 잰 사이즈가 없어요.<br>벽부터 하나씩 넣어 보세요.</p>';
+      return;
+    }
+    $('#items').innerHTML = r.items.map(function(it, i){
+      var memo = it.memo ? '<div class="imemo">' + esc(it.memo) + '</div>' : '';
+      return '<div class="item" role="button" tabindex="0" data-id="' + it.id + '">' +
+        '<span class="kb" data-k="' + esc(it.kind) + '">' + esc(it.kind) + '</span>' +
+        '<div class="im"><div class="isz">' + esc(sizeText(it)) + '</div>' + memo + '</div>' +
+        '<div class="iv">' + fmt2(itemM(it)) + '<small>m</small></div>' +
+        '<span class="ipen" aria-hidden="true">✎</span></div>';
+    }).join('');
+  }
+  function renderTotals(){
+    var st = site(), c = compute(st);
+    $('#totM').textContent = fmt2(c.total);
+    $('#totRoll').textContent = String(c.rolls);
+    $('#totNote').textContent = paperLabel(st) + ' ' + trim(c.rollLen) + 'm/롤 · 여유 ' + trim(c.margin) + '%';
+  }
+  function renderQuote(){
+    var st = site(), c = compute(st), m = moneyOf(st, c);
+    setVal($('#qRoll'), st.quote.rollPrice);
+    setVal($('#qQty'), st.quote.qty);
+    setVal($('#qUnit'), st.quote.unit);
+    setVal($('#qMat'), st.quote.mat);
+    setVal($('#qRem'), st.quote.rem);
+    $('#qRollCap').textContent = m.rp > 0 ? c.rolls + '롤 × ' + fmoney(m.rp) + '원 = ' + fmoney(m.paper) + '원' : '';
+    $('#qLaborCap').textContent = (m.qty > 0 && m.unit > 0) ? trim(m.qty) + '품 × ' + fmoney(m.unit) + '원 = ' + fmoney(m.labor) + '원' : '';
+    $('#qMatCap').textContent = m.mat > 0 ? fmoney(m.mat) + '원' : '';
+    $('#qRemCap').textContent = m.rem > 0 ? fmoney(m.rem) + '원' : '';
+    $('#qHeadSum').textContent = m.any ? fmoney(m.sum) + '원' : '';
+    $('#qSum').textContent = fmoney(m.sum) + '원';
+    $('#qSumRow').hidden = !m.any;
+    $('#qHint').hidden = m.any;
+    $('#qBody').hidden = !qOpen;
+    $('#qToggle').setAttribute('aria-expanded', String(qOpen));
+    $('#qToggle').classList.toggle('open', qOpen);
+  }
+  function renderAll(){
+    renderHeader(); renderSite(); renderTabs(); renderRoom(); renderTotals(); renderQuote();
+  }
+
+  /* ── 시트 열고 닫기 ── */
+  var stack = [];
+  function openSheet(sel){
+    var el = $(sel);
+    if(!el) return;
+    el.hidden = false;
+    if(stack.indexOf(sel) < 0) stack.push(sel);
+    document.body.classList.add('lock');
+  }
+  function closeSheet(sel){
+    var el = $(sel);
+    if(!el) return;
+    el.hidden = true;
+    stack = stack.filter(function(x){ return x !== sel; });
+    if(!stack.length) document.body.classList.remove('lock');
+  }
+  function closeTop(){
+    if(!stack.length) return;
+    closeSheet(stack[stack.length - 1]);
+  }
+  function toast(msg){
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ el.classList.remove('on'); }, 2200);
+  }
+  function askConfirm(title, msg, okLabel, cb){
+    $('#cfTitle').textContent = title;
+    $('#cfMsg').textContent = msg;
+    $('#cfOk').textContent = okLabel || '지우기';
+    cfCb = cb;
+    openSheet('#confirmSheet');
+  }
+
+  /* ── 현장 ── */
+  function switchSite(id){
+    if(id === S.active) { closeSheet('#siteSheet'); return; }
+    S.active = id;
+    cur.room = null;
+    qOpen = moneyOf(site(), compute(site())).any;
+    save();
+    closeSheet('#siteSheet');
+    renderAll();
+    toast('이 현장 수첩을 열었어요');
+  }
+  function renderSiteList(){
+    $('#siteList').innerHTML = S.sites.map(function(st){
+      var c = compute(st);
+      return '<div class="siterow' + (st.id === S.active ? ' on' : '') + '">' +
+        '<button type="button" class="sgo" data-site="' + st.id + '">' +
+          '<span class="saddr">' + esc(st.addr || '주소 없는 현장') + '</span>' +
+          '<span class="smeta">' + esc(korShort(st.date)) + ' · ' + fmt2(c.total) + 'm · ' + c.rolls + '롤</span>' +
+        '</button>' +
+        '<button type="button" class="sdel" data-del="' + st.id + '" aria-label="이 현장 지우기"' +
+          (S.sites.length < 2 ? ' disabled' : '') + '>🗑</button>' +
+      '</div>';
+    }).join('');
+  }
+  function newSite(){
+    var st = mkSite();
+    if(String(S.settings.rollPrice) !== '') st.quote.rollPrice = S.settings.rollPrice;
+    if(String(S.settings.laborUnit) !== '') st.quote.unit = S.settings.laborUnit;
+    S.sites.unshift(st);
+    S.active = st.id;
+    cur.room = null;
+    qOpen = moneyOf(st, compute(st)).any;
+    save();
+    closeSheet('#siteSheet');
+    renderAll();
+    toast('새 현장을 만들었어요');
+  }
+  function deleteSite(id){
+    if(S.sites.length < 2){ toast('현장은 하나는 남아 있어야 해요'); return; }
+    var st = S.sites.filter(function(x){ return x.id === id; })[0];
+    if(!st) return;
+    askConfirm('이 현장을 지울까요?', (st.addr || '주소 없는 현장') + ' · ' + fmt2(compute(st).total) + 'm 기록이 지워집니다. 되돌릴 수 없어요.', '지우기', function(){
+      S.sites = S.sites.filter(function(x){ return x.id !== id; });
+      if(S.active === id){ S.active = S.sites[0].id; cur.room = null; }
+      save();
+      closeSheet('#siteSheet');
+      renderAll();
+      toast('현장을 지웠어요');
+    });
+  }
+
+  /* ── 방 ── */
+  function nextRoomName(){
+    var st = site();
+    var n = st.rooms.length;
+    while(st.rooms.some(function(r){ return r.name === ('방' + n); })) n++;
+    return '방' + n;
+  }
+  function openRoom(mode){
+    var r = room();
+    roomMode = mode;
+    $('#roomSheetTitle').textContent = mode === 'add' ? '방 추가' : '방 이름 바꾸기';
+    $('#rName').value = mode === 'add' ? nextRoomName() : (r ? r.name : '');
+    $('#rDel').hidden = (mode === 'add');
+    paintChips();
+    openSheet('#roomSheet');
+    setTimeout(function(){ $('#rName').focus(); $('#rName').select(); }, 70);
+  }
+  function paintChips(){
+    var st = site(), me = room();
+    $('#roomChips').innerHTML = QUICK.map(function(n){
+      var used = st.rooms.some(function(r){ return r.name === n && !(roomMode === 'edit' && me && r.id === me.id); });
+      return '<button type="button" class="chip" data-name="' + esc(n) + '" data-used="' + (used ? '1' : '0') + '"' + (used ? ' disabled' : '') + '>' + esc(n) + '</button>';
+    }).join('');
+  }
+  function saveRoom(){
+    var st = site();
+    var name = $('#rName').value.trim();
+    if(!name){ toast('방 이름을 넣어 주세요'); $('#rName').focus(); return; }
+    var me = room();
+    var dup = st.rooms.some(function(r){ return r.name === name && !(roomMode === 'edit' && me && r.id === me.id); });
+    if(dup){ toast('같은 이름의 방이 이미 있어요'); $('#rName').focus(); return; }
+    if(roomMode === 'add'){
+      var nr = mkRoom(name);
+      st.rooms.push(nr);
+      cur.room = nr.id;
+      toast(name + ' 방을 만들었어요');
+    } else {
+      var r = room();
+      if(!r) return;
+      r.name = name;
+      toast('이름을 바꿨어요');
+    }
+    save(); closeSheet('#roomSheet'); renderAll();
+  }
+  function deleteRoom(){
+    var st = site(), r = room();
+    if(!r) return;
+    if(st.rooms.length < 2){ toast('방은 하나는 남아 있어야 해요'); return; }
+    askConfirm('이 방을 지울까요?', (r.name || '방') + '에 넣은 사이즈 ' + r.items.length + '개가 함께 지워집니다.', '지우기', function(){
+      st.rooms = st.rooms.filter(function(x){ return x.id !== r.id; });
+      cur.room = st.rooms[0].id;
+      save();
+      closeSheet('#roomSheet');
+      renderAll();
+      toast('방을 지웠어요');
+    });
+  }
+
+  /* ── 항목 ── */
+  function paintKinds(){
+    var box = $('#kinds');
+    box.innerHTML = KINDS.map(function(k){
+      return '<button type="button" class="kbtn" data-kind="' + k + '" aria-pressed="' + (k === ed.kind) + '">' +
+        esc(k) + '<span>' + esc(KIND_HINT[k]) + '</span></button>';
+    }).join('');
+  }
+  function paintUnit(){
+    Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.unit === ed.unit));
+    });
+  }
+  function paintPrev(){
+    var len = num($('#iLen').value);
+    var folds = Math.max(1, Math.round(num($('#iFold').value) || 1));
+    var m = (ed.unit === 'm' ? len : len / 100) * folds;
+    $('#iPrev').innerHTML = '<b>' + trim(len) + (ed.unit === 'm' ? 'm' : 'cm') + ' × ' + folds + '폭</b>' +
+                            '<span>= ' + fmt2(m) + 'm</span>';
+  }
+  function openItem(id){
+    var r = room();
+    if(!r) return;
+    var it = null;
+    if(id){ it = r.items.filter(function(x){ return x.id === id; })[0] || null; }
+    ed.id = it ? it.id : null;
+    ed.kind = it ? it.kind : '벽';
+    ed.unit = it ? it.unit : 'cm';
+    $('#itemTitle').textContent = it ? '사이즈 고치기' : (r.name || '방') + ' · 사이즈 넣기';
+    $('#iLen').value = it ? (String(it.len) === '' ? '' : trim(it.len)) : '';
+    $('#iFold').value = it ? String(it.folds) : '1';
+    $('#iMemo').value = it ? it.memo : '';
+    $('#iDel').hidden = !it;
+    paintKinds(); paintUnit(); paintPrev();
+    openSheet('#itemSheet');
+  }
+  function saveItem(){
+    var r = room();
+    if(!r) return;
+    var len = num($('#iLen').value);
+    var folds = Math.round(num($('#iFold').value));
+    if(!(len > 0)){ toast('세로 길이를 넣어 주세요'); $('#iLen').focus(); return; }
+    if(!(folds >= 1)){ toast('폭을 1 이상으로 넣어 주세요'); $('#iFold').focus(); return; }
+    if(folds > 60) folds = 60;
+    var data = { kind: ed.kind, len: String(trim(len)), unit: ed.unit, folds: folds, memo: $('#iMemo').value.trim() };
+    if(ed.id){
+      var it = r.items.filter(function(x){ return x.id === ed.id; })[0];
+      if(it) Object.assign(it, data);
+      toast('고쳤어요');
+    } else {
+      r.items.push(Object.assign({ id:uid() }, data));
+      toast('넣었어요');
+    }
+    save(); closeSheet('#itemSheet'); renderAll();
+  }
+  function deleteItem(){
+    var r = room();
+    if(!r || !ed.id) return;
+    var it = r.items.filter(function(x){ return x.id === ed.id; })[0];
+    if(!it) return;
+    askConfirm('이 항목을 지울까요?', sizeText(it) + ' = ' + fmt2(itemM(it)) + 'm', '지우기', function(){
+      r.items = r.items.filter(function(x){ return x.id !== ed.id; });
+      save();
+      closeSheet('#itemSheet');
+      renderAll();
+      toast('지웠어요');
+    });
+  }
+
+  /* ── 설정 ── */
+  function openSettings(){
+    $('#sSilk').value = trim(S.settings.silk);
+    $('#sWide').value = trim(S.settings.wide);
+    $('#sNarrow').value = trim(S.settings.narrow);
+    $('#sCustom').value = trim(S.settings.custom);
+    $('#sMargin').value = trim(S.settings.margin);
+    $('#sRoll').value = String(S.settings.rollPrice == null ? '' : S.settings.rollPrice);
+    $('#sLabor').value = String(S.settings.laborUnit == null ? '' : S.settings.laborUnit);
+    openSheet('#setSheet');
+  }
+  function saveSettings(){
+    function lenVal(sel, fb){
+      var v = num($(sel).value);
+      return v > 0 ? v : fb;
+    }
+    S.settings.silk = lenVal('#sSilk', PAPER.silk.len);
+    S.settings.wide = lenVal('#sWide', PAPER.wide.len);
+    S.settings.narrow = lenVal('#sNarrow', PAPER.narrow.len);
+    S.settings.custom = lenVal('#sCustom', PAPER.custom.len);
+    var mg = num($('#sMargin').value);
+    S.settings.margin = Math.min(50, Math.max(0, mg));
+    S.settings.rollPrice = $('#sRoll').value.replace(/[^\d]/g,'');
+    S.settings.laborUnit = $('#sLabor').value.replace(/[^\d]/g,'');
+    var st = site();
+    if(String(st.quote.rollPrice).trim() === '' && S.settings.rollPrice !== '') st.quote.rollPrice = S.settings.rollPrice;
+    if(String(st.quote.unit).trim() === '' && S.settings.laborUnit !== '') st.quote.unit = S.settings.laborUnit;
+    save();
+    closeSheet('#setSheet');
+    renderAll();
+    toast('설정을 저장했어요');
+  }
+
+  /* ── 복사 ── */
+  function quoteText(){
+    var st = site(), c = compute(st), m = moneyOf(st, c);
+    var L = [];
+    L.push('도배 견적');
+    L.push('현장: ' + (st.addr.trim() || '주소 미기재'));
+    L.push('날짜: ' + korDate(st.date));
+    L.push('벽지: ' + paperLabel(st) + ' (' + trim(c.rollLen) + 'm/롤)');
+    L.push('');
+    c.rooms.forEach(function(x){
+      if(!x.room.items.length) return;
+      L.push('[' + (x.room.name || '방') + ']');
+      x.room.items.forEach(function(it){
+        L.push('· ' + it.kind + ' ' + sizeText(it) + ' = ' + fmt2(itemM(it)) + 'm' + (it.memo ? ' (' + it.memo + ')' : ''));
+      });
+      L.push('소계 ' + fmt2(x.m) + 'm');
+      L.push('');
+    });
+    L.push('총 길이 ' + fmt2(c.total) + 'm');
+    L.push('필요 벽지 ' + c.rolls + '롤 (' + trim(c.rollLen) + 'm/롤, 여유 ' + trim(c.margin) + '%)');
+    var rows = [];
+    if(m.rp > 0) rows.push('벽지 ' + c.rolls + '롤 × ' + fmoney(m.rp) + '원 = ' + fmoney(m.paper) + '원');
+    if(m.qty > 0 && m.unit > 0) rows.push('인건비 ' + trim(m.qty) + '품 × ' + fmoney(m.unit) + '원 = ' + fmoney(m.labor) + '원');
+    if(m.mat > 0) rows.push('부자재 ' + fmoney(m.mat) + '원');
+    if(m.rem > 0) rows.push('철거비 ' + fmoney(m.rem) + '원');
+    if(m.any && rows.length){
+      L.push('');
+      L.push('견적 금액');
+      rows.forEach(function(r){ L.push(r); });
+      L.push('합계 ' + fmoney(m.sum) + '원');
+    }
+    return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function copyText(t){
+    var p = (navigator.clipboard && window.isSecureContext)
+      ? navigator.clipboard.writeText(t).then(function(){ return true; }).catch(function(){ return false; })
+      : Promise.resolve(false);
+    return p.then(function(ok){
+      if(ok) return true;
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = t;
+        ta.setAttribute('readonly','');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, t.length);
+        var res = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return res;
+      } catch(e){ return false; }
+    });
+  }
+
+  /* ── 이벤트 ── */
+  on($('#siteBtn'), 'click', function(){ renderSiteList(); openSheet('#siteSheet'); });
+  on($('#gearBtn'), 'click', openSettings);
+  on($('#editSet'), 'click', openSettings);
+  on($('#roomBtn'), 'click', function(){ openRoom('edit'); });
+  on($('#addItem'), 'click', function(){ openItem(null); });
+
+  on($('#addr'), 'input', function(){ site().addr = $('#addr').value; saveSoon(); });
+  on($('#date'), 'change', function(){ site().date = $('#date').value || todayISO(); save(); });
+  on($('#paper'), 'change', function(){
+    var st = site();
+    st.paper = $('#paper').value;
+    if(st.paper === 'custom' && String(st.customLen).trim() === '') st.customLen = trim(S.settings.custom);
+    save();
+    renderSite(); renderRoom(); renderTotals(); renderQuote();
+  });
+  on($('#customLen'), 'input', function(){ site().customLen = $('#customLen').value; saveSoon(); renderTotals(); renderRoom(); renderQuote(); renderRollLine(); });
+
+  on($('#tabs'), 'click', function(e){
+    var b = e.target.closest('button');
+    if(!b) return;
+    if(b.id === 'tabAdd' || b.classList.contains('add')){ openRoom('add'); return; }
+    if(b.dataset.room){ cur.room = b.dataset.room; renderTabs(); renderRoom(); }
+  });
+
+  on($('#items'), 'click', function(e){
+    var row = e.target.closest('.item');
+    if(row) openItem(row.dataset.id);
+  });
+  on($('#items'), 'keydown', function(e){
+    if(e.key !== 'Enter' && e.key !== ' ') return;
+    var row = e.target.closest('.item');
+    if(row){ e.preventDefault(); openItem(row.dataset.id); }
+  });
+
+  on($('#qToggle'), 'click', function(){ qOpen = !qOpen; renderQuote(); });
+  on($('#qBody'), 'input', function(e){
+    var el = e.target;
+    if(!el || !el.dataset || !el.dataset.q) return;
+    var cleaned = el.value.replace(/[^\d]/g,'');
+    if(cleaned !== el.value) el.value = cleaned;
+    site().quote[el.dataset.q] = cleaned;
+    saveSoon();
+    renderQuote();
+  });
+
+  on($('#kinds'), 'click', function(e){
+    var b = e.target.closest('.kbtn');
+    if(!b) return;
+    ed.kind = b.dataset.kind;
+    paintKinds();
+  });
+  on($('.seg'), 'click', function(e){
+    var b = e.target.closest('button[data-unit]');
+    if(!b) return;
+    var u = b.dataset.unit;
+    if(u === ed.unit) return;
+    var v = num($('#iLen').value);
+    if(u === 'm') $('#iLen').value = v ? String(+(v/100).toFixed(2)) : '';
+    else $('#iLen').value = v ? String(+(v*100).toFixed(1)).replace(/\.0$/,'') : '';
+    ed.unit = u;
+    paintUnit(); paintPrev();
+  });
+  on($('#iLen'), 'input', function(){
+    var v = $('#iLen').value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+    if(v !== $('#iLen').value) $('#iLen').value = v;
+    paintPrev();
+  });
+  on($('#iFold'), 'input', function(){
+    var v = $('#iFold').value.replace(/[^\d]/g,'');
+    if(v !== $('#iFold').value) $('#iFold').value = v;
+    paintPrev();
+  });
+  on($('#fMinus'), 'click', function(){
+    var v = Math.round(num($('#iFold').value)) || 1;
+    $('#iFold').value = String(Math.max(1, v - 1));
+    paintPrev();
+  });
+  on($('#fPlus'), 'click', function(){
+    var v = Math.round(num($('#iFold').value)) || 1;
+    $('#iFold').value = String(Math.min(60, v + 1));
+    paintPrev();
+  });
+  on($('#iSave'), 'click', saveItem);
+  on($('#iDel'), 'click', deleteItem);
+
+  on($('#rSave'), 'click', saveRoom);
+  on($('#roomChips'), 'click', function(e){
+    var b = e.target.closest('.chip');
+    if(b) $('#rName').value = b.dataset.name;
+  });
+  on($('#rDel'), 'click', deleteRoom);
+  on($('#rName'), 'keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); saveRoom(); } });
+
+  on($('#sSave'), 'click', saveSettings);
+
+  on($('#siteList'), 'click', function(e){
+    var del = e.target.closest('[data-del]');
+    if(del){ deleteSite(del.dataset.del); return; }
+    var go = e.target.closest('[data-site]');
+    if(go) switchSite(go.dataset.site);
+  });
+  on($('#newSite'), 'click', newSite);
+
+  on($('#copyBtn'), 'click', function(){
+    var c = compute(site());
+    if(!(c.total > 0)){ toast('사이즈를 먼저 넣어 주세요'); return; }
+    var txt = quoteText();
+    copyText(txt).then(function(ok){
+      if(ok){ toast('복사했어요. 카톡에 붙여넣기 하세요'); }
+      else {
+        $('#copyArea').value = txt;
+        openSheet('#copySheet');
+        setTimeout(function(){ try { $('#copyArea').focus(); $('#copyArea').select(); } catch(e){} }, 80);
+      }
+    });
+  });
+  on($('#copyAgain'), 'click', function(){
+    copyText($('#copyArea').value).then(function(ok){
+      toast(ok ? '복사했어요' : '길게 눌러 복사해 주세요');
+    });
+  });
+
+  on($('#cfOk'), 'click', function(){
+    var cb = cfCb;
+    cfCb = null;
+    closeSheet('#confirmSheet');
+    if(cb) cb();
+  });
+
+  document.addEventListener('click', function(e){
+    var c = e.target.closest('[data-close]');
+    if(!c) return;
+    var sh = c.closest('.sheet');
+    if(sh) closeSheet('#' + sh.id);
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape') closeTop();
+  });
+
+  var topEl = $('#top');
+  window.addEventListener('scroll', function(){
+    topEl.classList.toggle('in', window.scrollY > 2);
+  }, { passive:true });
+
+  /* ── 시작 ── */
+  renderAll();
+  qOpen = moneyOf(site(), compute(site())).any;
+  renderQuote();
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('./sw.js').catch(function(){});
+    });
+  }
+})();
+</script>
+</body>
+</html>
