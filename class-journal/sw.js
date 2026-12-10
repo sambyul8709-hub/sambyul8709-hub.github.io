@@ -1,7 +1,7 @@
 /* 학급일지 — 서비스 워커
    앱 껍데기(HTML·아이콘·매니페스트)만 캐시하고,
    구글 시트(Apps Script)로 가는 요청은 그대로 네트워크로 보냅니다. */
-var CACHE = 'cj-shell-v3';
+var CACHE = 'cj-shell-v4';
 var SHELL = [
   './',
   './index.html',

@@ -766,7 +766,7 @@
 
   /* ── 업무참고 (사진 + 글) ── */
   .wr-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 9px 0 6px; flex-wrap: wrap; }
-  #wr-list { display: grid; gap: 8px; }
+  #wr-list { display: grid; gap: 8px; margin-top: 8px; }
   .wr-card { display: flex; align-items: flex-start; gap: 4px; border: 1px solid var(--line-2); background: var(--panel-2); border-radius: 12px; padding: 8px; }
   .wr-card-main { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 10px; text-align: left; border: 0; background: transparent; padding: 0; }
   .wr-thumb {
@@ -935,8 +935,8 @@
   /* ── 업무 참고 ── */
   .wr-search input { width: 100%; border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: 9px 11px; outline: none; }
   .wr-search input:focus { border-color: var(--purple); background: var(--panel); }
-  .wr-tags { margin-top: 8px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; padding-bottom: 3px; scrollbar-width: thin; }
-  .wr-tags .chip { flex: 0 0 auto; }
+  .wr-tags { margin-top: 8px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; padding-bottom: 3px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+  .wr-tags .chip { flex: 0 0 auto; cursor: pointer; }
   @media (min-width: 900px) {
     .wr-tags { flex-wrap: wrap; overflow-x: visible; }
   }
@@ -1193,6 +1193,7 @@ var APPURL = '';
 var ATT = null, CAL = null, CAL_FETCHED = false;
 var saveTimer = null;
 var RSQ = '';                          // 학생 명부 검색어
+var WRQ = '', WRTAG = '';              // 업무참고 검색어 · 고른 태그
 var COIN = { sel: {}, amt: 10, reason: '' };  // 학급화폐에서 고른 학생·금액
 var TT_KINDS = { hr: '담임', jd: '전담', in: '강사' };
 var TT_QUICK = ['국어', '수학', '사회', '도덕', '과학', '실과', '영어', '체육', '음악', '미술', '창체', '자율'];
@@ -2137,25 +2138,82 @@ function openRef(id){
     (it.url ? '<p class="hint" style="margin-top:12px"><a href="' + esc(it.url) + '" target="_blank" rel="noopener">노션 원문 열기 ↗</a></p>' : '') +
     '<div class="modal-actions"><button type="button" class="primary" data-close>닫기</button></div>', 'wr-wide');
 }
+function wrFiltered(){
+  var q = (WRQ||'').trim().toLowerCase();
+  return (S.cj_work_refs||[]).filter(function(it){
+    if(WRTAG && (it.tags||[]).map(function(t){ return String(t||'').trim(); }).indexOf(WRTAG) < 0) return false;
+    if(!q) return true;
+    var hay = [it.title||'', it.body||'', (it.tags||[]).join(' ')].join(' ').toLowerCase();
+    return hay.indexOf(q) >= 0;
+  });
+}
+function wrCardHtml(it){
+  var tags = (it.tags||[]).join(' · ');
+  var prev = wrPreviewOf(it);
+  return '<div class="wr-card">' +
+    '<button class="wr-card-main" type="button" data-act="open-ref" data-id="' + esc(it.id) + '">' +
+      '<span class="wr-thumb">📄</span>' +
+      '<span class="wr-card-text"><b>' + esc(it.title) + '</b>' +
+        (prev ? '<span class="wr-prev">' + esc(prev) + '</span>' : '') +
+        (tags ? '<span class="wr-card-tags">' + esc(tags) + '</span>' : '') +
+        '<span class="wr-card-tags" style="color:var(--muted)">눌러서 본문 보기 ›</span>' +
+      '</span></button>' +
+    '<div class="wr-side">' +
+      '<button class="icon-x" type="button" data-act="del-ref" data-id="' + esc(it.id) + '" aria-label="삭제">✕</button>' +
+    '</div>' +
+  '</div>';
+}
+function wrListHtml(list){
+  if(!list.length) return '<p class="empty">' +
+    ((WRQ||'').trim() || WRTAG ? '찾는 업무참고가 없어요.' : '비어 있어요. 아래에서 하나 추가해 보세요.') + '</p>';
+  return list.map(wrCardHtml).join('');
+}
+function wrTagList(){
+  var seen = {}, out = [];
+  (S.cj_work_refs||[]).forEach(function(it){
+    (it.tags||[]).forEach(function(t){
+      t = String(t||'').trim();
+      if(!t) return;
+      if(seen[t] === undefined){ seen[t] = 0; out.push(t); }
+      seen[t]++;
+    });
+  });
+  out.sort(function(a,b){ return seen[b]-seen[a] || (a < b ? -1 : a > b ? 1 : 0); });
+  return out.map(function(t){ return { tag: t, n: seen[t] }; });
+}
+function wrTagChipsHtml(){
+  var tags = wrTagList();
+  if(!tags.length) return '';
+  var html = '<button type="button" class="chip' + (WRTAG ? '' : ' on') + '" data-act="wr-tag" data-tag="">전체 ' + (S.cj_work_refs||[]).length + '</button>';
+  html += tags.map(function(o){
+    return '<button type="button" class="chip' + (WRTAG === o.tag ? ' on' : '') + '" data-act="wr-tag" data-tag="' + esc(o.tag) + '">' + esc(o.tag) + ' ' + o.n + '</button>';
+  }).join('');
+  return html;
+}
+function paintWorkRefs(){
+  var all = S.cj_work_refs || [];
+  if(WRTAG && !wrTagList().some(function(o){ return o.tag === WRTAG; })) WRTAG = '';
+  var list = wrFiltered();
+  var box = $('wr-list');
+  if(box) box.innerHTML = wrListHtml(list);
+  var cnt = $('wr-count');
+  if(cnt) cnt.textContent = list.length + ' / ' + all.length + '개';
+  var chips = document.querySelectorAll('.wr-tags .chip');
+  for(var i=0;i<chips.length;i++){
+    var tg = chips[i].getAttribute('data-tag') || '';
+    if(tg === WRTAG) chips[i].classList.add('on'); else chips[i].classList.remove('on');
+  }
+}
 function viewWorkRefs(){
+  var all = S.cj_work_refs || [];
+  if(WRTAG && !wrTagList().some(function(o){ return o.tag === WRTAG; })) WRTAG = '';
+  var list = wrFiltered();
+  var chipHtml = wrTagChipsHtml();
   var html = '<div class="view-head"><div><h2>📂 업무참고</h2><p>업무 자료 · 링크를 모아 둬요</p></div></div>';
-  html += '<div class="card"><div class="card-head"><h3>📄 업무참고</h3><span class="hint">' + S.cj_work_refs.length + '개</span></div>' +
-    '<div id="wr-list">' + (S.cj_work_refs.length ? S.cj_work_refs.map(function(it){
-      var tags = (it.tags||[]).join(' · ');
-      var prev = wrPreviewOf(it);
-      return '<div class="wr-card">' +
-        '<button class="wr-card-main" type="button" data-act="open-ref" data-id="' + esc(it.id) + '">' +
-          '<span class="wr-thumb">📄</span>' +
-          '<span class="wr-card-text"><b>' + esc(it.title) + '</b>' +
-            (prev ? '<span class="wr-prev">' + esc(prev) + '</span>' : '') +
-            (tags ? '<span class="wr-card-tags">' + esc(tags) + '</span>' : '') +
-            '<span class="wr-card-tags" style="color:var(--muted)">눌러서 본문 보기 ›</span>' +
-          '</span></button>' +
-        '<div class="wr-side">' +
-          '<button class="icon-x" type="button" data-act="del-ref" data-id="' + esc(it.id) + '" aria-label="삭제">✕</button>' +
-        '</div>' +
-      '</div>';
-    }).join('') : '<p class="empty">비어 있어요. 아래에서 하나 추가해 보세요.</p>') + '</div>';
+  html += '<div class="card"><div class="card-head"><h3>📄 업무참고</h3><span class="hint" id="wr-count">' + list.length + ' / ' + all.length + '개</span></div>' +
+    '<div class="wr-search"><input id="wr-q" type="search" placeholder="제목·내용·태그로 찾기" aria-label="업무참고 찾기" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(WRQ) + '"></div>' +
+    (chipHtml ? '<div class="wr-tags chips">' + chipHtml + '</div>' : '') +
+    '<div id="wr-list">' + wrListHtml(list) + '</div>';
   html += '<form id="ref-form" class="add-form" autocomplete="off">' +
       '<input id="ref-title" type="text" placeholder="제목" aria-label="제목">' +
       '<input id="ref-tags" type="text" placeholder="태그 (쉼표)" aria-label="태그" style="flex:0 1 150px">' +
@@ -2754,8 +2812,16 @@ document.addEventListener('input', function(e){
   var el = e.target;
   if(!el) return;
   if(el.id === 'roster-q'){ RSQ = el.value; paintRoster(); return; }
+  if(el.id === 'wr-q'){ WRQ = el.value; paintWorkRefs(); return; }
   if(el.id === 'coin-amount'){ COIN.amt = el.value; return; }
   if(el.id === 'coin-reason'){ COIN.reason = el.value; return; }
+});
+
+document.addEventListener('search', function(e){
+  var el = e.target;
+  if(!el || el.id !== 'wr-q') return;
+  WRQ = el.value;
+  paintWorkRefs();
 });
 
 document.addEventListener('change', function(e){
@@ -2919,6 +2985,11 @@ document.addEventListener('click', function(e){
     var iid = btn.dataset.id;
     S.cj_ideas = S.cj_ideas.filter(function(x){ return x.id!==iid; });
     touch('cj_ideas'); render(); return;
+  }
+  if(act==='wr-tag'){
+    WRTAG = btn.dataset.tag || '';
+    paintWorkRefs();
+    return;
   }
   if(act==='open-ref'){ openRef(btn.dataset.id); return; }
   if(act==='del-ref'){
