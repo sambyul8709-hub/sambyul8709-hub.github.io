@@ -155,14 +155,70 @@
     background:var(--card2); color:var(--muted); font-size:20px; line-height:1; display:grid; place-items:center;
   }
   .dots:active{ transform:scale(.95); }
-  .items{ display:flex; flex-direction:column; gap:7px; margin-top:9px; }
-  .item{
-    display:grid; grid-template-columns:auto minmax(0,1fr) auto 26px; align-items:center; gap:9px;
-    padding:10px 8px 10px 10px; border-radius:15px; border:1px solid var(--line2);
-    background:var(--card2); text-align:left; width:100%; min-height:62px;
+  .items{ display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  .iline{
+    position:relative; display:flex; flex-direction:column; gap:7px;
+    padding:8px 9px 9px 10px; border-radius:15px; border:1px solid var(--line2);
+    border-left:4px solid var(--brand); background:var(--card2);
   }
-  .item:active{ background:var(--brand-soft); }
-  .item:focus-visible{ outline:3px solid var(--brand); outline-offset:1px; }
+  .iline[data-kind="문상"], .iline[data-kind="문하"]{ border-left-color:#d09a2e; }
+  .iline[data-kind="창상"], .iline[data-kind="창하"]{ border-left-color:#4590b8; }
+  .iline[data-kind="천장"]{ border-left-color:#2f8a5f; }
+  .il-top{ display:flex; align-items:center; gap:7px; min-height:30px; }
+  .il-calc{
+    margin-left:auto; font-size:18px; font-weight:900; color:var(--brand-ink);
+    font-variant-numeric:tabular-nums; letter-spacing:-.02em; white-space:nowrap;
+  }
+  .il-calc.zero{ color:var(--muted); font-weight:800; }
+  .il-del{
+    flex:0 0 auto; width:34px; height:34px; border-radius:10px; border:1px solid var(--line);
+    background:var(--card); color:var(--muted); font-size:14px; font-weight:900; line-height:1;
+    display:grid; place-items:center;
+  }
+  .il-del:active{ background:var(--red-soft); color:var(--red); transform:scale(.95); }
+  .il-bot{ display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; align-items:center; gap:5px; }
+  .il-len, .il-fold{
+    height:48px; border-radius:11px; border:1.5px solid var(--line); background:var(--card);
+    padding:0 8px; font-weight:900; outline:none; transition:border-color .12s, box-shadow .12s;
+  }
+  .il-len{ width:100%; min-width:0; font-size:20px; text-align:right; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+  .il-fold{ width:46px; text-align:center; font-size:19px; font-variant-numeric:tabular-nums; padding:0 2px; }
+  .il-len:focus, .il-fold:focus{ border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft); }
+  .il-len::placeholder{ color:var(--muted); font-weight:700; opacity:.62; font-size:14px; letter-spacing:-.02em; }
+  .il-fold::placeholder{ color:var(--muted); font-weight:700; opacity:.62; font-size:11.5px; letter-spacing:-.06em; }
+  .seg2{ display:inline-flex; gap:2px; padding:3px; border-radius:11px; background:var(--card); border:1.5px solid var(--line); }
+  .seg2 button{
+    min-width:32px; height:38px; padding:0 5px; border:0; border-radius:8px; background:transparent;
+    color:var(--muted); font-size:14px; font-weight:900; letter-spacing:-.02em;
+  }
+  .seg2 button[aria-pressed="true"]{ background:var(--brand); color:#fff; }
+  .il-x{ width:10px; text-align:center; font-size:14px; font-weight:900; color:var(--muted); }
+  .fold2{ display:inline-flex; align-items:center; gap:3px; }
+  .fold2 button{
+    width:32px; height:48px; border-radius:11px; border:1.5px solid var(--line); background:var(--card);
+    color:var(--ink); font-size:21px; font-weight:900; line-height:1; display:grid; place-items:center;
+  }
+  .fold2 button:active{ background:var(--brand-soft); transform:scale(.95); }
+
+  /* 구분별 빠른 추가 */
+  .kadd{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:11px; }
+  .kadd button{
+    min-height:50px; padding:0 4px; border-radius:13px;
+    border:1.5px dashed color-mix(in srgb,var(--brand) 42%,var(--line));
+    background:color-mix(in srgb,var(--brand-soft) 55%,transparent); color:var(--brand-ink);
+    font-size:17px; font-weight:900; letter-spacing:-.02em;
+    display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  }
+  .kadd button i{ font-style:normal; font-size:19px; line-height:1; margin-top:-1px; }
+  .kadd button:active{ transform:scale(.97); background:var(--brand-soft); }
+  .kadd button[data-add="문상"], .kadd button[data-add="문하"]{ border-color:#e2bd78; background:#fff7e6; color:#7a4c00; }
+  .kadd button[data-add="창상"], .kadd button[data-add="창하"]{ border-color:#b7d4e3; background:#eef7fb; color:#155a7a; }
+  .kadd button[data-add="천장"]{ border-color:#a9cfbb; background:#eef7f2; color:#155737; }
+  @media (prefers-color-scheme: dark){
+    .kadd button[data-add="문상"], .kadd button[data-add="문하"]{ border-color:#4a3a1a; background:#2e2411; color:#f2c67d; }
+    .kadd button[data-add="창상"], .kadd button[data-add="창하"]{ border-color:#254458; background:#11283a; color:#9fd0ea; }
+    .kadd button[data-add="천장"]{ border-color:#22452f; background:#132a1f; color:#8fe3b4; }
+  }
   .kb{
     flex:0 0 auto; min-width:44px; text-align:center; border-radius:10px; padding:6px 7px;
     font-size:14.5px; font-weight:900; letter-spacing:-.02em; white-space:nowrap;
@@ -174,16 +230,11 @@
   .kb[data-k="창상"], .kb[data-k="창하"]{
     background:#e3f0f7; color:#155a7a; border-color:#bcd8e7;
   }
+  .kb[data-k="천장"]{ background:var(--green-soft); color:var(--green-ink); border-color:color-mix(in srgb,var(--green) 26%,transparent); }
   @media (prefers-color-scheme: dark){
     .kb[data-k="문상"], .kb[data-k="문하"]{ background:#2e2411; color:#f2c67d; border-color:#4a3a1a; }
     .kb[data-k="창상"], .kb[data-k="창하"]{ background:#11283a; color:#9fd0ea; border-color:#254458; }
   }
-  .im{ min-width:0; }
-  .isz{ font-size:18px; font-weight:900; letter-spacing:-.02em; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .imemo{ font-size:13.5px; font-weight:700; color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .iv{ font-size:20px; font-weight:900; letter-spacing:-.03em; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .iv small{ color:var(--muted); font-size:13px; margin-left:1px; }
-  .ipen{ font-size:15px; color:var(--muted); text-align:center; }
   .empty{
     margin:10px 0 0; padding:18px 12px; border:1.5px dashed var(--line); border-radius:14px;
     text-align:center; color:var(--muted); font-size:15px; font-weight:800; line-height:1.55;
@@ -272,38 +323,6 @@
   .pbody{ padding:14px 16px calc(20px + env(safe-area-inset-bottom)); overflow-y:auto; -webkit-overflow-scrolling:touch; }
   .pbody > .lb{ margin:14px 0 7px; }
   .pbody > .lb:first-child{ margin-top:0; }
-  .kinds{ display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
-  .kbtn{
-    min-height:58px; border-radius:14px; border:1.5px solid var(--line); background:var(--card2);
-    font-size:17px; font-weight:900; letter-spacing:-.02em; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; gap:1px; line-height:1.15; padding:6px 2px;
-  }
-  .kbtn span{ font-size:11.5px; font-weight:800; color:var(--muted); letter-spacing:-.01em; }
-  .kbtn[aria-pressed="true"]{ background:var(--brand); border-color:var(--brand); color:#fff; }
-  .kbtn[aria-pressed="true"] span{ color:rgba(255,255,255,.82); }
-  .kbtn:active{ transform:scale(.97); }
-  .lenrow{ display:flex; gap:8px; }
-  .lenrow .inp{ height:62px; font-size:24px; font-weight:900; text-align:right; }
-  .seg{ flex:0 0 auto; display:flex; gap:3px; padding:4px; border-radius:14px; background:var(--card2); border:1.5px solid var(--line); }
-  .seg button{
-    min-width:54px; border:0; border-radius:10px; background:transparent; color:var(--muted);
-    font-size:16px; font-weight:900;
-  }
-  .seg button[aria-pressed="true"]{ background:var(--card); color:var(--brand-ink); box-shadow:0 1px 4px rgba(0,0,0,.10); }
-  .foldrow{ display:grid; grid-template-columns:64px 1fr 64px; gap:8px; }
-  .sq{
-    height:62px; border-radius:14px; border:1.5px solid var(--line); background:var(--card2);
-    font-size:26px; font-weight:900; line-height:1; color:var(--ink);
-  }
-  .sq:active{ transform:scale(.96); background:var(--brand-soft); }
-  .foldrow .inp{ height:62px; font-size:24px; font-weight:900; text-align:center; }
-  .prev{
-    display:flex; align-items:baseline; justify-content:center; gap:6px; flex-wrap:wrap;
-    margin:14px 0 4px; padding:13px 12px; border-radius:15px; background:var(--brand-soft);
-    color:var(--brand-ink); font-variant-numeric:tabular-nums;
-  }
-  .prev b{ font-size:20px; font-weight:900; letter-spacing:-.03em; }
-  .prev span{ font-size:19px; font-weight:900; letter-spacing:-.03em; }
   .savebtn{
     width:100%; min-height:60px; margin-top:14px; border:0; border-radius:16px;
     background:linear-gradient(150deg,var(--brand2),var(--brand)); color:#fff;
@@ -525,10 +544,18 @@
     .tab em{ font-size:10.5px; padding:1px 3px; }
     .site{ padding:11px 11px 12px; }
     .room{ padding:11px 11px 12px; }
-    .item{ grid-template-columns:auto minmax(0,1fr) auto 20px; gap:7px; padding:9px 6px 9px 9px; }
+    .iline{ padding:7px 8px 8px 9px; gap:6px; }
     .kb{ min-width:40px; font-size:13.5px; padding:5px 6px; }
-    .isz{ font-size:17px; }
-    .iv{ font-size:18px; }
+    .il-calc{ font-size:17px; }
+    .il-bot{ gap:4px; }
+    .il-len{ height:46px; font-size:19px; padding:0 7px; }
+    .il-len::placeholder{ font-size:13px; }
+    .il-fold{ width:36px; height:46px; font-size:17px; }
+    .il-x{ width:8px; font-size:13px; }
+    .seg2 button{ min-width:27px; height:36px; padding:0 3px; font-size:12.5px; }
+    .fold2{ gap:2px; }
+    .fold2 button{ width:27px; height:46px; font-size:19px; }
+    .kadd button{ min-height:48px; font-size:16px; }
     .rnum b{ font-size:38px; }
     .qin{ flex-basis:120px; }
     .dtrow{ grid-template-columns:minmax(0,1fr) 122px; gap:6px; }
@@ -594,7 +621,7 @@
       <button id="roomBtn" class="dots" aria-label="방 이름 바꾸기 또는 방 지우기" aria-haspopup="dialog">⋯</button>
     </div>
     <div class="items" id="items"></div>
-    <button id="addItem" class="addbtn" type="button">+ 사이즈 넣기</button>
+    <div class="kadd" id="kadd" role="group" aria-label="측정 줄 추가"></div>
   </section>
 
   <section class="card total" aria-label="전체 물량">
@@ -651,7 +678,7 @@
   <div class="copybar">
     <button id="copyBtn" class="copybtn" type="button">📋 카톡용 견적 복사</button>
   </div>
-  <p class="foot">현장 기록은 이 폰에만 저장돼요 · 인터넷이 없어도 열립니다</p>
+  <p class="foot">치는 대로 바로 저장돼요 · 현장 기록은 이 폰에만 · 인터넷이 없어도 열립니다</p>
 </main>
 
 <!-- 현장 목록·달력 -->
@@ -716,37 +743,6 @@
       </div>
       <p class="hint" style="margin-top:12px">티맵이 안 열리면 스토어에서 티맵을 설치한 뒤 다시 눌러 주세요.</p>
       <button class="ghostbtn" type="button" data-close>닫기</button>
-    </div>
-  </div>
-</div>
-
-<!-- 사이즈 넣기/고치기 -->
-<div class="sheet" id="itemSheet" hidden>
-  <div class="scrim" data-close></div>
-  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="itemTitle">
-    <div class="phd"><h2 id="itemTitle">사이즈 넣기</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
-    <div class="pbody">
-      <p class="lb">어디를 재셨어요?</p>
-      <div class="kinds" id="kinds" role="group" aria-label="구분"></div>
-      <p class="lb">세로 길이</p>
-      <div class="lenrow">
-        <input id="iLen" class="inp num" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="예) 230" aria-label="세로 길이">
-        <div class="seg" role="group" aria-label="단위">
-          <button type="button" data-unit="cm" aria-pressed="true">cm</button>
-          <button type="button" data-unit="m" aria-pressed="false">m</button>
-        </div>
-      </div>
-      <p class="lb">몇 폭</p>
-      <div class="foldrow">
-        <button id="fMinus" class="sq" type="button" aria-label="폭 줄이기">−</button>
-        <input id="iFold" class="inp num" inputmode="numeric" autocomplete="off" placeholder="예) 5" aria-label="폭 수">
-        <button id="fPlus" class="sq" type="button" aria-label="폭 늘리기">+</button>
-      </div>
-      <p class="lb">메모 <span class="opt">(선택)</span></p>
-      <input id="iMemo" class="inp" type="text" maxlength="30" autocomplete="off" placeholder="예) 창문 많은 쪽">
-      <div class="prev" id="iPrev" aria-live="polite"><b>0cm × 1폭</b><span>= 0.00m</span></div>
-      <button id="iSave" class="savebtn" type="button">저장</button>
-      <button id="iDel" class="delbtn" type="button" hidden>이 항목 지우기</button>
     </div>
   </div>
 </div>
@@ -820,7 +816,6 @@
 
   var KEY = 'dobae-quote-v1';
   var KINDS = ['벽','문상','문하','창상','창하','천장'];
-  var KIND_HINT = { '벽':'벽 전체', '문상':'문 위쪽', '문하':'문 아래쪽', '창상':'창 위쪽', '창하':'창 아래쪽', '천장':'천장 전체' };
   var QUICK = ['안방','거실','부엌','현관','창고','드레스룸','베란다','방1','방2','방3','방4'];
   var PAPER = {
     silk:   { label:'실크',      len:15.6 },
@@ -903,12 +898,14 @@
     };
   }
   function normItem(it){
+    var f = it && it.folds != null ? String(it.folds).replace(/[^\d]/g, '') : '';
     return {
       id: it && it.id || uid(),
       kind: KINDS.indexOf(it && it.kind) >= 0 ? it.kind : '벽',
       len: it && it.len != null ? String(it.len) : '',
       unit: it && it.unit === 'm' ? 'm' : 'cm',
-      folds: Math.max(1, Math.round(num(it && it.folds) || 1)),
+      /* 폭은 비어 있을 수 있다 — 비면 1폭으로 계산한다. */
+      folds: f === '' ? '' : String(Math.max(1, Math.min(60, Math.round(num(f)) || 1))),
       memo: it && it.memo ? String(it.memo) : ''
     };
   }
@@ -954,7 +951,6 @@
   var S = load();
   var cur = { room:null };
   var qOpen = false;
-  var ed = { id:null, kind:'벽', unit:'cm', touched:false, foldTouched:false };
   var roomMode = 'add';
   var siteView = 'list';
   var listFilter = 'upcoming';
@@ -986,14 +982,17 @@
     }
     return num(S.settings[st.paper]) || PAPER[st.paper].len;
   }
+  /* 폭 칸이 비어 있으면 1폭으로 본다. */
+  function foldsOf(it){ return Math.max(1, Math.min(60, Math.round(num(it.folds)) || 1)); }
   function itemM(it){
     var l = it.unit === 'm' ? num(it.len) : num(it.len) / 100;
-    return Math.max(0, l) * Math.max(0, num(it.folds));
+    return Math.max(0, l) * foldsOf(it);
   }
   function sizeText(it){
     var v = trim(it.len) + (it.unit === 'm' ? 'm' : 'cm');
-    return v + ' × ' + it.folds + '폭';
+    return v + ' × ' + foldsOf(it) + '폭';
   }
+  function calcText(it){ return '= ' + fmt2(itemM(it)) + 'm'; }
   function rollsFor(m, rl, margin){
     if(!(rl > 0)) return 0;
     return Math.ceil((m * (1 + margin/100)) / rl - 1e-9);
@@ -1066,8 +1065,55 @@
     if(!t || !t.parentElement) return;
     t.parentElement.classList.toggle('more', (t.scrollWidth - t.clientWidth - t.scrollLeft) > 4);
   }
-  function renderRoom(){
+  function paintRoomSub(){
     var st = site(), r = room();
+    if(!r){ $('#roomSub').textContent = ''; return; }
+    var c = compute(st), m = 0;
+    for(var i = 0; i < c.rooms.length; i++){ if(c.rooms[i].room.id === r.id) m = c.rooms[i].m; }
+    $('#roomSub').textContent = fmt2(m) + 'm · 약 ' + rollsFor(m, c.rollLen, c.margin) + '롤';
+  }
+  /* 방 안의 측정 줄 — 구분·세로·단위·폭을 그 자리에서 고치고, 치는 즉시 저장된다. */
+  function rowHTML(it){
+    var k = esc(it.kind), u = it.unit === 'm';
+    return '<div class="iline" data-id="' + it.id + '" data-kind="' + k + '">' +
+      '<div class="il-top">' +
+        '<span class="kb" data-k="' + k + '">' + k + '</span>' +
+        '<span class="il-calc' + (num(it.len) > 0 ? '' : ' zero') + '">' + calcText(it) + '</span>' +
+        '<button type="button" class="il-del" data-del-row="' + it.id + '" aria-label="' + k + ' 줄 지우기">✕</button>' +
+      '</div>' +
+      '<div class="il-bot">' +
+        '<input class="inp num il-len" data-f="len" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="예) 230" aria-label="' + k + ' 세로" value="' + esc(it.len) + '">' +
+        '<span class="seg2" role="group" aria-label="단위">' +
+          '<button type="button" data-unit="cm" aria-pressed="' + (!u) + '">cm</button>' +
+          '<button type="button" data-unit="m" aria-pressed="' + u + '">m</button>' +
+        '</span>' +
+        '<span class="il-x" aria-hidden="true">×</span>' +
+        '<span class="fold2">' +
+          '<button type="button" data-step="-1" aria-label="폭 줄이기">−</button>' +
+          '<input class="inp num il-fold" data-f="folds" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="예) 5" aria-label="' + k + ' 폭" value="' + esc(it.folds) + '">' +
+          '<button type="button" data-step="1" aria-label="폭 늘리기">+</button>' +
+        '</span>' +
+      '</div>' +
+    '</div>';
+  }
+  function paintItems(){
+    var r = room(), box = $('#items');
+    if(!box) return;
+    if(!r || !r.items.length){
+      box.innerHTML = '<p class="empty">아래 버튼으로 벽·문상·천장을 눌러 바로 적으세요.</p>';
+      return;
+    }
+    box.innerHTML = r.items.map(function(it){ return rowHTML(it); }).join('');
+  }
+  function paintKadd(){
+    var box = $('#kadd');
+    if(!box) return;
+    box.innerHTML = KINDS.map(function(k){
+      return '<button type="button" data-add="' + k + '"><i aria-hidden="true">+</i> ' + k + '</button>';
+    }).join('');
+  }
+  function renderRoom(){
+    var r = room();
     if(!r){
       $('#roomTitle').textContent = '방이 없어요';
       $('#roomSub').textContent = '';
@@ -1075,22 +1121,93 @@
       return;
     }
     $('#roomTitle').textContent = r.name || '방';
-    var c = compute(st);
-    var mine = c.rooms.filter(function(x){ return x.room.id === r.id; })[0];
-    var m = mine ? mine.m : 0;
-    $('#roomSub').textContent = fmt2(m) + 'm · 약 ' + rollsFor(m, c.rollLen, c.margin) + '롤';
-    if(!r.items.length){
-      $('#items').innerHTML = '<p class="empty">아직 잰 사이즈가 없어요.<br>벽부터 하나씩 넣어 보세요.</p>';
-      return;
+    paintRoomSub();
+    paintItems();
+  }
+
+  /* ── 줄 고치기·저장(자동) ── */
+  function findItem(id){
+    var r = room();
+    if(!r) return null;
+    for(var i = 0; i < r.items.length; i++){ if(r.items[i].id === id) return r.items[i]; }
+    return null;
+  }
+  function rowElOf(id){
+    var list = $('#items').querySelectorAll('.iline');
+    for(var i = 0; i < list.length; i++){ if(list[i].dataset.id === id) return list[i]; }
+    return null;
+  }
+  function updateTabBadges(){
+    var st = site();
+    each($('#tabs').querySelectorAll('.tab[data-room]'), function(b){
+      var r = null;
+      for(var i = 0; i < st.rooms.length; i++){ if(st.rooms[i].id === b.dataset.room) r = st.rooms[i]; }
+      var n = r ? r.items.length : 0;
+      var em = b.querySelector('em');
+      if(!n){ if(em && em.parentNode) em.parentNode.removeChild(em); return; }
+      if(!em){ em = document.createElement('em'); b.appendChild(em); }
+      em.textContent = String(n);
+    });
+  }
+  /* 한 칸을 고치면 그 줄 계산·방 소계·전체·견적까지 바로 다시 그리고 폰에 저장한다. */
+  function syncAfterEdit(it){
+    if(it){
+      var el = rowElOf(it.id);
+      if(el){
+        var c = el.querySelector('.il-calc');
+        if(c){ c.textContent = calcText(it); c.classList.toggle('zero', !(num(it.len) > 0)); }
+      }
     }
-    $('#items').innerHTML = r.items.map(function(it, i){
-      var memo = it.memo ? '<div class="imemo">' + esc(it.memo) + '</div>' : '';
-      return '<div class="item" role="button" tabindex="0" data-id="' + it.id + '">' +
-        '<span class="kb" data-k="' + esc(it.kind) + '">' + esc(it.kind) + '</span>' +
-        '<div class="im"><div class="isz">' + esc(sizeText(it)) + '</div>' + memo + '</div>' +
-        '<div class="iv">' + fmt2(itemM(it)) + '<small>m</small></div>' +
-        '<span class="ipen" aria-hidden="true">✎</span></div>';
-    }).join('');
+    paintRoomSub(); renderTotals(); renderQuote(); updateTabBadges(); save();
+  }
+  function addRow(kind){
+    var r = room();
+    if(!r) return;
+    var it = { id:uid(), kind:kind, len:'', unit:'cm', folds:'', memo:'' };
+    r.items.push(it);
+    if(r.items.length === 1) paintItems();
+    else $('#items').insertAdjacentHTML('beforeend', rowHTML(it));
+    syncAfterEdit(it);
+    var el = rowElOf(it.id);
+    if(el){
+      var inp = el.querySelector('.il-len');
+      if(inp){ try { inp.focus(); } catch(e){} }
+      try { el.scrollIntoView({ block:'nearest' }); } catch(e){}
+    }
+  }
+  function setUnit(el, it, u){
+    if(!el || !it || it.unit === u) return;
+    var v = num(it.len);
+    it.unit = u;
+    it.len = v ? (u === 'm' ? trim(v / 100) : String(+(v * 100).toFixed(2))) : '';
+    var inp = el.querySelector('.il-len');
+    if(inp) inp.value = it.len;
+    each(el.querySelectorAll('[data-unit]'), function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.unit === u));
+    });
+    syncAfterEdit(it);
+  }
+  function stepFold(el, it, d){
+    if(!el || !it) return;
+    var raw = String(it.folds).trim();
+    it.folds = raw === '' ? '1' : String(Math.max(1, Math.min(60, Math.round(num(raw)) + d)));
+    var inp = el.querySelector('.il-fold');
+    if(inp) inp.value = it.folds;
+    syncAfterEdit(it);
+  }
+  function deleteRow(id){
+    var r = room(), it = findItem(id);
+    if(!r || !it) return;
+    var go = function(){
+      for(var i = 0; i < r.items.length; i++){
+        if(r.items[i].id === id){ r.items.splice(i, 1); break; }
+      }
+      paintItems(); syncAfterEdit(null);
+      toast('줄을 지웠어요');
+    };
+    if(num(it.len) > 0){
+      askConfirm('이 줄을 지울까요?', it.kind + ' ' + sizeText(it) + ' = ' + fmt2(itemM(it)) + 'm', '지우기', go);
+    } else { go(); }
   }
   function renderTotals(){
     var st = site(), c = compute(st);
@@ -1118,6 +1235,7 @@
     $('#qToggle').classList.toggle('open', qOpen);
   }
   function renderAll(){
+    paintKadd();
     renderHeader(); renderSite(); renderTabs(); renderRoom(); renderTotals(); renderQuote();
   }
 
@@ -1368,93 +1486,6 @@
     });
   }
 
-  /* ── 항목 ── */
-  function paintKinds(){
-    var box = $('#kinds');
-    box.innerHTML = KINDS.map(function(k){
-      return '<button type="button" class="kbtn" data-kind="' + k + '" aria-pressed="' + (k === ed.kind) + '">' +
-        esc(k) + '<span>' + esc(KIND_HINT[k]) + '</span></button>';
-    }).join('');
-  }
-  function paintUnit(){
-    Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function(b){
-      b.setAttribute('aria-pressed', String(b.dataset.unit === ed.unit));
-    });
-  }
-  function paintPrev(){
-    var len = num($('#iLen').value);
-    var folds = foldsOf();
-    var m = (ed.unit === 'm' ? len : len / 100) * folds;
-    $('#iPrev').innerHTML = '<b>' + trim(len) + (ed.unit === 'm' ? 'm' : 'cm') + ' × ' + folds + '폭</b>' +
-                            '<span>= ' + fmt2(m) + 'm</span>';
-  }
-  /* 폭: 빈 칸이면 1폭으로 본다. */
-  function foldsOf(){
-    return Math.max(1, Math.min(60, Math.round(num($('#iFold').value)) || 1));
-  }
-  function openItem(id){
-    var r = room();
-    if(!r) return;
-    var it = null;
-    if(id){ it = r.items.filter(function(x){ return x.id === id; })[0] || null; }
-    var isNew = !it;
-    ed.id = it ? it.id : null;
-    ed.kind = it ? it.kind : '벽';
-    ed.unit = it ? it.unit : 'cm';
-    ed.touched = false;
-    ed.foldTouched = false;
-    $('#itemTitle').textContent = it ? '사이즈 고치기' : (r.name || '방') + ' · 사이즈 넣기';
-    /* 새 항목은 세로·폭 모두 빈 칸으로 시작 — 앞서 넣었던 숫자가 남지 않게. 고치기는 저장된 값 그대로. */
-    $('#iLen').value = it ? (String(it.len) === '' ? '' : trim(it.len)) : '';
-    $('#iFold').value = it ? String(it.folds) : '';
-    $('#iMemo').value = it ? it.memo : '';
-    $('#iDel').hidden = !it;
-    paintKinds(); paintUnit(); paintPrev();
-    openSheet('#itemSheet');
-    if(isNew){
-      setTimeout(function(){
-        var L = $('#iLen'), F = $('#iFold');
-        /* 브라우저가 예전 값을 되살리더라도, 손대지 않은 칸은 다시 비운다(세로·폭 모두). */
-        if(!ed.touched && L.value !== ''){ L.value = ''; }
-        if(!ed.foldTouched && F.value !== ''){ F.value = ''; }
-        paintPrev();
-        try { L.focus({ preventScroll: true }); } catch(e){ try { L.focus(); } catch(e2){} }
-      }, 70);
-    }
-  }
-  function saveItem(){
-    var r = room();
-    if(!r) return;
-    var len = num($('#iLen').value);
-    var folds = Math.round(num($('#iFold').value)) || 1;   /* 빈 칸이면 1폭 */
-    if(!(len > 0)){ toast('세로 길이를 넣어 주세요'); $('#iLen').focus(); return; }
-    if(!(folds >= 1)){ toast('폭은 1폭부터예요'); $('#iFold').focus(); return; }
-    if(folds > 60) folds = 60;
-    var data = { kind: ed.kind, len: String(trim(len)), unit: ed.unit, folds: folds, memo: $('#iMemo').value.trim() };
-    if(ed.id){
-      var it = r.items.filter(function(x){ return x.id === ed.id; })[0];
-      if(it) Object.assign(it, data);
-      toast('고쳤어요');
-    } else {
-      r.items.push(Object.assign({ id:uid() }, data));
-      toast('넣었어요');
-    }
-    save(); closeSheet('#itemSheet'); renderAll();
-  }
-  function deleteItem(){
-    var r = room();
-    if(!r || !ed.id) return;
-    var it = r.items.filter(function(x){ return x.id === ed.id; })[0];
-    if(!it) return;
-    askConfirm('이 항목을 지울까요?', sizeText(it) + ' = ' + fmt2(itemM(it)) + 'm', '지우기', function(){
-      r.items = r.items.filter(function(x){ return x.id !== ed.id; });
-      save();
-      closeSheet('#itemSheet');
-      renderAll();
-      toast('지웠어요');
-    });
-  }
-
   /* ── 설정 ── */
   function openSettings(){
     $('#sSilk').value = trim(S.settings.silk);
@@ -1498,9 +1529,11 @@
     L.push('벽지: ' + paperLabel(st) + ' (' + trim(c.rollLen) + 'm/롤)');
     L.push('');
     c.rooms.forEach(function(x){
-      if(!x.room.items.length) return;
+      /* 아직 비어 있는 줄은 견적에 넣지 않는다. */
+      var filled = x.room.items.filter(function(it){ return num(it.len) > 0; });
+      if(!filled.length) return;
       L.push('[' + (x.room.name || '방') + ']');
-      x.room.items.forEach(function(it){
+      filled.forEach(function(it){
         L.push('· ' + it.kind + ' ' + sizeText(it) + ' = ' + fmt2(itemM(it)) + 'm' + (it.memo ? ' (' + it.memo + ')' : ''));
       });
       L.push('소계 ' + fmt2(x.m) + 'm');
@@ -1548,7 +1581,6 @@
   on($('#gearBtn'), 'click', openSettings);
   on($('#editSet'), 'click', openSettings);
   on($('#roomBtn'), 'click', function(){ openRoom('edit'); });
-  on($('#addItem'), 'click', function(){ openItem(null); });
   on($('#navBtn'), 'click', function(){ openNav(site()); });
 
   on($('#addr'), 'input', function(){ site().addr = $('#addr').value; saveSoon(); });
@@ -1574,13 +1606,59 @@
   window.addEventListener('resize', updateTabFade);
 
   on($('#items'), 'click', function(e){
-    var row = e.target.closest('.item');
-    if(row) openItem(row.dataset.id);
+    var del = e.target.closest('[data-del-row]');
+    if(del){ deleteRow(del.dataset.delRow); return; }
+    var row = e.target.closest('.iline');
+    if(!row) return;
+    var it = findItem(row.dataset.id);
+    if(!it) return;
+    var u = e.target.closest('[data-unit]');
+    if(u){ setUnit(row, it, u.dataset.unit); return; }
+    var s = e.target.closest('[data-step]');
+    if(s){ stepFold(row, it, Number(s.dataset.step)); return; }
   });
+  /* 세로를 치고 Enter 를 누르면 같은 줄 폭 칸으로 넘어간다. */
+  on($('#items'), 'input', function(e){
+    var el = e.target.closest('[data-f]'), row = el && el.closest('.iline');
+    if(!el || !row) return;
+    var it = findItem(row.dataset.id);
+    if(!it) return;
+    if(el.dataset.f === 'len'){
+      var v = el.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+      if(v !== el.value) el.value = v;
+      it.len = v;
+    } else {
+      var w = el.value.replace(/[^\d]/g, '').slice(0, 2);
+      if(+w > 60) w = '60';
+      if(+w > 0 && +w < 1) w = '1';
+      if(w !== el.value) el.value = w;
+      it.folds = (w === '' || +w <= 0) ? '' : String(Math.round(+w));
+    }
+    syncAfterEdit(it);
+  });
+  on($('#items'), 'blur', function(e){
+    var el = e.target.closest('[data-f]');
+    if(!el || el.dataset.f !== 'folds') return;
+    var row = el.closest('.iline'), it = row && findItem(row.dataset.id);
+    if(!it) return;
+    if(String(it.folds) !== el.value) el.value = it.folds;
+  }, true);
   on($('#items'), 'keydown', function(e){
-    if(e.key !== 'Enter' && e.key !== ' ') return;
-    var row = e.target.closest('.item');
-    if(row){ e.preventDefault(); openItem(row.dataset.id); }
+    if(e.key !== 'Enter') return;
+    var el = e.target.closest('[data-f]');
+    if(!el) return;
+    e.preventDefault();
+    var row = el.closest('.iline');
+    if(el.dataset.f === 'len'){
+      var f = row && row.querySelector('.il-fold');
+      if(f){ try { f.focus(); } catch(err){} }
+    } else {
+      try { el.blur(); } catch(err){}
+    }
+  });
+  on($('#kadd'), 'click', function(e){
+    var b = e.target.closest('[data-add]');
+    if(b) addRow(b.dataset.add);
   });
 
   on($('#qToggle'), 'click', function(){ qOpen = !qOpen; renderQuote(); });
@@ -1593,57 +1671,6 @@
     saveSoon();
     renderQuote();
   });
-
-  on($('#kinds'), 'click', function(e){
-    var b = e.target.closest('.kbtn');
-    if(!b) return;
-    var k = b.dataset.kind;
-    if(k === ed.kind){ paintKinds(); return; }
-    ed.kind = k;
-    /* 새 항목에서 구분을 바꾸면 새로 재는 것이니 세로·폭 칸을 모두 비운다(고치기는 값 유지). */
-    if(!ed.id){ $('#iLen').value = ''; $('#iFold').value = ''; ed.touched = false; ed.foldTouched = false; paintPrev(); }
-    paintKinds();
-  });
-  on($('.seg'), 'click', function(e){
-    var b = e.target.closest('button[data-unit]');
-    if(!b) return;
-    var u = b.dataset.unit;
-    if(u === ed.unit) return;
-    var v = num($('#iLen').value);
-    if(u === 'm') $('#iLen').value = v ? String(+(v/100).toFixed(2)) : '';
-    else $('#iLen').value = v ? String(+(v*100).toFixed(1)).replace(/\.0$/,'') : '';
-    ed.unit = u;
-    paintUnit(); paintPrev();
-  });
-  on($('#iLen'), 'input', function(){
-    ed.touched = true;
-    var v = $('#iLen').value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
-    if(v !== $('#iLen').value) $('#iLen').value = v;
-    paintPrev();
-  });
-  on($('#iFold'), 'input', function(){
-    ed.foldTouched = true;
-    var v = $('#iFold').value.replace(/[^\d]/g,'');
-    if(v !== $('#iFold').value) $('#iFold').value = v;
-    paintPrev();
-  });
-  /* 폭 칸이 비어 있으면 −/+ 를 처음 누를 때 1폭부터 시작 */
-  on($('#fMinus'), 'click', function(){
-    ed.foldTouched = true;
-    var raw = String($('#iFold').value).trim();
-    var v = raw === '' ? 1 : Math.max(1, Math.round(num(raw)) - 1);
-    $('#iFold').value = String(v);
-    paintPrev();
-  });
-  on($('#fPlus'), 'click', function(){
-    ed.foldTouched = true;
-    var raw = String($('#iFold').value).trim();
-    var v = raw === '' ? 1 : Math.min(60, Math.round(num(raw)) + 1);
-    $('#iFold').value = String(v);
-    paintPrev();
-  });
-  on($('#iSave'), 'click', saveItem);
-  on($('#iDel'), 'click', deleteItem);
 
   on($('#rSave'), 'click', saveRoom);
   on($('#roomChips'), 'click', function(e){
