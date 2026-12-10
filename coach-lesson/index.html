@@ -139,22 +139,31 @@
   .card{ background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); }
   main{ padding:10px 0 0; display:flex; flex-direction:column; gap:9px; }
 
-  /* ── 이번 달 요약 ── */
-  .sum{ padding:12px 14px 13px; }
-  .sum-top{ display:flex; align-items:flex-end; gap:8px; }
-  .sum-top .k{ font-size:13px; font-weight:900; color:var(--muted); letter-spacing:-.02em; }
-  .sum-top .v{ font-size:26px; font-weight:900; letter-spacing:-.04em; line-height:1; font-variant-numeric:tabular-nums; }
-  .sum-top .u{ font-size:13px; font-weight:900; color:var(--muted); }
-  .sum-top .today-n{ font-size:13px; font-weight:900; color:var(--brand-ink);
-    background:var(--brand-soft); border-radius:999px; padding:6px 10px; font-variant-numeric:tabular-nums; }
-  .sum-top .statsbtn{
-    margin-left:auto; display:inline-flex; align-items:center; gap:4px; min-height:34px; padding:0 11px;
+  /* ── 오늘 레슨 요약 ── */
+  .sum{ padding:13px 14px 12px; }
+  .sum-top{ display:flex; align-items:flex-start; gap:8px; }
+  .sum-main{ min-width:0; }
+  .sum-lab{ display:flex; align-items:baseline; gap:6px; }
+  .sum-lab .k{ font-size:13.5px; font-weight:900; color:var(--brand-ink); letter-spacing:-.02em; }
+  .sum-lab .d{ font-size:11.5px; font-weight:800; color:var(--muted); letter-spacing:-.01em;
+    font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .sum-val{ display:flex; align-items:baseline; gap:0; margin-top:2px; }
+  .sum-val .v{ font-size:46px; font-weight:900; letter-spacing:-.055em; line-height:.92;
+    font-variant-numeric:tabular-nums; }
+  .sum-val .u{ font-size:16px; font-weight:900; color:var(--muted); margin-left:1px; }
+  .sum-val .alt{ align-self:center; margin-left:6px; font-size:12px; font-weight:900; color:var(--brand-ink);
+    background:var(--brand-soft); border-radius:999px; padding:4px 9px; letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .sum .statsbtn{
+    margin-left:auto; flex:0 0 auto; display:inline-flex; align-items:center; gap:4px;
+    min-height:34px; padding:0 11px; margin-top:2px;
     border-radius:999px; border:1px solid color-mix(in srgb,var(--brand) 24%,var(--line));
     background:var(--card-2); color:var(--brand-ink); font-size:12.5px; font-weight:900; letter-spacing:-.02em;
     white-space:nowrap;
   }
-  .sum-top .statsbtn:active{ transform:scale(.96); }
-  .sum-row{ display:flex; align-items:center; gap:6px; margin-top:8px; }
+  .sum .statsbtn:active{ transform:scale(.96); }
+  .barcap{ margin:6px 0 0; font-size:11px; font-weight:800; color:var(--muted); letter-spacing:-.01em;
+    font-variant-numeric:tabular-nums; }
 
   /* ── 일별 통계 시트 ── */
   .dstats{ display:flex; flex-direction:column; gap:6px; }
@@ -179,7 +188,7 @@
   .pill b{ font-size:13.5px; font-weight:900; color:var(--ink); }
   .pill.g{ background:var(--green-soft); border-color:color-mix(in srgb,var(--green) 22%,transparent); color:var(--green-ink); }
   .pill.g b{ color:var(--green-ink); }
-  .sumbar{ height:7px; border-radius:999px; background:var(--line-2); overflow:hidden; margin-top:9px; }
+  .sumbar{ height:6px; border-radius:999px; background:var(--line-2); overflow:hidden; margin-top:11px; }
   .sumbar i{ display:block; height:100%; width:0; border-radius:999px;
     background:linear-gradient(90deg,var(--green),color-mix(in srgb,var(--green) 70%,#0a6b41));
     transition:width .35s cubic-bezier(.22,.9,.3,1); }
@@ -214,11 +223,10 @@
   .member .bar i{ display:block; height:100%; width:0; border-radius:999px; background:var(--brand-2); transition:width .3s ease; }
   .member .meta{ grid-column:1; grid-row:3; display:flex; align-items:center; gap:6px; margin-top:3px; min-width:0; }
   .member .gchip{
-    border:1px solid color-mix(in srgb,var(--brand) 26%,transparent); background:var(--brand-soft);
-    color:var(--brand-ink); border-radius:7px; padding:1px 6px; font-size:11px; font-weight:900;
+    border:1px solid var(--line); background:var(--card-2);
+    color:var(--muted); border-radius:7px; padding:1px 6px; font-size:11px; font-weight:900;
     letter-spacing:-.02em; flex:0 0 auto;
   }
-  .member .gchip:active{ transform:scale(.94); }
   .member .when{ font-size:11.5px; font-weight:800; color:var(--muted); white-space:nowrap; overflow:hidden;
     text-overflow:ellipsis; letter-spacing:-.02em; }
   .member .plus, .member .minus{
@@ -426,14 +434,20 @@
   <main>
     <section class="card sum" aria-labelledby="sumK">
       <div class="sum-top">
-        <span class="k" id="sumK">이번 달 레슨</span>
-        <span class="v" id="statTotal">0</span><span class="u">회</span>
+        <div class="sum-main">
+          <div class="sum-lab">
+            <span class="k" id="sumK">오늘 레슨</span>
+            <span class="d" id="sumDate"></span>
+          </div>
+          <div class="sum-val">
+            <span class="v" id="sumBig">0</span><span class="u" id="sumUnit">명</span>
+            <span class="alt" id="sumAlt" hidden></span>
+          </div>
+        </div>
         <button class="statsbtn" id="statsBtn" type="button" aria-haspopup="dialog">📊 일별 통계</button>
       </div>
-      <div class="sum-row" id="todayRow">
-        <span class="today-n" id="todayN">오늘 0명</span>
-      </div>
       <div class="sumbar" id="sumBar"><i id="sumBarFill"></i></div>
+      <p class="barcap" id="sumCap">목표 달성 0/0명</p>
     </section>
 
     <button class="addbtn" id="addBtn">＋ 회원 추가</button>
@@ -863,15 +877,30 @@
     });
 
     $('monthLabel').textContent = y + '년 ' + m + '월';
-    $('statTotal').textContent = total;
+
+    /* 요약 카드 — 이번 달은 '오늘 레슨' 인원을 크게, 다른 달은 그 달 합계 */
     var todayM = today.list.length, todayT = 0;
     today.list.forEach(function(x){ todayT += x.times; });
     var isCurMonth = (y === now.getFullYear() && m === now.getMonth() + 1);
-    $('todayRow').hidden = !isCurMonth;
-    $('todayN').textContent = '오늘 ' + todayM + '명' + (todayT > todayM ? ' · ' + todayT + '회' : '');
+    if(isCurMonth){
+      $('sumK').textContent = '오늘 레슨';
+      $('sumDate').textContent = md(todayMid) + '(' + wd(todayMid) + ')';
+      $('sumBig').textContent = todayM;
+      $('sumUnit').textContent = '명';
+      $('sumAlt').hidden = !(todayT > todayM);
+      $('sumAlt').textContent = '오늘 ' + todayT + '회';
+    }else{
+      $('sumK').textContent = m + '월 레슨';
+      $('sumDate').textContent = '레슨한 날 ' + dayStats().length + '일';
+      $('sumBig').textContent = total;
+      $('sumUnit').textContent = '회';
+      $('sumAlt').hidden = true;
+      $('sumAlt').textContent = '';
+    }
 
     var pct = store.members.length ? Math.round(doneN / store.members.length * 100) : 0;
     $('sumBarFill').style.width = pct + '%';
+    $('sumCap').textContent = '목표 달성 ' + doneN + '/' + store.members.length + '명';
 
     $('cAll').textContent = store.members.length;
     $('cLeft').textContent = leftN;
@@ -949,12 +978,12 @@
 
       var meta = document.createElement('div');
       meta.className = 'meta';
-      var g = document.createElement('button');
-      g.type = 'button';
+      /* 목표 횟수는 읽기 전용 배지 — 실수로 눌려 바뀌지 않게 이름을 눌러 시트에서 바꿉니다 */
+      var g = document.createElement('span');
       g.className = 'gchip';
-      g.dataset.act = 'goal';
       g.textContent = mem.goal + '회';
-      g.setAttribute('aria-label', mem.name + ' 목표 ' + mem.goal + '회 · 눌러서 ' + (mem.goal === 4 ? '8' : '4') + '회로 바꾸기');
+      g.title = '목표 ' + mem.goal + '회 · 이름을 눌러 바꿀 수 있어요';
+      g.setAttribute('aria-label', mem.name + ' 목표 ' + mem.goal + '회');
       meta.appendChild(g);
       var when = document.createElement('span');
       when.className = 'when';
@@ -1064,15 +1093,6 @@
     toast(mem.name + ' · 1회 취소 (' + (arr.length || 0) + '회)');
   }
 
-  function toggleGoal(id){
-    var mem = memberById(id);
-    if(!mem) return;
-    mem.goal = (mem.goal === 4) ? 8 : 4;
-    save(); render();
-    buzz(10);
-    toast(mem.name + ' · 목표 ' + mem.goal + '회로 바꿨어요');
-  }
-
   $('list').addEventListener('click', function(e){
     var btn = e.target.closest('button[data-act]');
     if(!btn) return;
@@ -1082,7 +1102,6 @@
     var act = btn.dataset.act;
     if(act === 'plus') addOne(id);
     else if(act === 'minus') minusOne(id);
-    else if(act === 'goal') toggleGoal(id);
     else if(act === 'edit') openMember(id);
   });
 
