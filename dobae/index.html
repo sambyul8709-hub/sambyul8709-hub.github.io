@@ -115,6 +115,11 @@
   .customrow .inp{ height:48px; max-width:120px; font-size:18px; }
   .customrow span{ font-size:16px; font-weight:800; color:var(--muted); }
 
+  .tabwrap{ position:relative; }
+  .tabwrap.more::after{
+    content:""; position:absolute; top:0; right:0; bottom:0; width:34px; pointer-events:none;
+    background:linear-gradient(to right, transparent, var(--paper) 78%);
+  }
   /* ── 방 탭 ── */
   .tabs{
     display:flex; gap:6px; overflow-x:auto; padding:2px 0 3px;
@@ -432,7 +437,7 @@
     </div>
   </section>
 
-  <nav class="tabs" id="tabs" aria-label="방 선택"></nav>
+  <div class="tabwrap" id="tabwrap"><nav class="tabs" id="tabs" aria-label="방 선택"></nav></div>
 
   <section class="card room" aria-label="방 사이즈">
     <div class="roomhd">
@@ -813,6 +818,12 @@
     }).join('');
     html += '<button type="button" class="tab add" id="tabAdd">+ 방 추가</button>';
     $('#tabs').innerHTML = html;
+    setTimeout(updateTabFade, 30);
+  }
+  function updateTabFade(){
+    var t = $('#tabs');
+    if(!t || !t.parentElement) return;
+    t.parentElement.classList.toggle('more', (t.scrollWidth - t.clientWidth - t.scrollLeft) > 4);
   }
   function renderRoom(){
     var st = site(), r = room();
@@ -1194,6 +1205,9 @@
     if(b.id === 'tabAdd' || b.classList.contains('add')){ openRoom('add'); return; }
     if(b.dataset.room){ cur.room = b.dataset.room; renderTabs(); renderRoom(); }
   });
+
+  on($('#tabs'), 'scroll', updateTabFade, { passive:true });
+  window.addEventListener('resize', updateTabFade);
 
   on($('#items'), 'click', function(e){
     var row = e.target.closest('.item');
