@@ -1,6 +1,6 @@
 /* 탁구 레슨 관리(관장님) — 서비스 워커(/coach-lesson/ 전용)
    앱 껍데기(HTML·아이콘·매니페스트)만 캐시합니다. 회원 기록은 localStorage 에 있습니다. */
-var CACHE = 'coach-lesson-pwa-v2';
+var CACHE = 'coach-lesson-pwa-v3';
 var SHELL = [
   './',
   './index.html',

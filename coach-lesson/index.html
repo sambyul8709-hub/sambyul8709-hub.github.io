@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>탁구 레슨 관리</title>
-<meta name="description" content="회원별 레슨 횟수를 달마다 세는 관장님용 관리 앱 — 오늘 온 순서와 남은 횟수를 한눈에.">
+<meta name="description" content="회원별 레슨 횟수를 달마다 세는 관장님용 관리 앱 — 남은 횟수와 받은 날짜를 한눈에.">
 <meta name="theme-color" content="#1668b3">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex, nofollow">
@@ -145,10 +145,35 @@
   .sum-top .k{ font-size:13px; font-weight:900; color:var(--muted); letter-spacing:-.02em; }
   .sum-top .v{ font-size:26px; font-weight:900; letter-spacing:-.04em; line-height:1; font-variant-numeric:tabular-nums; }
   .sum-top .u{ font-size:13px; font-weight:900; color:var(--muted); }
-  .sum-top .today-n{ margin-left:auto; font-size:13px; font-weight:900; color:var(--brand-ink);
+  .sum-top .today-n{ font-size:13px; font-weight:900; color:var(--brand-ink);
     background:var(--brand-soft); border-radius:999px; padding:6px 10px; font-variant-numeric:tabular-nums; }
+  .sum-top .statsbtn{
+    margin-left:auto; display:inline-flex; align-items:center; gap:4px; min-height:34px; padding:0 11px;
+    border-radius:999px; border:1px solid color-mix(in srgb,var(--brand) 24%,var(--line));
+    background:var(--card-2); color:var(--brand-ink); font-size:12.5px; font-weight:900; letter-spacing:-.02em;
+    white-space:nowrap;
+  }
+  .sum-top .statsbtn:active{ transform:scale(.96); }
+  .sum-row{ display:flex; align-items:center; gap:6px; margin-top:8px; }
+
+  /* ── 일별 통계 시트 ── */
+  .dstats{ display:flex; flex-direction:column; gap:6px; }
+  .dstat{ background:var(--card-2); border:1px solid var(--line-2); border-radius:13px; padding:9px 12px 10px; }
+  .dstat.today{ background:var(--brand-soft); border-color:color-mix(in srgb,var(--brand) 26%,transparent); }
+  .dsrow1{ display:flex; align-items:baseline; gap:7px; }
+  .dsd{ font-size:15.5px; font-weight:900; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .dsd em{ font-style:normal; font-size:12px; font-weight:900; color:var(--muted); margin-left:2px; }
+  .dsn{ margin-left:auto; font-size:13px; font-weight:900; color:var(--brand-ink); font-variant-numeric:tabular-nums; }
+  .dsn b{ font-size:17.5px; letter-spacing:-.03em; }
+  .dsn u{ text-decoration:none; font-size:12.5px; font-weight:900; opacity:.85; margin-left:1px; }
+  .dst{ font-size:11.5px; font-weight:900; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .dsnames{ margin-top:3px; font-size:12px; font-weight:700; color:var(--muted); line-height:1.5; letter-spacing:-.01em; }
+  .dstat.today .dsnames{ color:var(--brand-ink); }
+  .dstats .empty{ font-size:13px; font-weight:700; color:var(--muted); background:var(--card-2);
+    border:1px dashed var(--line); border-radius:12px; padding:14px 13px; line-height:1.6;
+    text-align:center; white-space:pre-line; }
   .pills{ display:flex; gap:6px; margin-top:9px; flex-wrap:wrap; }
-  .pill{ display:inline-flex; align-items:baseline; gap:0; border-radius:999px; padding:6px 10px;
+  .pill{ display:inline-flex; align-items:baseline; gap:3px; border-radius:999px; padding:6px 10px;
     font-size:12.5px; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:-.02em;
     background:var(--card-2); border:1px solid var(--line); color:var(--muted); }
   .pill b{ font-size:13.5px; font-weight:900; color:var(--ink); }
@@ -158,33 +183,6 @@
   .sumbar i{ display:block; height:100%; width:0; border-radius:999px;
     background:linear-gradient(90deg,var(--green),color-mix(in srgb,var(--green) 70%,#0a6b41));
     transition:width .35s cubic-bezier(.22,.9,.3,1); }
-
-  /* ── 오늘 온 순서 ── */
-  .todaycard{ padding:0; overflow:hidden; }
-  .todayhead{
-    width:100%; display:flex; align-items:center; gap:8px; padding:12px 14px; border:0; background:transparent;
-    text-align:left;
-  }
-  .todayhead .k{ font-size:14.5px; font-weight:900; letter-spacing:-.02em; }
-  .todayhead .n{
-    font-size:12.5px; font-weight:900; color:var(--brand-ink); background:var(--brand-soft);
-    border-radius:999px; padding:4px 9px; font-variant-numeric:tabular-nums;
-  }
-  .todayhead .car{ margin-left:auto; font-size:12px; font-weight:900; color:var(--muted); transition:transform .2s; }
-  .todaycard.open .todayhead .car{ transform:rotate(180deg); }
-  .todaybody{ padding:0 14px 12px; }
-  .chips{ display:flex; flex-wrap:wrap; gap:6px; }
-  .chip{
-    display:inline-flex; align-items:center; gap:6px; padding:7px 11px 7px 7px; border-radius:999px;
-    background:var(--brand-soft); color:var(--brand-ink); font-size:13.5px; font-weight:900;
-    border:1px solid color-mix(in srgb,var(--brand) 18%,transparent); letter-spacing:-.02em;
-    font-variant-numeric:tabular-nums;
-  }
-  .chip .no{ display:grid; place-items:center; width:20px; height:20px; border-radius:50%;
-    background:var(--brand); color:#fff; font-size:11px; font-weight:900; }
-  @media (prefers-color-scheme: dark){ .chip .no{ color:#08121c; } }
-  .chip .tm{ font-size:11.5px; font-weight:800; opacity:.75; }
-  .chips .empty{ font-size:13px; font-weight:700; color:var(--muted); padding:2px 0; line-height:1.5; }
 
   /* ── 명단 ── */
   .addbtn{
@@ -430,20 +428,12 @@
       <div class="sum-top">
         <span class="k" id="sumK">이번 달 레슨</span>
         <span class="v" id="statTotal">0</span><span class="u">회</span>
+        <button class="statsbtn" id="statsBtn" type="button" aria-haspopup="dialog">📊 일별 통계</button>
+      </div>
+      <div class="sum-row" id="todayRow">
         <span class="today-n" id="todayN">오늘 0명</span>
       </div>
       <div class="sumbar" id="sumBar"><i id="sumBarFill"></i></div>
-    </section>
-
-    <section class="card todaycard open" id="todayCard">
-      <button class="todayhead" id="todayToggle" aria-expanded="true" aria-controls="todayBody">
-        <span class="k">오늘 온 순서</span>
-        <span class="n" id="todayCount">0명</span>
-        <span class="car" aria-hidden="true">▲</span>
-      </button>
-      <div class="todaybody" id="todayBody">
-        <div class="chips" id="todayChips"></div>
-      </div>
     </section>
 
     <button class="addbtn" id="addBtn">＋ 회원 추가</button>
@@ -496,6 +486,22 @@
   <div class="footer">
     <button class="ghost" id="mCancel">취소</button>
     <button class="primary" id="mSave">저장</button>
+  </div>
+</section>
+
+<!-- 일별 통계 -->
+<section class="sheet" id="statsSheet" role="dialog" aria-modal="true" aria-labelledby="statsTitle" hidden>
+  <div class="grab" aria-hidden="true"></div>
+  <h2 id="statsTitle">일별 통계</h2>
+  <div class="statline">
+    <span class="pill">레슨한 날 <b id="stDays">0</b>일</span>
+    <span class="pill">하루 평균 <b id="stAvg">0</b>명</span>
+    <span class="pill g">총 <b id="stTotal">0</b>회</span>
+  </div>
+  <h3>날짜별 레슨 인원</h3>
+  <div class="dstats" id="stList"></div>
+  <div class="footer">
+    <button class="ghost" id="closeStats">닫기</button>
   </div>
 </section>
 
@@ -651,7 +657,6 @@
   var query = '';
   var filter = 'all';
   var initial = '';      // '' 전체, 'ㄱ'..'ㅎ', '__etc' 기타
-  var todayOpen = true;
   var toastTimer = null;
 
   function toast(text){
@@ -679,7 +684,7 @@
     return null;
   }
 
-  /* 오늘 온 순서 — 이 달 기록 중 오늘 찍힌 것을 시각 순서로, 회원별 첫 도착만 */
+  /* 오늘 온 회원 — 이 달 기록 중 오늘 찍힌 것(회원별 첫 기록 시각) */
   function todayInfo(){
     var seen = {}, out = [];
     var mo = monthData(view.y, view.m) || {};
@@ -694,10 +699,10 @@
     });
     out.sort(function(a, b){ return seen[a].first - seen[b].first; });
     var list = [];
-    out.forEach(function(id, i){
+    out.forEach(function(id){
       var mem = memberById(id);
       if(!mem) return;
-      list.push({ id: id, name: mem.name, ts: seen[id].first, no: i + 1, times: seen[id].times });
+      list.push({ id: id, name: mem.name, ts: seen[id].first, times: seen[id].times });
     });
     var byId = {};
     list.forEach(function(x){ byId[x.id] = x; });
@@ -705,6 +710,94 @@
   }
 
   var today = todayInfo();
+
+  /* ── 일별 통계 — 그 날 레슨한 인원(중복 없이)과 횟수 ── */
+  function dayStats(){
+    var mo = monthData(view.y, view.m) || {};
+    var byDay = {};
+    Object.keys(mo).forEach(function(id){
+      var mem = memberById(id);
+      var nm = mem ? mem.name : '이름 없음';
+      (mo[id] || []).forEach(function(ts){
+        var d = new Date(ts);
+        var k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+        var g = byDay[k];
+        if(!g){
+          g = byDay[k] = { ts: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(),
+                           seen: {}, names: [], n: 0 };
+        }
+        g.n++;
+        if(!g.seen[id]){ g.seen[id] = 1; g.names.push(nm); }
+      });
+    });
+    var out = Object.keys(byDay).map(function(k){ return byDay[k]; });
+    out.forEach(function(g){
+      g.count = g.names.length;
+      try{ g.names.sort(function(a, b){ return a.localeCompare(b, 'ko'); }); }
+      catch(e){ g.names.sort(); }
+    });
+    out.sort(function(a, b){ return b.ts - a.ts; });   // 최신 날짜부터
+    return out;
+  }
+
+  function paintStats(){
+    var list = dayStats();
+    var days = list.length, recs = 0, memSum = 0;
+    list.forEach(function(g){ recs += g.n; memSum += g.count; });
+    $('statsTitle').textContent = view.y + '년 ' + view.m + '월 일별 통계';
+    $('stDays').textContent = days;
+    $('stAvg').textContent = days ? (Math.round(memSum / days * 10) / 10) : 0;
+    $('stTotal').textContent = recs;
+    var box = $('stList');
+    box.innerHTML = '';
+    if(!days){
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = '이 달에는 아직 레슨 기록이 없어요.\n명단에서 +1 을 누르면 날짜별로 쌓입니다.';
+      box.appendChild(e);
+      return;
+    }
+    list.forEach(function(g){
+      var isToday = sameDay(new Date(g.ts), now);
+      var row = document.createElement('div');
+      row.className = 'dstat' + (isToday ? ' today' : '');
+      row.dataset.day = ymd(g.ts);
+      row.dataset.count = String(g.count);
+      row.dataset.records = String(g.n);
+
+      var top = document.createElement('div');
+      top.className = 'dsrow1';
+      var d1 = document.createElement('span');
+      d1.className = 'dsd';
+      d1.appendChild(document.createTextNode(md(g.ts)));
+      var em = document.createElement('em');
+      em.textContent = '(' + wd(g.ts) + ')'; // 요일
+      d1.appendChild(em);
+      var n = document.createElement('span');
+      n.className = 'dsn';
+      var b = document.createElement('b');
+      b.textContent = g.count;
+      var u = document.createElement('u');
+      u.textContent = '명';
+      n.appendChild(b); n.appendChild(u);
+      top.appendChild(d1);
+      top.appendChild(n);
+      if(g.n > g.count){
+        var t = document.createElement('span');
+        t.className = 'dst';
+        t.textContent = g.n + '회';
+        top.appendChild(t);
+      }
+
+      var names = document.createElement('div');
+      names.className = 'dsnames';
+      names.textContent = g.names.join(' · ');
+
+      row.appendChild(top);
+      row.appendChild(names);
+      box.appendChild(row);
+    });
+  }
 
   /* ── 검색 ── */
   var CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
@@ -771,8 +864,11 @@
 
     $('monthLabel').textContent = y + '년 ' + m + '월';
     $('statTotal').textContent = total;
-    $('todayN').textContent = '오늘 ' + today.list.length + '명';
-    $('todayCount').textContent = today.list.length + '명';
+    var todayM = today.list.length, todayT = 0;
+    today.list.forEach(function(x){ todayT += x.times; });
+    var isCurMonth = (y === now.getFullYear() && m === now.getMonth() + 1);
+    $('todayRow').hidden = !isCurMonth;
+    $('todayN').textContent = '오늘 ' + todayM + '명' + (todayT > todayM ? ' · ' + todayT + '회' : '');
 
     var pct = store.members.length ? Math.round(doneN / store.members.length * 100) : 0;
     $('sumBarFill').style.width = pct + '%';
@@ -784,36 +880,6 @@
     /* 초성 빠른 찾기 */
     if(initial && initialsInUse().indexOf(initial) < 0) initial = '';
     paintInits();
-
-    /* 오늘 온 순서 */
-    var box = $('todayChips');
-    box.innerHTML = '';
-    if(!today.list.length){
-      var em = document.createElement('div');
-      em.className = 'empty';
-      em.textContent = (y === now.getFullYear() && m === now.getMonth() + 1)
-        ? '아직 오늘 체크한 회원이 없어요. 명단에서 +1 을 누르면 온 순서대로 쌓입니다.'
-        : '이 달에는 오늘 기록이 없어요. 오늘 온 순서는 이번 달 화면에서 보여요.';
-      box.appendChild(em);
-    }else{
-      today.list.forEach(function(x){
-        var c = document.createElement('span');
-        c.className = 'chip';
-        var no = document.createElement('span');
-        no.className = 'no';
-        no.textContent = x.no;
-        var nm = document.createElement('span');
-        nm.textContent = x.name;
-        var tm = document.createElement('span');
-        tm.className = 'tm';
-        tm.textContent = hhmm(x.ts);
-        c.appendChild(no); c.appendChild(nm); c.appendChild(tm);
-        box.appendChild(c);
-      });
-    }
-    $('todayCard').classList.toggle('open', todayOpen);
-    $('todayToggle').setAttribute('aria-expanded', todayOpen ? 'true' : 'false');
-    $('todayBody').hidden = !todayOpen;
 
     /* 명단 */
     var list = $('list');
@@ -893,7 +959,7 @@
       var when = document.createElement('span');
       when.className = 'when';
       var t = today.byId[mem.id];
-      if(t) when.textContent = '오늘 ' + t.no + '번째 · ' + hhmm(t.ts) + (t.times > 1 ? ' (' + t.times + '회)' : '');
+      if(t) when.textContent = '오늘 ' + hhmm(t.ts) + (t.times > 1 ? ' · ' + t.times + '회' : '');
       else if(recs.length) when.textContent = '최근 ' + md(recs[recs.length - 1]) + ' ' + hhmm(recs[recs.length - 1]);
       else when.textContent = '이번 달 기록 없음';
       meta.appendChild(when);
@@ -1051,11 +1117,6 @@
       if(y > window.scrollY + 2) window.scrollTo({ top: y, behavior: 'smooth' });
     }
   });
-  $('todayToggle').addEventListener('click', function(){
-    todayOpen = !todayOpen;
-    render();
-  });
-
   /* ── 달 이동 ── */
   function move(delta){
     var m = view.m - 1 + delta, y = view.y;
@@ -1303,6 +1364,13 @@
     save(); closeSheet(); render();
     toast(mem.name + ' 님을 명단에서 지웠어요');
   });
+
+  /* ── 일별 통계 ── */
+  $('statsBtn').addEventListener('click', function(){
+    paintStats();
+    openSheet($('statsSheet'));
+  });
+  $('closeStats').addEventListener('click', closeSheet);
 
   /* ── 설정 ── */
   $('settingsBtn').addEventListener('click', function(){
