@@ -1043,6 +1043,13 @@
     initial = b.dataset.ini || '';
     render();
     buzz(8);
+    if(initial){
+      /* 고른 초성의 명단이 바로 보이게 */
+      var el = $('list');
+      var stick = $('top').offsetHeight + document.querySelector('.tools').offsetHeight;
+      var y = el.getBoundingClientRect().top + window.scrollY - stick - 8;
+      if(y > window.scrollY + 2) window.scrollTo({ top: y, behavior: 'smooth' });
+    }
   });
   $('todayToggle').addEventListener('click', function(){
     todayOpen = !todayOpen;
