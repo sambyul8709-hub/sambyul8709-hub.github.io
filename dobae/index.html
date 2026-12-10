@@ -680,7 +680,7 @@
           <button type="button" id="calToday" class="caltoday">오늘</button>
         </div>
         <div class="calw" aria-hidden="true"><span class="we">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="we">토</span></div>
-        <div class="calgrid" id="calGrid" role="grid" aria-label="현장 달력"></div>
+        <div class="calgrid" id="calGrid" role="group" aria-label="현장 달력"></div>
         <div id="calDay"></div>
       </div>
       <button id="newSite" class="addbtn" type="button">+ 새 현장 만들기</button>
@@ -1659,10 +1659,12 @@
   });
   on($('#calPrev'), 'click', function(){
     cal.m--; if(cal.m < 0){ cal.m = 11; cal.y--; }
+    cal.sel = null;
     renderCalendar();
   });
   on($('#calNext'), 'click', function(){
     cal.m++; if(cal.m > 11){ cal.m = 0; cal.y++; }
+    cal.sel = null;
     renderCalendar();
   });
   on($('#calToday'), 'click', function(){
