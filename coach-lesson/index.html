@@ -99,7 +99,7 @@
   .searchbox{ position:relative; display:flex; align-items:center; }
   .searchbox .ic{ position:absolute; left:13px; font-size:15px; opacity:.55; pointer-events:none; }
   #search{
-    width:100%; height:46px; border-radius:14px; border:1px solid var(--line); background:var(--card);
+    width:100%; height:44px; border-radius:14px; border:1px solid var(--line); background:var(--card);
     padding:0 44px 0 36px; font-size:16px; font-weight:700; color:var(--ink); outline:none;
   }
   #search::placeholder{ color:var(--muted); font-weight:600; }
@@ -109,9 +109,9 @@
     background:var(--line-2); color:var(--muted); font-size:15px; line-height:1; display:grid; place-items:center;
   }
   .filters{ display:flex; gap:6px; margin-top:8px; background:var(--card); border:1px solid var(--line);
-    border-radius:14px; padding:4px; }
+    border-radius:14px; padding:3px; }
   .filters button{
-    flex:1; min-height:40px; border:0; background:transparent; border-radius:11px;
+    flex:1; min-height:36px; border:0; background:transparent; border-radius:11px;
     font-size:14px; font-weight:900; color:var(--muted); letter-spacing:-.02em;
     font-variant-numeric:tabular-nums;
   }
@@ -119,27 +119,42 @@
   @media (prefers-color-scheme: dark){
     .filters button[aria-pressed="true"]{ background:var(--brand); color:#08121c; }
   }
+  /* ── 초성 빠른 찾기 ── */
+  .inits{
+    display:flex; flex-wrap:wrap; gap:2px; margin-top:7px;
+  }
+  .inits::-webkit-scrollbar{ display:none; }
+  .inits button{
+    flex:0 0 auto; min-width:0; height:34px; padding:0 7px; border-radius:999px;
+    border:1px solid var(--line); background:var(--card); color:var(--muted);
+    font-size:14px; font-weight:900; letter-spacing:-.01em;
+  }
+  .inits button[aria-pressed="true"]{
+    background:var(--brand-soft); border-color:color-mix(in srgb,var(--brand) 45%,transparent);
+    color:var(--brand-ink);
+  }
+  .inits button:active{ transform:scale(.95); }
 
   /* ── 카드 공통 ── */
   .card{ background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); }
-  main{ padding:12px 0 0; display:flex; flex-direction:column; gap:11px; }
+  main{ padding:10px 0 0; display:flex; flex-direction:column; gap:9px; }
 
   /* ── 이번 달 요약 ── */
-  .sum{ padding:14px 15px 15px; }
+  .sum{ padding:12px 14px 13px; }
   .sum-top{ display:flex; align-items:flex-end; gap:8px; }
   .sum-top .k{ font-size:13px; font-weight:900; color:var(--muted); letter-spacing:-.02em; }
-  .sum-top .v{ font-size:30px; font-weight:900; letter-spacing:-.04em; line-height:1; font-variant-numeric:tabular-nums; }
+  .sum-top .v{ font-size:26px; font-weight:900; letter-spacing:-.04em; line-height:1; font-variant-numeric:tabular-nums; }
   .sum-top .u{ font-size:13px; font-weight:900; color:var(--muted); }
   .sum-top .today-n{ margin-left:auto; font-size:13px; font-weight:900; color:var(--brand-ink);
     background:var(--brand-soft); border-radius:999px; padding:6px 10px; font-variant-numeric:tabular-nums; }
-  .pills{ display:flex; gap:6px; margin-top:11px; flex-wrap:wrap; }
+  .pills{ display:flex; gap:6px; margin-top:9px; flex-wrap:wrap; }
   .pill{ display:inline-flex; align-items:baseline; gap:0; border-radius:999px; padding:6px 10px;
     font-size:12.5px; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:-.02em;
     background:var(--card-2); border:1px solid var(--line); color:var(--muted); }
   .pill b{ font-size:13.5px; font-weight:900; color:var(--ink); }
   .pill.g{ background:var(--green-soft); border-color:color-mix(in srgb,var(--green) 22%,transparent); color:var(--green-ink); }
   .pill.g b{ color:var(--green-ink); }
-  .sumbar{ height:8px; border-radius:999px; background:var(--line-2); overflow:hidden; margin-top:11px; }
+  .sumbar{ height:7px; border-radius:999px; background:var(--line-2); overflow:hidden; margin-top:9px; }
   .sumbar i{ display:block; height:100%; width:0; border-radius:999px;
     background:linear-gradient(90deg,var(--green),color-mix(in srgb,var(--green) 70%,#0a6b41));
     transition:width .35s cubic-bezier(.22,.9,.3,1); }
@@ -147,7 +162,7 @@
   /* ── 오늘 온 순서 ── */
   .todaycard{ padding:0; overflow:hidden; }
   .todayhead{
-    width:100%; display:flex; align-items:center; gap:8px; padding:14px 15px; border:0; background:transparent;
+    width:100%; display:flex; align-items:center; gap:8px; padding:12px 14px; border:0; background:transparent;
     text-align:left;
   }
   .todayhead .k{ font-size:14.5px; font-weight:900; letter-spacing:-.02em; }
@@ -157,7 +172,7 @@
   }
   .todayhead .car{ margin-left:auto; font-size:12px; font-weight:900; color:var(--muted); transition:transform .2s; }
   .todaycard.open .todayhead .car{ transform:rotate(180deg); }
-  .todaybody{ padding:0 15px 14px; }
+  .todaybody{ padding:0 14px 12px; }
   .chips{ display:flex; flex-wrap:wrap; gap:6px; }
   .chip{
     display:inline-flex; align-items:center; gap:6px; padding:7px 11px 7px 7px; border-radius:999px;
@@ -173,36 +188,36 @@
 
   /* ── 명단 ── */
   .addbtn{
-    width:100%; min-height:46px; border-radius:14px; border:1.5px dashed color-mix(in srgb,var(--brand) 40%,var(--line));
+    width:100%; min-height:42px; border-radius:13px; border:1.5px dashed color-mix(in srgb,var(--brand) 40%,var(--line));
     background:color-mix(in srgb,var(--brand-soft) 55%,transparent); color:var(--brand-ink);
-    font-size:14.5px; font-weight:900; letter-spacing:-.02em;
+    font-size:14px; font-weight:900; letter-spacing:-.02em;
   }
   .addbtn:active{ transform:scale(.995); }
-  .list{ display:flex; flex-direction:column; gap:8px; }
+  .list{ display:flex; flex-direction:column; gap:7px; }
   .member{
-    display:grid; grid-template-columns:minmax(0,1fr) 46px 86px; gap:8px; align-items:stretch;
-    background:var(--card); border:1px solid var(--line); border-radius:16px; padding:10px 10px 10px 13px;
+    display:grid; grid-template-columns:minmax(0,1fr) 44px 78px; gap:7px; align-items:stretch;
+    background:var(--card); border:1px solid var(--line); border-radius:15px; padding:8px 8px 8px 12px;
     box-shadow:var(--shadow);
   }
   .member .nmbtn{
-    grid-column:1; grid-row:1; display:flex; align-items:center; gap:6px; min-height:26px;
+    grid-column:1; grid-row:1; display:flex; align-items:center; gap:6px; min-height:24px;
     border:0; background:transparent; padding:0; text-align:left; min-width:0;
   }
-  .member .nm{ font-size:18px; font-weight:900; letter-spacing:-.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .member .nm{ font-size:17px; font-weight:900; letter-spacing:-.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .member .dot{ width:7px; height:7px; border-radius:50%; background:var(--brand); flex:0 0 auto; }
   .member .donebadge{
     flex:0 0 auto; font-size:10.5px; font-weight:900; color:var(--green-ink); background:var(--green-soft);
     border-radius:6px; padding:3px 6px; letter-spacing:-.02em;
   }
-  .member .prog{ grid-column:1; grid-row:2; display:flex; align-items:center; gap:8px; margin-top:3px; }
-  .member .pt{ font-size:14px; font-weight:900; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .member .pt .of{ color:var(--muted); font-weight:800; font-size:12.5px; }
-  .member .bar{ flex:1; min-width:24px; height:7px; border-radius:999px; background:var(--line-2); overflow:hidden; }
+  .member .prog{ grid-column:1; grid-row:2; display:flex; align-items:center; gap:7px; margin-top:2px; }
+  .member .pt{ font-size:13.5px; font-weight:900; color:var(--ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .member .pt .of{ color:var(--muted); font-weight:800; font-size:12px; }
+  .member .bar{ flex:1; min-width:24px; height:6px; border-radius:999px; background:var(--line-2); overflow:hidden; }
   .member .bar i{ display:block; height:100%; width:0; border-radius:999px; background:var(--brand-2); transition:width .3s ease; }
-  .member .meta{ grid-column:1; grid-row:3; display:flex; align-items:center; gap:6px; margin-top:4px; min-width:0; }
+  .member .meta{ grid-column:1; grid-row:3; display:flex; align-items:center; gap:6px; margin-top:3px; min-width:0; }
   .member .gchip{
     border:1px solid color-mix(in srgb,var(--brand) 26%,transparent); background:var(--brand-soft);
-    color:var(--brand-ink); border-radius:7px; padding:2px 7px; font-size:11.5px; font-weight:900;
+    color:var(--brand-ink); border-radius:7px; padding:1px 6px; font-size:11px; font-weight:900;
     letter-spacing:-.02em; flex:0 0 auto;
   }
   .member .gchip:active{ transform:scale(.94); }
@@ -212,14 +227,31 @@
     border-radius:14px; border:1px solid var(--line); display:grid; place-items:center; font-weight:900;
     line-height:1;
   }
-  .member .minus{ grid-column:2; grid-row:1 / span 3; background:var(--card-2); color:var(--muted); font-size:26px; }
+  .member .minus{ grid-column:2; grid-row:1 / span 3; background:var(--card-2); color:var(--muted); font-size:24px; }
   .member .plus{
     grid-column:3; grid-row:1 / span 3; background:linear-gradient(150deg,var(--brand-2),var(--brand));
-    border-color:var(--brand); color:#fff; font-size:20px; letter-spacing:-.04em;
+    border-color:var(--brand); color:#fff; font-size:19px; letter-spacing:-.04em;
     box-shadow:0 4px 12px color-mix(in srgb,var(--brand) 30%,transparent);
   }
   .member .plus:active{ transform:scale(.965); }
   .member .minus:active{ transform:scale(.965); }
+  /* 카드 하단 — 이번 달 레슨 받은 날짜 칩 */
+  .member .dates{
+    grid-column:1 / -1; grid-row:4; display:flex; flex-wrap:wrap; gap:4px;
+    margin-top:6px; padding-top:6px; border-top:1px dashed var(--line-2);
+  }
+  .member .dc{
+    display:inline-flex; align-items:center; justify-content:center; min-height:21px;
+    border-radius:8px; border:1px solid var(--line); background:var(--card-2); color:var(--ink);
+    padding:1px 6px; font-size:11.5px; font-weight:900; line-height:1.2;
+    letter-spacing:-.02em; font-variant-numeric:tabular-nums; white-space:nowrap;
+  }
+  .member .dc.on{
+    background:var(--brand-soft); border-color:color-mix(in srgb,var(--brand) 32%,transparent);
+    color:var(--brand-ink);
+  }
+  .member .dc.more{ border-style:dashed; background:transparent; color:var(--muted); }
+  .member .dc.more:active{ transform:scale(.95); }
   .member.done{ background:linear-gradient(180deg,var(--green-soft),var(--card) 62%); border-color:color-mix(in srgb,var(--green) 26%,var(--line)); }
   .member.done .bar i{ background:var(--green); }
   .member.done .plus{ background:linear-gradient(150deg,#3fae74,var(--green)); border-color:var(--green);
@@ -272,13 +304,20 @@
   .stepper button{ width:44px; height:48px; border:0; background:transparent; font-size:20px; font-weight:900; color:var(--muted); }
   .stepper button:disabled{ opacity:.3; }
   .stepper .v{ min-width:46px; text-align:center; font-size:16px; font-weight:900; font-variant-numeric:tabular-nums; }
-  .sheetacts{ display:flex; flex-direction:column; gap:8px; margin-top:18px; }
+  .sheetacts{ display:flex; flex-direction:column; gap:8px; margin-top:14px; }
   .sheetacts button{
     min-height:48px; border-radius:13px; border:1px solid var(--line); background:var(--card-2);
     font-size:14.5px; font-weight:900; color:var(--muted);
   }
   .sheetacts button.danger{ color:var(--red); border-color:color-mix(in srgb,var(--red) 30%,var(--line)); background:var(--red-soft); }
   .footer{ display:flex; gap:8px; margin-top:18px; }
+  /* 날짜 목록으로 시트가 길어져도 저장·취소는 항상 보이게 */
+  .sheet .footer{
+    position:sticky; bottom:calc(-1 * (16px + env(safe-area-inset-bottom)));
+    background:var(--card); padding:10px 0 0; margin-top:16px;
+    box-shadow:0 -12px 18px -14px rgba(16,40,64,.3);
+  }
+  @media (prefers-color-scheme: dark){ .sheet .footer{ box-shadow:none; border-top:1px solid var(--line-2); } }
   .footer button{ flex:1; min-height:52px; border-radius:14px; font-size:16px; font-weight:900; border:1px solid var(--line); }
   .footer .ghost{ background:var(--card-2); color:var(--muted); }
   .footer .primary{ background:linear-gradient(150deg,var(--brand-2),var(--brand)); color:#fff; border-color:var(--brand); }
@@ -293,6 +332,46 @@
   }
   .io button.primary{ background:var(--brand-soft); border-color:color-mix(in srgb,var(--brand) 30%,transparent); color:var(--brand-ink); }
 
+  /* ── 회원 시트: 이번 달 레슨 날짜 목록 ── */
+  .dl{ display:flex; flex-direction:column; gap:5px; }
+  .drow{
+    display:flex; align-items:center; gap:9px; background:var(--card-2);
+    border:1px solid var(--line-2); border-radius:12px; padding:6px 7px 6px 12px;
+  }
+  .drow .d1{ font-size:15.5px; font-weight:900; letter-spacing:-.02em; white-space:nowrap;
+    font-variant-numeric:tabular-nums; }
+  .drow .d1 em{ font-style:normal; font-size:12px; font-weight:900; color:var(--muted); margin-left:3px; }
+  .drow .d2{ font-size:12.5px; font-weight:800; color:var(--muted); font-variant-numeric:tabular-nums;
+    white-space:nowrap; }
+  .drow .d2.on{ color:var(--brand-ink); font-weight:900; }
+  .drow .dx{
+    margin-left:auto; flex:0 0 auto; width:36px; height:36px; border-radius:10px;
+    border:1px solid var(--line); background:var(--card); color:var(--muted);
+    font-size:17px; font-weight:900; line-height:1; display:grid; place-items:center;
+  }
+  .drow .dx:active{ transform:scale(.94); background:var(--red-soft); color:var(--red);
+    border-color:color-mix(in srgb,var(--red) 30%,var(--line)); }
+  .dl .empty{
+    font-size:13px; font-weight:700; color:var(--muted); background:var(--card-2);
+    border:1px dashed var(--line); border-radius:12px; padding:12px 13px; line-height:1.55; text-align:center;
+    white-space:pre-line;
+  }
+  .pastadd{ margin-top:12px; }
+  .pastadd .lab{ display:block; font-size:12.5px; font-weight:900; color:var(--muted); margin-bottom:7px; }
+  .pastrow{ display:flex; gap:7px; }
+  .pastrow input{
+    flex:1; min-width:0; height:48px; border-radius:13px; border:1px solid var(--line);
+    background:var(--card-2); padding:0 12px; font-size:15.5px; font-weight:800; color:var(--ink);
+    outline:none; font-variant-numeric:tabular-nums;
+  }
+  .pastrow input:focus{ border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft); background:var(--card); }
+  .pastrow button{
+    flex:0 0 auto; min-width:78px; height:48px; border-radius:13px;
+    border:1px solid color-mix(in srgb,var(--brand) 32%,transparent);
+    background:var(--brand-soft); color:var(--brand-ink); font-size:14.5px; font-weight:900;
+  }
+  .pastrow button:active{ transform:scale(.97); }
+
   /* ── 토스트 ── */
   .toast{
     position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translate(-50%,18px);
@@ -305,9 +384,9 @@
 
   @media (max-width:380px){
     .wrap{ padding:0 10px; }
-    .member{ grid-template-columns:minmax(0,1fr) 46px 74px; gap:6px; padding:10px 9px 10px 11px; }
-    .member .nm{ font-size:17px; }
-    .member .plus{ font-size:18px; }
+    .member{ grid-template-columns:minmax(0,1fr) 42px 70px; gap:6px; padding:8px 7px 8px 10px; }
+    .member .nm{ font-size:16.5px; }
+    .member .plus{ font-size:17px; }
   }
 </style>
 </head>
@@ -343,6 +422,7 @@
       <button data-f="left" aria-pressed="false">남은 회원 <span id="cLeft">0</span></button>
       <button data-f="done" aria-pressed="false">완료 <span id="cDone">0</span></button>
     </div>
+    <div class="inits" id="inits" role="group" aria-label="초성으로 빠르게 찾기"></div>
   </div>
 
   <main>
@@ -353,11 +433,6 @@
         <span class="today-n" id="todayN">오늘 0명</span>
       </div>
       <div class="sumbar" id="sumBar"><i id="sumBarFill"></i></div>
-      <div class="pills">
-        <span class="pill">전체 <b id="statMembers">0</b>명</span>
-        <span class="pill g">완료 <b id="statDone">0</b>명</span>
-        <span class="pill">남은 <b id="statLeft">0</b>명</span>
-      </div>
     </section>
 
     <section class="card todaycard open" id="todayCard">
@@ -401,6 +476,18 @@
       </div>
     </div>
     <p class="note" id="mGoalNote">목표는 다음 달에도 그대로 이어집니다.</p>
+  </div>
+  <div id="mDateBox" hidden>
+    <h3 id="mDatesHead">이번 달 레슨 날짜 (0회)</h3>
+    <div class="dl" id="mDates" aria-label="이번 달 레슨 날짜 목록"></div>
+    <div class="pastadd" id="mPastBox">
+      <span class="lab">지난 날짜 추가</span>
+      <div class="pastrow">
+        <input id="mPastDate" type="date" aria-label="지난 레슨 날짜">
+        <button id="mPastAdd" type="button">추가</button>
+      </div>
+      <p class="note" id="mPastNote">어제 이전에 오셨는데 못 누른 날을 골라 넣을 수 있어요.</p>
+    </div>
   </div>
   <div class="sheetacts" id="editActs" hidden>
     <button id="mReset">이번 달 기록만 초기화</button>
@@ -454,11 +541,24 @@
   }
 
   /* ── 저장 ── */
+  function hangulFirst(name){
+    var s = String(name).replace(/\s+/g, '');
+    var c = s.charCodeAt(0);
+    return (c >= 0xAC00 && c <= 0xD7A3) ? 0 : 1;   // 한글 먼저, 영문·기호는 뒤
+  }
+  function cmpName(a, b){
+    var ka = hangulFirst(a.name), kb = hangulFirst(b.name);
+    if(ka !== kb) return ka - kb;
+    try{ return a.name.localeCompare(b.name, 'ko'); }catch(e){ return a.name < b.name ? -1 : 1; }
+  }
+  function sortMembers(arr){ arr.sort(cmpName); return arr; }
+
   function seed(){
     var o = { v: 1, members: [], months: {} };
     INIT_NAMES.forEach(function(n){
       o.members.push({ id: uid(), name: n, goal: DEFAULT_GOAL });
     });
+    sortMembers(o.members);
     return o;
   }
 
@@ -480,8 +580,8 @@
       seen[id] = 1;
       return { id: id, name: String((m && m.name) || '이름 없음').slice(0, 20), goal: cleanGoal(m && m.goal) };
     });
-    if(!o.months || typeof o.months !== 'object') o.months = {};
-    Object.keys(o.months).forEach(function(k){
+    sortMembers(o.members);
+    if(!o.months || typeof o.months !== 'object') o.months = {};    Object.keys(o.months).forEach(function(k){
       var mo = o.months[k];
       if(!mo || typeof mo !== 'object'){ delete o.months[k]; return; }
       Object.keys(mo).forEach(function(id){
@@ -518,6 +618,30 @@
   function sameDay(a, b){
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   }
+  var WD = ['일','월','화','수','목','금','토'];
+  function wd(ts){ return WD[new Date(ts).getDay()]; }
+  function ymd(ts){
+    var d = new Date(ts);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function monthRange(y, m){   // 그 달 1일 00:00 ~ 다음 달 1일 00:00
+    return { start: new Date(y, m - 1, 1).getTime(), end: new Date(y, m, 1).getTime() };
+  }
+  /* 같은 날 여러 번이면 한 칸으로 묶습니다 — [{ts:그 날 첫 기록, n:그 날 횟수}] */
+  function dayGroups(arr){
+    var out = [], idx = {};
+    arr.forEach(function(ts){
+      var d = new Date(ts);
+      var k = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+      if(idx[k] === undefined){ idx[k] = out.length; out.push({ ts: ts, n: 0 }); }
+      out[idx[k]].n++;
+    });
+    return out;
+  }
+  function noTime(ts){
+    var d = new Date(ts);
+    return d.getHours() === 0 && d.getMinutes() === 0;
+  }
 
   var now = new Date();
   var todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -526,6 +650,7 @@
   /* ── 상태 ── */
   var query = '';
   var filter = 'all';
+  var initial = '';      // '' 전체, 'ㄱ'..'ㅎ', '__etc' 기타
   var todayOpen = true;
   var toastTimer = null;
 
@@ -598,6 +723,39 @@
     return norm(name).indexOf(q) >= 0 || norm(chosung(name)).indexOf(q) >= 0;
   }
 
+  /* ── 초성 빠른 찾기 ── */
+  var ETC = '__etc';
+  function firstCho(name){
+    var s = String(name).replace(/\s+/g, '');
+    if(!s) return ETC;
+    var c = s.charCodeAt(0);
+    if(c >= 0xAC00 && c <= 0xD7A3) return CHO[Math.floor((c - 0xAC00) / 588)];
+    return ETC;
+  }
+  function initialsInUse(){
+    var set = {};
+    store.members.forEach(function(m){ set[firstCho(m.name)] = 1; });
+    var out = [];
+    CHO.forEach(function(c){ if(set[c]) out.push(c); });
+    if(set[ETC]) out.push(ETC);
+    return out;
+  }
+  function paintInits(){
+    var box = $('inits');
+    box.innerHTML = '';
+    function add(val, label){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.ini = val;
+      b.textContent = label;
+      b.setAttribute('aria-pressed', initial === val ? 'true' : 'false');
+      b.setAttribute('aria-label', label === '전체' ? '전체 회원 보기' : label + '으로 시작하는 회원만 보기');
+      box.appendChild(b);
+    }
+    add('', '전체');
+    initialsInUse().forEach(function(c){ add(c, c === ETC ? '기타' : c); });
+  }
+
   /* ── 렌더 ── */
   function render(){
     var y = view.y, m = view.m;
@@ -613,9 +771,6 @@
 
     $('monthLabel').textContent = y + '년 ' + m + '월';
     $('statTotal').textContent = total;
-    $('statMembers').textContent = store.members.length;
-    $('statDone').textContent = doneN;
-    $('statLeft').textContent = leftN;
     $('todayN').textContent = '오늘 ' + today.list.length + '명';
     $('todayCount').textContent = today.list.length + '명';
 
@@ -625,6 +780,10 @@
     $('cAll').textContent = store.members.length;
     $('cLeft').textContent = leftN;
     $('cDone').textContent = doneN;
+
+    /* 초성 빠른 찾기 */
+    if(initial && initialsInUse().indexOf(initial) < 0) initial = '';
+    paintInits();
 
     /* 오늘 온 순서 */
     var box = $('todayChips');
@@ -668,6 +827,10 @@
       var done = c >= mem.goal;
       if(filter === 'done' && !done) return;
       if(filter === 'left' && done) return;
+      if(initial){
+        var fc0 = firstCho(mem.name);
+        if(initial === ETC ? (fc0 !== ETC) : (fc0 !== initial)) return;
+      }
       if(!matches(mem.name, q)) return;
       shown++;
 
@@ -754,6 +917,32 @@
       card.appendChild(meta);
       card.appendChild(minus);
       card.appendChild(plus);
+
+      /* 이번 달 받은 레슨 날짜 칩 — 두 줄을 넘지 않게 10칸까지, 나머지는 +N */
+      var groups = dayGroups(recs);
+      if(groups.length){
+        var drow = document.createElement('div');
+        drow.className = 'dates';
+        var show = groups, rest = 0;
+        if(groups.length > 10){ show = groups.slice(0, 9); rest = groups.length - show.length; }
+        show.forEach(function(g){
+          var dc = document.createElement('span');
+          dc.className = 'dc' + (sameDay(new Date(g.ts), now) ? ' on' : '');
+          dc.textContent = md(g.ts) + (g.n > 1 ? '×' + g.n : '');
+          if(sameDay(new Date(g.ts), now)) dc.title = '오늘';
+          drow.appendChild(dc);
+        });
+        if(rest){
+          var more = document.createElement('button');
+          more.type = 'button';
+          more.className = 'dc more';
+          more.dataset.act = 'edit';
+          more.textContent = '+' + rest;
+          more.setAttribute('aria-label', mem.name + ' 날짜 ' + rest + '개 더 보기');
+          drow.appendChild(more);
+        }
+        card.appendChild(drow);
+      }
       list.appendChild(card);
     });
 
@@ -762,6 +951,7 @@
       e.className = 'emptybox';
       if(store.members.length === 0) e.textContent = '회원이 없습니다. 위의 ‘＋ 회원 추가’로 명단을 만들어 주세요.';
       else if(q) e.textContent = '‘' + query + '’ 이름이 없어요.\n초성(ㄱㅁㅅ)으로도 찾아보세요.';
+      else if(initial) e.textContent = '‘' + (initial === ETC ? '기타' : initial) + '’ 로 시작하는 회원이 없어요.';
       else if(filter === 'done') e.textContent = '아직 목표를 채운 회원이 없어요.';
       else if(filter === 'left') e.textContent = '모두 이번 달 목표를 채웠어요! 🎉';
       else e.textContent = '보여 줄 회원이 없어요.';
@@ -847,6 +1037,13 @@
       render();
     });
   });
+  $('inits').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-ini]');
+    if(!b) return;
+    initial = b.dataset.ini || '';
+    render();
+    buzz(8);
+  });
   $('todayToggle').addEventListener('click', function(){
     todayOpen = !todayOpen;
     render();
@@ -899,6 +1096,120 @@
   /* ── 회원 추가/수정 ── */
   var editingId = null;
   var draftGoal = DEFAULT_GOAL;
+  var pastMin = 0, pastMax = 0;
+
+  /* 이번 달 레슨 날짜 목록 + 지난 날짜 추가 */
+  function paintSheetDates(id){
+    var mem = memberById(id);
+    if(!mem) return;
+    var mo = monthData(view.y, view.m, false);
+    var recs = mo[id] || [];
+    var thisMonth = (view.y === now.getFullYear() && view.m === now.getMonth() + 1);
+    $('mDatesHead').textContent = (thisMonth ? '이번 달' : view.y + '년 ' + view.m + '월') +
+      ' 레슨 날짜 (' + recs.length + '회)';
+
+    var box = $('mDates');
+    box.innerHTML = '';
+    if(!recs.length){
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = thisMonth
+        ? '아직 기록이 없어요. 명단에서 +1 을 누르거나\n아래에서 지난 날짜를 넣어 주세요.'
+        : '이 달에는 기록이 없어요.';
+      box.appendChild(e);
+      return;
+    }
+    recs.forEach(function(ts){
+      var isToday = sameDay(new Date(ts), now);
+      var row = document.createElement('div');
+      row.className = 'drow';
+      row.dataset.ts = String(ts);
+
+      var d1 = document.createElement('span');
+      d1.className = 'd1';
+      d1.appendChild(document.createTextNode(md(ts)));
+      var em = document.createElement('em');
+      em.textContent = '(' + wd(ts) + ')';
+      d1.appendChild(em);
+
+      var d2 = document.createElement('span');
+      d2.className = 'd2' + (isToday ? ' on' : '');
+      d2.textContent = isToday ? ('오늘 ' + hhmm(ts)) : (noTime(ts) ? '시간 미기록' : hhmm(ts));
+
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'dx';
+      x.dataset.ts = String(ts);
+      x.textContent = '×';
+      x.setAttribute('aria-label', md(ts) + ' ' + wd(ts) + '요일 ' + (noTime(ts) ? '' : hhmm(ts) + ' ') + '기록 지우기');
+
+      row.appendChild(d1); row.appendChild(d2); row.appendChild(x);
+      box.appendChild(row);
+    });
+  }
+
+  function setupPastDate(){
+    var r = monthRange(view.y, view.m);
+    var thisMonth = (view.y === now.getFullYear() && view.m === now.getMonth() + 1);
+    var lastT = r.end - 86400000;
+    pastMin = r.start;
+    pastMax = Math.min(lastT, todayMid);
+    var future = pastMax < pastMin;
+    $('mPastBox').hidden = future;
+    if(future) return;
+    var inp = $('mPastDate');
+    inp.min = ymd(pastMin);
+    inp.max = ymd(pastMax);
+    var def = thisMonth ? Math.max(pastMin, pastMax - 86400000) : pastMax;
+    inp.value = ymd(def);
+    $('mPastNote').textContent = thisMonth
+      ? '어제 이전에 오셨는데 못 누른 날을 골라 넣으세요.'
+      : '이 달(' + view.m + '월) 안의 날짜만 넣을 수 있어요.';
+  }
+
+  $('mPastAdd').addEventListener('click', function(){
+    if(!editingId) return;
+    var mem = memberById(editingId);
+    if(!mem) return;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('mPastDate').value || '');
+    if(!m){ toast('넣을 날짜를 골라 주세요'); return; }
+    var yy = +m[1], mm = +m[2], dd = +m[3];
+    if(yy !== view.y || mm !== view.m){ toast(view.m + '월 날짜만 넣을 수 있어요'); return; }
+    var day = new Date(yy, mm - 1, dd);
+    if(!(day.getFullYear() === yy && day.getMonth() === mm - 1 && day.getDate() === dd)){
+      toast('없는 날짜예요'); return;
+    }
+    if(day.getTime() > todayMid){ toast('오늘 이전 날짜만 넣을 수 있어요'); return; }
+
+    var ts = sameDay(day, now) ? Date.now() : day.getTime();
+    var moD = monthData(view.y, view.m, true);
+    var arr = moD[mem.id] || (moD[mem.id] = []);
+    arr.push(ts);
+    arr.sort(function(a, b){ return a - b; });
+    save(); render(); paintSheetDates(mem.id);
+    buzz(12);
+    toast(mem.name + ' · ' + md(ts) + '(' + wd(ts) + ') 기록을 넣었어요');
+    var before = day.getTime() - 86400000;
+    if(before >= pastMin && before <= pastMax) $('mPastDate').value = ymd(before);
+  });
+
+  $('mDates').addEventListener('click', function(e){
+    var btn = e.target.closest('button.dx');
+    if(!btn || !editingId) return;
+    var mem = memberById(editingId);
+    if(!mem) return;
+    var ts = parseInt(btn.dataset.ts, 10);
+    var mo = monthData(view.y, view.m, false);
+    var arr = mo[mem.id];
+    if(!arr) return;
+    var i = arr.indexOf(ts);
+    if(i < 0) return;
+    arr.splice(i, 1);
+    if(!arr.length) delete mo[mem.id];
+    save(); render(); paintSheetDates(mem.id);
+    buzz(10);
+    toast(mem.name + ' · ' + md(ts) + '(' + wd(ts) + ') 기록을 지웠어요');
+  });
 
   function paintGoal(){
     $('mGoalVal').textContent = draftGoal;
@@ -919,6 +1230,9 @@
       ? '목표는 다음 달에도 그대로 이어집니다.'
       : '목표는 다음 달에도 그대로 이어집니다. 1~20회 사이로 직접 정할 수도 있어요.';
     paintGoal();
+    $('mDateBox').hidden = !mem;
+    if(mem){ paintSheetDates(mem.id); setupPastDate(); }
+    $('memberSheet').scrollTop = 0;
     openSheet($('memberSheet'));
     if(!mem){ setTimeout(function(){ $('mName').focus(); }, 240); }
   }
@@ -942,14 +1256,21 @@
       if(!mem) return;
       mem.name = name.slice(0, 20);
       mem.goal = cleanGoal(draftGoal);
+      sortMembers(store.members);
       save(); closeSheet(); render();
       toast(mem.name + ' · 목표 ' + mem.goal + '회로 저장했어요');
     }else{
       var dup = store.members.some(function(x){ return norm(x.name) === norm(name); });
       var nm2 = name.slice(0, 20);
-      store.members.push({ id: uid(), name: nm2, goal: cleanGoal(draftGoal) });
+      var nid = uid();
+      store.members.push({ id: nid, name: nm2, goal: cleanGoal(draftGoal) });
+      sortMembers(store.members);
       save(); closeSheet(); render();
       toast((dup ? '같은 이름이 있어요 · ' : '') + nm2 + ' 님을 명단에 넣었어요');
+      setTimeout(function(){
+        var el = document.querySelector('.member[data-id="' + nid + '"]');
+        if(el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+      }, 300);
     }
     buzz(12);
   });
