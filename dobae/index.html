@@ -730,7 +730,7 @@
       <div class="kinds" id="kinds" role="group" aria-label="구분"></div>
       <p class="lb">세로 길이</p>
       <div class="lenrow">
-        <input id="iLen" class="inp num" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" aria-label="세로 길이">
+        <input id="iLen" class="inp num" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="예) 230" aria-label="세로 길이">
         <div class="seg" role="group" aria-label="단위">
           <button type="button" data-unit="cm" aria-pressed="true">cm</button>
           <button type="button" data-unit="m" aria-pressed="false">m</button>
@@ -739,7 +739,7 @@
       <p class="lb">몇 폭</p>
       <div class="foldrow">
         <button id="fMinus" class="sq" type="button" aria-label="폭 줄이기">−</button>
-        <input id="iFold" class="inp num" inputmode="numeric" autocomplete="off" value="1" aria-label="폭 수">
+        <input id="iFold" class="inp num" inputmode="numeric" autocomplete="off" placeholder="예) 5" aria-label="폭 수">
         <button id="fPlus" class="sq" type="button" aria-label="폭 늘리기">+</button>
       </div>
       <p class="lb">메모 <span class="opt">(선택)</span></p>
@@ -954,7 +954,7 @@
   var S = load();
   var cur = { room:null };
   var qOpen = false;
-  var ed = { id:null, kind:'벽', unit:'cm' };
+  var ed = { id:null, kind:'벽', unit:'cm', touched:false };
   var roomMode = 'add';
   var siteView = 'list';
   var listFilter = 'upcoming';
@@ -1383,34 +1383,48 @@
   }
   function paintPrev(){
     var len = num($('#iLen').value);
-    var folds = Math.max(1, Math.round(num($('#iFold').value) || 1));
+    var folds = foldsOf();
     var m = (ed.unit === 'm' ? len : len / 100) * folds;
     $('#iPrev').innerHTML = '<b>' + trim(len) + (ed.unit === 'm' ? 'm' : 'cm') + ' × ' + folds + '폭</b>' +
                             '<span>= ' + fmt2(m) + 'm</span>';
+  }
+  /* 폭: 빈 칸이면 1폭으로 본다. */
+  function foldsOf(){
+    return Math.max(1, Math.min(60, Math.round(num($('#iFold').value)) || 1));
   }
   function openItem(id){
     var r = room();
     if(!r) return;
     var it = null;
     if(id){ it = r.items.filter(function(x){ return x.id === id; })[0] || null; }
+    var isNew = !it;
     ed.id = it ? it.id : null;
     ed.kind = it ? it.kind : '벽';
     ed.unit = it ? it.unit : 'cm';
+    ed.touched = false;
     $('#itemTitle').textContent = it ? '사이즈 고치기' : (r.name || '방') + ' · 사이즈 넣기';
+    /* 새 항목은 세로·폭 모두 빈 칸으로 시작 — 앞서 넣었던 숫자가 남지 않게. 고치기는 저장된 값 그대로. */
     $('#iLen').value = it ? (String(it.len) === '' ? '' : trim(it.len)) : '';
-    $('#iFold').value = it ? String(it.folds) : '1';
+    $('#iFold').value = it ? String(it.folds) : '';
     $('#iMemo').value = it ? it.memo : '';
     $('#iDel').hidden = !it;
     paintKinds(); paintUnit(); paintPrev();
     openSheet('#itemSheet');
+    if(isNew){
+      setTimeout(function(){
+        var L = $('#iLen');
+        if(!ed.touched && L.value !== ''){ L.value = ''; paintPrev(); }
+        try { L.focus({ preventScroll: true }); } catch(e){ try { L.focus(); } catch(e2){} }
+      }, 70);
+    }
   }
   function saveItem(){
     var r = room();
     if(!r) return;
     var len = num($('#iLen').value);
-    var folds = Math.round(num($('#iFold').value));
+    var folds = Math.round(num($('#iFold').value)) || 1;   /* 빈 칸이면 1폭 */
     if(!(len > 0)){ toast('세로 길이를 넣어 주세요'); $('#iLen').focus(); return; }
-    if(!(folds >= 1)){ toast('폭을 1 이상으로 넣어 주세요'); $('#iFold').focus(); return; }
+    if(!(folds >= 1)){ toast('폭은 1폭부터예요'); $('#iFold').focus(); return; }
     if(folds > 60) folds = 60;
     var data = { kind: ed.kind, len: String(trim(len)), unit: ed.unit, folds: folds, memo: $('#iMemo').value.trim() };
     if(ed.id){
@@ -1579,7 +1593,11 @@
   on($('#kinds'), 'click', function(e){
     var b = e.target.closest('.kbtn');
     if(!b) return;
-    ed.kind = b.dataset.kind;
+    var k = b.dataset.kind;
+    if(k === ed.kind){ paintKinds(); return; }
+    ed.kind = k;
+    /* 새 항목에서 구분을 바꾸면 새로 재는 것이니 세로 칸을 비운다(고치기는 값 유지). */
+    if(!ed.id){ $('#iLen').value = ''; ed.touched = false; paintPrev(); }
     paintKinds();
   });
   on($('.seg'), 'click', function(e){
@@ -1594,6 +1612,7 @@
     paintUnit(); paintPrev();
   });
   on($('#iLen'), 'input', function(){
+    ed.touched = true;
     var v = $('#iLen').value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
     if(v !== $('#iLen').value) $('#iLen').value = v;
     paintPrev();
@@ -1603,14 +1622,17 @@
     if(v !== $('#iFold').value) $('#iFold').value = v;
     paintPrev();
   });
+  /* 폭 칸이 비어 있으면 −/+ 를 처음 누를 때 1폭부터 시작 */
   on($('#fMinus'), 'click', function(){
-    var v = Math.round(num($('#iFold').value)) || 1;
-    $('#iFold').value = String(Math.max(1, v - 1));
+    var raw = String($('#iFold').value).trim();
+    var v = raw === '' ? 1 : Math.max(1, Math.round(num(raw)) - 1);
+    $('#iFold').value = String(v);
     paintPrev();
   });
   on($('#fPlus'), 'click', function(){
-    var v = Math.round(num($('#iFold').value)) || 1;
-    $('#iFold').value = String(Math.min(60, v + 1));
+    var raw = String($('#iFold').value).trim();
+    var v = raw === '' ? 1 : Math.min(60, Math.round(num(raw)) + 1);
+    $('#iFold').value = String(v);
     paintPrev();
   });
   on($('#iSave'), 'click', saveItem);

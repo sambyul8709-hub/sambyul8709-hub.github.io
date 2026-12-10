@@ -1,6 +1,6 @@
 /* 도배 견적 수첩 — 서비스 워커(/dobae/ 전용)
    앱 껍데기(HTML·아이콘·매니페스트)만 캐시합니다. 현장 기록은 폰 안(localStorage)에 있고 서버로 보내지 않습니다. */
-var CACHE = 'dobae-pwa-v2';
+var CACHE = 'dobae-pwa-v3';
 var SHELL = [
   './',
   './index.html',
