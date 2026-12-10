@@ -954,7 +954,7 @@
   var S = load();
   var cur = { room:null };
   var qOpen = false;
-  var ed = { id:null, kind:'벽', unit:'cm', touched:false };
+  var ed = { id:null, kind:'벽', unit:'cm', touched:false, foldTouched:false };
   var roomMode = 'add';
   var siteView = 'list';
   var listFilter = 'upcoming';
@@ -1402,6 +1402,7 @@
     ed.kind = it ? it.kind : '벽';
     ed.unit = it ? it.unit : 'cm';
     ed.touched = false;
+    ed.foldTouched = false;
     $('#itemTitle').textContent = it ? '사이즈 고치기' : (r.name || '방') + ' · 사이즈 넣기';
     /* 새 항목은 세로·폭 모두 빈 칸으로 시작 — 앞서 넣었던 숫자가 남지 않게. 고치기는 저장된 값 그대로. */
     $('#iLen').value = it ? (String(it.len) === '' ? '' : trim(it.len)) : '';
@@ -1412,8 +1413,11 @@
     openSheet('#itemSheet');
     if(isNew){
       setTimeout(function(){
-        var L = $('#iLen');
-        if(!ed.touched && L.value !== ''){ L.value = ''; paintPrev(); }
+        var L = $('#iLen'), F = $('#iFold');
+        /* 브라우저가 예전 값을 되살리더라도, 손대지 않은 칸은 다시 비운다(세로·폭 모두). */
+        if(!ed.touched && L.value !== ''){ L.value = ''; }
+        if(!ed.foldTouched && F.value !== ''){ F.value = ''; }
+        paintPrev();
         try { L.focus({ preventScroll: true }); } catch(e){ try { L.focus(); } catch(e2){} }
       }, 70);
     }
@@ -1596,8 +1600,8 @@
     var k = b.dataset.kind;
     if(k === ed.kind){ paintKinds(); return; }
     ed.kind = k;
-    /* 새 항목에서 구분을 바꾸면 새로 재는 것이니 세로 칸을 비운다(고치기는 값 유지). */
-    if(!ed.id){ $('#iLen').value = ''; ed.touched = false; paintPrev(); }
+    /* 새 항목에서 구분을 바꾸면 새로 재는 것이니 세로·폭 칸을 모두 비운다(고치기는 값 유지). */
+    if(!ed.id){ $('#iLen').value = ''; $('#iFold').value = ''; ed.touched = false; ed.foldTouched = false; paintPrev(); }
     paintKinds();
   });
   on($('.seg'), 'click', function(e){
@@ -1618,18 +1622,21 @@
     paintPrev();
   });
   on($('#iFold'), 'input', function(){
+    ed.foldTouched = true;
     var v = $('#iFold').value.replace(/[^\d]/g,'');
     if(v !== $('#iFold').value) $('#iFold').value = v;
     paintPrev();
   });
   /* 폭 칸이 비어 있으면 −/+ 를 처음 누를 때 1폭부터 시작 */
   on($('#fMinus'), 'click', function(){
+    ed.foldTouched = true;
     var raw = String($('#iFold').value).trim();
     var v = raw === '' ? 1 : Math.max(1, Math.round(num(raw)) - 1);
     $('#iFold').value = String(v);
     paintPrev();
   });
   on($('#fPlus'), 'click', function(){
+    ed.foldTouched = true;
     var raw = String($('#iFold').value).trim();
     var v = raw === '' ? 1 : Math.min(60, Math.round(num(raw)) + 1);
     $('#iFold').value = String(v);
