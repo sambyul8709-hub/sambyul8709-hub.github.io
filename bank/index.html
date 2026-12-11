@@ -1584,6 +1584,9 @@ function curSaveWhole(keys, oldServer){
 /* 서버가 돌려준 최신 상태로 화면 자료를 맞춥니다. */
 function adoptCurrency(r){
   var at = r.at || nowISO();
+  // 응답이 뒤늦게 도착해도 더 새로운 상태를 되돌리지 않습니다 (연달아 지급할 때).
+  if(DELTA.lastAt && String(at) < String(DELTA.lastAt)) return;
+  DELTA.lastAt = String(at);
   if(r.balances && typeof r.balances === 'object'){
     S.cj_currency_balances = r.balances; META.cj_currency_balances = at; delete dirty.cj_currency_balances;
   }
