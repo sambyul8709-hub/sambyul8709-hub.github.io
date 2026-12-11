@@ -181,11 +181,22 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
 .media-box img,.media-box video,.media-box iframe{max-width:100%;width:100%;border:none;display:block}
 .media-box iframe{aspect-ratio:16/9}
 #pdfBox iframe{height:380px;background:#fff}
+/* QR 크기(--qr-size)는 JS가 남은 공간에 맞춰 정해요. max-height:100%만으로는
+   정사각형 QR 높이가 창 높이를 넘어 버튼·설명 위로 넘쳐요 */
+#win-qr{min-width:300px;min-height:380px}
 #win-qr .win-body{display:flex;flex-direction:column;overflow:hidden}
-#qrOut{flex:1 1 auto;min-height:0;width:100%;display:grid;place-items:center;padding:4px 0}
+#qrOut{flex:1 1 auto;min-height:0;width:100%;display:grid;place-items:center;padding:4px 0;overflow:hidden}
 #qrOut.has-qr{cursor:zoom-in}
 #qrOut .note{text-align:center;font-size:15px}
-#qrOut img,#qrOut canvas{width:auto;height:auto;max-width:100%;max-height:100%;padding:14px;background:#fff;border:1.5px solid var(--line);border-radius:12px}
+#qrOut img,#qrOut canvas{width:var(--qr-size,auto);height:var(--qr-size,auto);max-width:100%;max-height:100%;padding:14px;background:#fff;border:1.5px solid var(--line);border-radius:12px}
+.qr-controls{flex:0 0 auto}
+.qr-controls .btn{white-space:nowrap}
+/* 창을 작게 줄이면 긴 설명은 숨기고 QR 자리를 먼저 확보해요 */
+#win-qr.compact .win-body{padding:10px 12px}
+#win-qr.compact .qr-note{display:none}
+#win-qr.compact #qrOut img,#win-qr.compact #qrOut canvas{padding:8px}
+#win-qr.compact .qr-controls .btn{padding:0 11px;font-size:14px}
+#win-qr.compact .history{margin-top:6px;padding-top:6px}
 #qrBig{position:fixed;inset:0;z-index:9800;background:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;cursor:zoom-out}
 #qrBig.show{display:flex}
 #qrBigCode{display:grid;place-items:center}
@@ -299,6 +310,7 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
   .win-head{cursor:default}
   .win-size{display:none}
   .big-num{font-size:52px}#pickedName{font-size:44px}
+  #win-qr{min-width:0;min-height:0}
   #qrOut.has-qr{aspect-ratio:1/1;flex:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -717,16 +729,16 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
     </div>
   </section>
 
-  <section class="win" id="win-qr" data-title="QR 코드" style="left:400px;top:22px;width:620px;height:min(760px,calc(100dvh - 175px))">
+  <section class="win" id="win-qr" data-title="QR 코드" data-min-w="300" data-min-h="380" style="left:400px;top:22px;width:620px;height:min(760px,calc(100dvh - 175px))">
     <div class="win-body">
       <div id="qrOut" title="누르면 화면 가득 크게 보여요"><p class="note">주소를 넣으면 QR 코드가 크게 만들어져요.<br>태블릿 카메라로 찍어 접속할 수 있어요.</p></div>
-      <div class="row" style="margin-top:10px;flex:0 0 auto">
+      <div class="row qr-controls" style="margin-top:10px">
         <input type="text" id="qrText" placeholder="주소나 글자" class="grow" style="min-width:0">
         <button class="btn primary" id="qrMake">만들기</button>
         <button class="btn orange" id="qrBigBtn">크게 보기</button>
         <button class="btn" id="qrClear">지우기</button>
       </div>
-      <p class="note" style="margin:8px 2px 0;flex:0 0 auto">창 오른쪽 아래 모서리를 끌면 QR도 같이 커져요. QR을 누르면 화면 가득 크게 보여요. 오늘 만든 QR은 자동 저장돼서 앱을 껐다 켜도 그대로 보여요. 다음날에는 화면에서 사라지지만, 아래 기록에서 다시 불러올 수 있어요.</p>
+      <p class="note qr-note" style="margin:8px 2px 0;flex:0 0 auto">창 오른쪽 아래 모서리를 끌면 QR도 같이 커져요. QR을 누르면 화면 가득 크게 보여요. 오늘 만든 QR은 자동 저장돼서 앱을 껐다 켜도 그대로 보여요. 다음날에는 화면에서 사라지지만, 아래 기록에서 다시 불러올 수 있어요.</p>
       <details class="history" id="qrHistory">
         <summary id="qrHistSummary">전에 만든 QR 불러오기</summary>
         <div class="hist-list" id="qrHistList"></div>
@@ -850,8 +862,8 @@ document.querySelectorAll(".win").forEach(win=>{
     const r=win.getBoundingClientRect(),sx=e.clientX,sy=e.clientY;
     grip.setPointerCapture(e.pointerId);
     const move=ev=>{
-      win.style.width=Math.max(240,r.width+ev.clientX-sx)+"px";
-      win.style.height=Math.max(150,r.height+ev.clientY-sy)+"px";
+      win.style.width=Math.max(+win.dataset.minW||240,r.width+ev.clientX-sx)+"px";
+      win.style.height=Math.max(+win.dataset.minH||150,r.height+ev.clientY-sy)+"px";
     };
     const up=()=>{grip.removeEventListener("pointermove",move);grip.removeEventListener("pointerup",up);
       if(window.__onWinMoved)window.__onWinMoved(win.id.replace("win-",""));};
@@ -2057,6 +2069,20 @@ filePick("pdfPick","pdfFile",f=>{
 
 /* ---------- QR 코드: 창 크기에 맞춰 커지고, 눌러서 화면 가득 ---------- */
 let qrValue="";
+/* 버튼·설명·기록을 뺀 남은 공간의 가로·세로 중 작은 쪽에 QR을 맞춰요.
+   창을 줄여도 QR이 그 공간 밖으로 넘쳐 버튼을 덮지 않아요 */
+function fitQR(){
+  const win=$("win-qr"),out=$("qrOut");
+  win.classList.toggle("compact",
+    window.innerWidth>760&&(win.clientWidth<440||win.clientHeight<560));
+  const size=Math.floor(Math.min(out.clientWidth,out.clientHeight));
+  if(size>40)out.style.setProperty("--qr-size",size+"px");
+}
+if(window.ResizeObserver){
+  const ro=new ResizeObserver(fitQR);
+  ro.observe($("win-qr"));ro.observe($("qrOut"));
+}
+window.addEventListener("resize",fitQR);
 function makeQR(isRestore,fromHistory){
   const v=$("qrText").value.trim();
   if(!v){if(!isRestore)toast("주소나 글자를 넣어 주세요.");return;}
@@ -2064,7 +2090,7 @@ function makeQR(isRestore,fromHistory){
   if(window.QRCode){
     /* 크게 그려 두고 CSS로 창에 맞춰 줄이거나 늘려요 — 창을 키우면 QR도 같이 커져요 */
     new QRCode(out,{text:v,width:1024,height:1024,correctLevel:QRCode.CorrectLevel.M});
-    qrValue=v;out.classList.add("has-qr");
+    qrValue=v;out.classList.add("has-qr");fitQR();
     /* 만든 QR은 오늘 화면과 기록에 함께 저장해요. 다음날 화면에서 내려도 기록에서 불러올 수 있어요. */
     const wasOpen=isRestore&&mediaState.qr?!!mediaState.qr.open
       :$("win-qr").classList.contains("open");
