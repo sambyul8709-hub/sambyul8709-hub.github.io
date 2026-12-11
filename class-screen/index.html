@@ -361,6 +361,7 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
         <button class="btn primary big" id="timerToggle">시작</button>
         <button class="btn big" id="timerReset">처음부터</button>
       </div>
+      <p class="note" style="margin:12px 2px 0;text-align:center">핸드폰에서 구글 시트 “타이머” 탭에 오늘 날짜, 남은 초, 실행/정지를 적으면 5초 안에 여기도 바뀌어요.</p>
     </div>
   </section>
 
@@ -631,7 +632,7 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
         </div>
         <button class="btn primary" id="textDone" title="크기·색상 조절 바 숨기기">완료</button>
       </div>
-      <p class="note text-note" style="margin:8px 2px 0">오늘 적은 문구는 자동 저장돼서 앱을 껐다 켜도 그대로 보이고, 다음날에는 기본 문구로 돌아와요. 다 고쳤으면 완료를 누르거나 글자 밖을 눌러 주세요.</p>
+      <p class="note text-note" style="margin:8px 2px 0">오늘 적은 문구는 자동 저장돼서 앱을 껐다 켜도 그대로 보이고, 다음날에는 기본 문구로 돌아와요. 핸드폰에서 구글 시트 “5-5 교실 화면 연동”의 날짜와 문구를 바꾸면 5초 안에 여기도 바뀌어요. <span id="sheetSyncStatus"></span> 다 고쳤으면 완료를 누르거나 글자 밖을 눌러 주세요.</p>
     </div>
   </section>
 
@@ -685,7 +686,7 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
         <input type="url" id="imageUrl" placeholder="이미지 주소 (https://…)" class="grow">
         <button class="btn" id="imageLoad">불러오기</button>
       </div>
-      <p class="note" style="margin:8px 2px 0">오늘 넣은 사진은 자동 저장돼서 앱을 껐다 켜도 그대로 보여요. 다음날에는 화면에서 사라지지만, 아래 기록에서 다시 불러올 수 있어요.</p>
+      <p class="note" style="margin:8px 2px 0">오늘 넣은 사진은 자동 저장돼서 앱을 껐다 켜도 그대로 보여요. 다음날에는 화면에서 사라지지만, 아래 기록에서 다시 불러올 수 있어요. 핸드폰에서 바꿀 때는 사진 파일을 올리는 게 아니라, 구글 시트 “사진” 탭에 오늘 날짜와 이미지 주소를 적어 주세요. 5초 안에 여기도 바뀌어요.</p>
       <details class="history" id="imageHistory">
         <summary id="imageHistSummary">전에 올린 사진 불러오기</summary>
         <div class="hist-grid" id="imageHistList"></div>
@@ -738,7 +739,7 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
         <button class="btn orange" id="qrBigBtn">크게 보기</button>
         <button class="btn" id="qrClear">지우기</button>
       </div>
-      <p class="note qr-note" style="margin:8px 2px 0;flex:0 0 auto">창 오른쪽 아래 모서리를 끌면 QR도 같이 커져요. QR을 누르면 화면 가득 크게 보여요. 오늘 만든 QR은 자동 저장돼서 앱을 껐다 켜도 그대로 보여요. 다음날에는 화면에서 사라지지만, 아래 기록에서 다시 불러올 수 있어요.</p>
+      <p class="note qr-note" style="margin:8px 2px 0;flex:0 0 auto">창 오른쪽 아래 모서리를 끌면 QR도 같이 커져요. QR을 누르면 화면 가득 크게 보여요. 오늘 만든 QR은 자동 저장돼서 앱을 껐다 켜도 그대로 보여요. 다음날에는 화면에서 사라지지만, 아래 기록에서 다시 불러올 수 있어요. 핸드폰에서 구글 시트 “QR” 탭에 오늘 날짜와 주소를 적으면 5초 안에 여기도 바뀌어요.</p>
       <details class="history" id="qrHistory">
         <summary id="qrHistSummary">전에 만든 QR 불러오기</summary>
         <div class="hist-list" id="qrHistList"></div>
@@ -1006,19 +1007,26 @@ function makeCountdown(outId,toggleId,resetId,onTick){
   const out=$(outId),btn=$(toggleId);
   function render(){out.textContent=fmt(st.left);if(onTick)onTick(st);}
   function stop(){st.running=false;clearInterval(st.timer);btn.textContent="시작";}
-  function set(sec){stop();st.total=st.left=Math.max(1,sec);render();}
-  btn.addEventListener("click",()=>{
-    if(st.running){st.left=Math.max(0,(st.endAt-Date.now())/1000);stop();render();return;}
+  function set(sec){stop();st.total=st.left=Math.max(0,sec);render();}
+  function start(){
+    if(st.running)return;
     if(st.left<=0)st.left=st.total;
+    if(st.left<=0){render();return;}
     st.running=true;st.endAt=Date.now()+st.left*1000;btn.textContent="멈춤";
+    clearInterval(st.timer);
     st.timer=setInterval(()=>{
       st.left=Math.max(0,(st.endAt-Date.now())/1000);render();
       if(st.left<=0){stop();beep(3);confetti(50);toast("시간이 다 됐어요!");}
     },100);
-  });
+  }
+  function pause(){
+    if(!st.running)return;
+    st.left=Math.max(0,(st.endAt-Date.now())/1000);stop();render();
+  }
+  btn.addEventListener("click",()=>{if(st.running)pause();else start();});
   $(resetId).addEventListener("click",()=>set(st.total));
   render();
-  return{set,st};
+  return{set,st,start,pause};
 }
 const mainTimer=makeCountdown("timerOut","timerToggle","timerReset",st=>{
   $("timerBar").style.width=(st.total?st.left/st.total*100:0)+"%";
@@ -1480,6 +1488,8 @@ function showTextTools(){textWin.classList.add("editing");}
 function hideTextTools(){
   textWin.classList.remove("editing");
   if(textWin.contains(document.activeElement))document.activeElement.blur();
+  /* 고치는 동안 미뤄 둔 시트 문구가 있으면 이제 확인해요 */
+  setTimeout(()=>syncFromSheet(),60);
 }
 textView.addEventListener("focus",showTextTools);
 textView.addEventListener("pointerdown",showTextTools);
@@ -1489,7 +1499,10 @@ document.addEventListener("pointerdown",e=>{
 });
 /* 키보드로 창 밖으로 나가면 숨겨요 */
 textWin.addEventListener("focusout",e=>{
-  if(e.relatedTarget&&!textWin.contains(e.relatedTarget))textWin.classList.remove("editing");
+  if(e.relatedTarget&&!textWin.contains(e.relatedTarget)){
+    textWin.classList.remove("editing");
+    setTimeout(()=>syncFromSheet(),60);
+  }
 });
 textWin.addEventListener("keydown",e=>{
   if(e.key==="Escape"){e.preventDefault();hideTextTools();}
@@ -1586,7 +1599,8 @@ function showDefaultPhrase(){
   let saved=null;
   try{saved=JSON.parse(localStorage.getItem(TODAY_KEY)||"null");}catch(e){}
   if(saved&&saved.date===todayKey()&&typeof saved.text==="string"){
-    /* 오늘 적은 문구가 있으면 껐다 켠 뒤에도 바로 그 문구가 보여요 */
+    /* 오늘 적은 문구가 있으면 껐다 켠 뒤에도 바로 그 문구가 보여요.
+       시트를 읽으면 시트 값이 이 문구를 덮고, 읽지 못하면 이 문구가 남아요. */
     textView.textContent=saved.text;
     setTextSize(saved.size);
     setTextColor(saved.color);
@@ -1610,6 +1624,243 @@ function checkDayRollover(){
 }
 setInterval(checkDayRollover,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkDayRollover();});
+
+/* ---------- 구글 시트 연동: 핸드폰에서 바꾼 글자·QR·사진·타이머 불러오기 ----------
+   시트 "5-5 교실 화면 연동"에 탭이 네 개 있어요. 각 탭 A2에 날짜가 있고,
+   "텍스트" B2 문구, "QR" B2 주소, "사진" B2 이미지 주소,
+   "타이머" B2 남은 초, C2 상태(실행/정지)가 있어요.
+   5초마다 네 탭을 읽어요. 앱을 연 뒤 처음 읽을 때는 이 기기에 오늘
+   문구·QR·사진이 이미 있어도 오늘 날짜의 시트 값을 적용해요. 핸드폰에서
+   먼저 바꿔 두고 교실 화면을 열어도 바로 그 값이 보여요. 텍스트는 날짜가
+   오늘이 아니거나 문구가 비어 있으면 기본 문구를 보여 주고, QR·사진·타이머는
+   날짜가 오늘이 아니거나 비어 있으면 지금 상태를 그대로 유지해요.
+   내일 날짜로 미리 적어 두면 그날이 될 때까지 기다려요.
+   시트를 읽지 못하면(인터넷이 끊겼거나 시트 공유가 꺼져 있으면) 그때만
+   이 기기에 저장된 것을 보여 주고, 다음에 읽으면 그때 시트 값을 적용해요.
+   처음 읽은 뒤에는 시트 내용이 새로 바뀔 때만 화면을 바꾸므로, 교실
+   컴퓨터에서 직접 고친 것은 핸드폰에서 시트를 다시 바꿀 때까지 유지돼요.
+   사진은 핸드폰에서 사진 파일을 올리는 게 아니라 이미지 주소를 적는 방식이에요.
+   시트는 "링크가 있는 모든 사용자 - 뷰어"로 공유돼 있어야 읽을 수 있어요. */
+const SHEET_ID="13VCuHFOFtCPG4rE2aW36R-A3mlsvHgaFTEmFQnXusBI";
+const SHEET_SYNC_KEY="class55-sheet-sync-v1";
+const SHEET_TABS=[
+  {kind:"text", tab:"텍스트", range:"A2:B2"},
+  {kind:"qr",   tab:"QR",     range:"A2:B2"},
+  {kind:"image",tab:"사진",   range:"A2:B2"},
+  {kind:"timer",tab:"타이머", range:"A2:C2"}
+];
+/* 마지막으로 화면에 반영한 시트 내용 (탭별로 날짜+값).
+   앱을 다시 열면 처음 읽을 때 시트 값을 다시 적용하므로, 이 기록은
+   처음 읽은 뒤 5초마다 확인할 때 바뀐 내용만 반영하는 데 써요. */
+let lastSheetSigs={text:null,qr:null,image:null,timer:null};
+/* 이번에 앱을 연 뒤 탭을 한 번이라도 읽었는지. 읽기에 실패하면 그대로
+   false로 남아서, 다음에 읽을 때 시트 값을 적용해요. */
+let sheetSessionRead={text:false,qr:false,image:false,timer:false};
+try{
+  const s=JSON.parse(localStorage.getItem(SHEET_SYNC_KEY)||"null");
+  if(s&&typeof s==="object"){
+    if(typeof s.sig==="string")lastSheetSigs.text=s.sig;
+    ["text","qr","image","timer"].forEach(k=>{
+      if(typeof s[k]==="string")lastSheetSigs[k]=s[k];
+    });
+  }
+}catch(e){}
+let sheetSyncBusy=false;
+function setSheetStatus(msg){
+  const el=$("sheetSyncStatus");
+  if(el)el.textContent=msg;
+}
+function sheetStatusTime(){
+  const d=new Date();
+  return "시트 연동: "+d.toLocaleTimeString("ko-KR",{hour:"numeric",minute:"2-digit"})+"에 확인했어요.";
+}
+/* 시트 날짜 셀을 YYYY-MM-DD로 바꿔요. 날짜 셀(Date(2026,11,11))이든
+   "2026-12-11"·"2026. 12. 11."·"2026년 12월 11일" 같은 글자든 받아요. */
+function parseSheetDate(cell){
+  if(!cell)return null;
+  const raw=(cell.v!==undefined&&cell.v!==null)?String(cell.v):"";
+  let m=raw.match(/^Date\((\d{4}),(\d{1,2}),(\d{1,2})/);
+  if(m)return m[1]+"-"+String(+m[2]+1).padStart(2,"0")+"-"+String(+m[3]).padStart(2,"0");
+  const text=(raw||String(cell.f||"")).trim();
+  m=text.match(/(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+  if(m)return m[1]+"-"+String(+m[2]).padStart(2,"0")+"-"+String(+m[3]).padStart(2,"0");
+  m=text.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); /* 12/11/2026 꼴 */
+  if(m)return m[3]+"-"+String(+m[1]).padStart(2,"0")+"-"+String(+m[2]).padStart(2,"0");
+  return null;
+}
+function sheetCellText(cell){
+  return (cell&&cell.v!==undefined&&cell.v!==null)
+    ?String(cell.v).replace(/\r\n?/g,"\n").trim():"";
+}
+function rememberSheetSig(kind,sig){
+  lastSheetSigs[kind]=sig;
+  try{localStorage.setItem(SHEET_SYNC_KEY,JSON.stringify(lastSheetSigs));}catch(e){}
+}
+/* 탭 하나를 읽어 왔을 때 공통 처리해요.
+   앱을 연 뒤 처음 읽으면, 이 기기에 오늘 값이 이미 있거나 전에 반영한
+   시트 내용과 같아도 문구·QR·사진은 시트 값을 적용해요. 처음 읽은 뒤에는
+   시트 내용이 바뀔 때만 반영해서, 교실 컴퓨터에서 고친 것을 지켜요.
+   미래 날짜는 그날까지 기다리되, 처음 읽을 때 텍스트는 기본 문구를
+   보여 줘요(apply 안에서 정해요). 미래 날짜 내용은 반영한 것으로
+   저장하지 않아서, 그날이 되면 바로 적용돼요.
+   타이머는 전처럼 내용이 바뀔 때만 반영해요. */
+function handleSheetTab(kind,dateStr,valueSig,apply){
+  const today=todayKey();
+  const first=!sheetSessionRead[kind];
+  if(dateStr&&dateStr>today){
+    sheetSessionRead[kind]=true;
+    if(first&&kind!=="timer")apply(true,false);
+    return; /* 미리 적어 둔 내일 것은 그날까지 기다려요 */
+  }
+  const sig=(dateStr||"")+"\n"+valueSig;
+  sheetSessionRead[kind]=true;
+  if(sig===lastSheetSigs[kind]&&!(first&&kind!=="timer"))return;
+  rememberSheetSig(kind,sig);
+  apply(first,dateStr===today);
+}
+function applySheetText(dateStr,phrase){
+  if(textWin.classList.contains("editing"))return; /* 고치는 중에는 덮지 않아요 */
+  handleSheetTab("text",dateStr,phrase,(first,isToday)=>{
+    if(isToday&&phrase){
+      /* 이 기기에 오늘 문구가 이미 있어도 오늘 날짜의 시트 문구를 적용해요 */
+      if(getText().trim()!==phrase){
+        textView.textContent=phrase;
+        saveToday(); /* 시트를 못 읽을 때도 이 문구가 보이게 기기에도 저장해요 */
+        if(textWin.classList.contains("open"))
+          toast("핸드폰에서 바꾼 문구를 불러왔어요.");
+      }
+    }else{
+      /* 날짜가 오늘이 아니거나 문구가 비어 있으면 기본 문구를 보여 줘요.
+         시트를 읽지 못했을 때만 이 기기의 오늘 문구가 남아요. */
+      if(getText().trim()!==defaultPhrase.trim()){
+        showDefaultPhrase();
+        saveToday();
+        if(textWin.classList.contains("open"))
+          toast(dateStr?"시트 날짜가 오늘이 아니어서 기본 문구를 보여 줘요."
+                       :"시트에 날짜가 없어서 기본 문구를 보여 줘요.");
+      }
+    }
+  });
+}
+function applySheetQr(dateStr,value){
+  if(typeof mediaReady==="undefined"||!mediaReady)return;
+  handleSheetTab("qr",dateStr,value,(first,isToday)=>{
+    if(!isToday||!value)return; /* 오늘이 아니거나 비어 있으면 지금 QR 유지 */
+    /* 이 기기에 오늘 QR이 이미 있어도 오늘 날짜의 시트 QR을 적용해요 */
+    if(qrValue===value&&$("win-qr").classList.contains("open"))return;
+    $("qrText").value=value;
+    if(!$("win-qr").classList.contains("open"))toggleWin("qr",true);
+    $("win-qr").style.zIndex=++zTop;
+    makeQR(false,false,true); /* 오늘 화면과 기록에 저장하되 안내는 여기서 해요 */
+    toast("핸드폰에서 보낸 QR을 띄웠어요.");
+  });
+}
+function applySheetImage(dateStr,url){
+  if(typeof mediaReady==="undefined"||!mediaReady)return;
+  handleSheetTab("image",dateStr,url,(first,isToday)=>{
+    if(!isToday||!url)return; /* 오늘이 아니거나 비어 있으면 지금 사진 유지 */
+    /* 이 기기에 오늘 사진이 이미 있어도 오늘 날짜의 시트 사진을 적용해요 */
+    if(mediaState.image&&mediaState.image.src===url&&
+       $("win-image").classList.contains("open"))return;
+    if(!/^https?:\/\//i.test(url)){
+      toast("시트 사진 칸에는 이미지 주소를 적어 주세요. 지금 사진은 그대로 보여 줘요.");
+      return;
+    }
+    const token=++imageLoadToken;
+    showImage(url,"핸드폰에서 보낸 사진",()=>{
+      if(token!==imageLoadToken)return;
+      mediaState.image={src:url,open:true,geo:captureGeo("image")};
+      $("imageUrl").value=url;
+      if(!$("win-image").classList.contains("open"))toggleWin("image",true);
+      $("win-image").style.zIndex=++zTop;
+      addImageHistory(url);
+      saveTodayMedia();
+      toast("핸드폰에서 보낸 사진을 띄웠어요.");
+    },()=>{
+      if(token!==imageLoadToken)return;
+      /* 주소가 잘못됐으면 지금 사진을 다시 보여 줘요 */
+      if(mediaState.image)showImage(mediaState.image.src,"오늘 넣은 사진");
+      else resetImageBox();
+      toast("시트 사진 주소를 불러오지 못했어요. 이미지 주소인지 확인해 주세요.");
+    });
+  });
+}
+function parseSheetSeconds(cell){
+  const t=sheetCellText(cell);
+  if(!t)return null;
+  const m=t.match(/^(\d{1,3}):([0-5]?\d)$/); /* 5:00 꼴도 받아요 */
+  if(m)return +m[1]*60+(+m[2]);
+  const n=Number(t.replace(/[^0-9.]/g,""));
+  return isFinite(n)?Math.round(n):null;
+}
+function applySheetTimer(dateStr,secondsCell,statusCell){
+  const seconds=parseSheetSeconds(secondsCell);
+  const status=sheetCellText(statusCell);
+  const running=/^(실행|시작|run|running|play)$/i.test(status);
+  handleSheetTab("timer",dateStr,
+    (seconds===null?"":seconds)+"\n"+status,(first,isToday)=>{
+    if(!isToday||seconds===null)return; /* 오늘이 아니거나 비어 있으면 지금 타이머 유지 */
+    const sec=Math.min(86400,Math.max(0,seconds));
+    if(!$("win-timer").classList.contains("open"))toggleWin("timer",true);
+    $("win-timer").style.zIndex=++zTop;
+    $("timerMin").value=Math.floor(sec/60);
+    $("timerSec").value=sec%60;
+    mainTimer.set(sec);
+    if(running&&sec>0)mainTimer.start();
+    toast(running&&sec>0
+      ?"핸드폰에서 타이머를 시작했어요."
+      :"핸드폰에서 타이머를 "+fmt(sec)+"로 맞췄어요.");
+  });
+}
+async function fetchSheetTab(spec){
+  const url="https://docs.google.com/spreadsheets/d/"+SHEET_ID+
+    "/gviz/tq?tqx=out:json&headers=0&sheet="+encodeURIComponent(spec.tab)+
+    "&range="+encodeURIComponent(spec.range)+"&_="+Date.now();
+  const ctrl=("AbortController" in window)?new AbortController():null;
+  const timer=ctrl?setTimeout(()=>ctrl.abort(),10000):null;
+  let res;
+  try{
+    res=await fetch(url,{cache:"no-store",signal:ctrl?ctrl.signal:undefined});
+  }finally{if(timer)clearTimeout(timer);}
+  if(!res.ok)throw new Error("sheet "+res.status);
+  const body=await res.text();
+  const start=body.indexOf("{"),end=body.lastIndexOf("}");
+  if(start<0||end<=start)throw new Error("sheet parse");
+  const data=JSON.parse(body.slice(start,end+1));
+  if(data.status!=="ok"||!data.table)throw new Error("sheet status");
+  const rows=data.table.rows||[];
+  return (rows.length&&rows[0].c)?rows[0].c:[];
+}
+async function syncFromSheet(){
+  if(sheetSyncBusy||!textReady)return;
+  sheetSyncBusy=true;
+  try{
+    const results=await Promise.all(SHEET_TABS.map(async spec=>{
+      try{
+        const cells=await fetchSheetTab(spec);
+        const dateStr=parseSheetDate(cells[0]||null);
+        if(spec.kind==="text")applySheetText(dateStr,sheetCellText(cells[1]||null));
+        else if(spec.kind==="qr")applySheetQr(dateStr,sheetCellText(cells[1]||null));
+        else if(spec.kind==="image")applySheetImage(dateStr,sheetCellText(cells[1]||null));
+        else if(spec.kind==="timer")applySheetTimer(dateStr,cells[1]||null,cells[2]||null);
+        return true;
+      }catch(e){return false;}
+    }));
+    const okCount=results.filter(Boolean).length;
+    if(okCount===SHEET_TABS.length)setSheetStatus(sheetStatusTime());
+    else if(okCount>0)
+      setSheetStatus(sheetStatusTime()+" 일부 탭은 읽지 못했어요.");
+    else
+      /* 시트를 읽지 못하면 지금 화면(이 기기에 저장된 것)을 그대로 둬요 */
+      setSheetStatus("시트 연동: 지금은 시트를 읽지 못해서 이 기기에 저장된 것을 보여 줘요. 시트 공유가 “링크가 있는 모든 사용자”인지 확인해 주세요.");
+  }finally{
+    sheetSyncBusy=false;
+  }
+}
+syncFromSheet();
+setInterval(syncFromSheet,5000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncFromSheet();});
+window.addEventListener("online",syncFromSheet);
 
 /* ---------- 그리기 ---------- */
 (function(){
@@ -2083,7 +2334,7 @@ if(window.ResizeObserver){
   ro.observe($("win-qr"));ro.observe($("qrOut"));
 }
 window.addEventListener("resize",fitQR);
-function makeQR(isRestore,fromHistory){
+function makeQR(isRestore,fromHistory,silent){
   const v=$("qrText").value.trim();
   if(!v){if(!isRestore)toast("주소나 글자를 넣어 주세요.");return;}
   const out=$("qrOut");out.innerHTML="";out.classList.remove("has-qr");qrValue="";
@@ -2096,8 +2347,8 @@ function makeQR(isRestore,fromHistory){
       :$("win-qr").classList.contains("open");
     mediaState.qr={value:v,open:wasOpen,geo:captureGeo("qr")};
     if(!isRestore)addQrHistory(v);
-    const savedOk=saveTodayMedia(!isRestore);
-    if(!isRestore&&savedOk)
+    const savedOk=saveTodayMedia(!isRestore&&!silent);
+    if(!isRestore&&!silent&&savedOk)
       toast(fromHistory?"전에 만든 QR을 불러왔어요."
         :"QR을 저장했어요. 오늘은 그대로 보이고, 다음날에도 기록에서 불러올 수 있어요.");
   }
