@@ -206,7 +206,12 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
 #textView:hover{border-color:#c3cfdd}
 #textView:focus{border-color:#93c5fd;background:#f8fbff}
 #textView:empty::before{content:attr(data-placeholder);color:#9aa9bb}
-.text-tools{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin-top:12px;padding:10px 14px;background:var(--soft);border-radius:14px}
+/* 크기·색상 조절 바는 평소 숨겨 두고, 글자를 눌러 고칠 때만 나와요 */
+.text-tools{display:none;flex-wrap:wrap;gap:10px 20px;align-items:center;margin-top:12px;padding:10px 14px;background:var(--soft);border-radius:14px}
+#win-text.editing .text-tools{display:flex}
+.text-note{display:none}
+#win-text.editing .text-note{display:block}
+#textDone{margin-left:auto}
 .tt-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tt-label{font-size:13px;font-weight:800;color:var(--muted)}
 .tt-step{min-height:38px;padding:0 13px;font-weight:800}
@@ -592,9 +597,9 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
         <div class="seg" id="textAlign" style="flex:0 0 auto">
           <button data-al="left" class="on">왼쪽</button><button data-al="center">가운데</button>
         </div>
-        <button class="btn" id="textPhraseOpen">기본 문구 바꾸기</button>
+        <button class="btn primary" id="textDone" title="크기·색상 조절 바 숨기기">완료</button>
       </div>
-      <p class="note" style="margin:8px 2px 0">글자를 눌러 바로 고칠 수 있어요. 오늘 적은 문구는 자동 저장돼서 앱을 껐다 켜도 그대로 보이고, 다음날에는 기본 문구로 돌아와요.</p>
+      <p class="note text-note" style="margin:8px 2px 0">오늘 적은 문구는 자동 저장돼서 앱을 껐다 켜도 그대로 보이고, 다음날에는 기본 문구로 돌아와요. 다 고쳤으면 완료를 누르거나 글자 밖을 눌러 주세요.</p>
     </div>
   </section>
 
@@ -1420,6 +1425,27 @@ textView.addEventListener("paste",e=>{
 });
 textView.addEventListener("input",saveToday);
 textView.addEventListener("blur",()=>{if(!getText().trim())textView.innerHTML="";saveToday();});
+/* 크기·색상 조절 바는 글자를 눌러 고칠 때만 보여요. 반 아이들에게는 글자만 보여요. */
+const textWin=$("win-text");
+function showTextTools(){textWin.classList.add("editing");}
+function hideTextTools(){
+  textWin.classList.remove("editing");
+  if(textWin.contains(document.activeElement))document.activeElement.blur();
+}
+textView.addEventListener("focus",showTextTools);
+textView.addEventListener("pointerdown",showTextTools);
+/* 조절 바 안(슬라이더·색상·버튼)을 누르는 동안에는 계속 보여요 */
+document.addEventListener("pointerdown",e=>{
+  if(textWin.classList.contains("editing")&&!textWin.contains(e.target))hideTextTools();
+});
+/* 키보드로 창 밖으로 나가면 숨겨요 */
+textWin.addEventListener("focusout",e=>{
+  if(e.relatedTarget&&!textWin.contains(e.relatedTarget))textWin.classList.remove("editing");
+});
+textWin.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){e.preventDefault();hideTextTools();}
+});
+$("textDone").addEventListener("click",hideTextTools);
 setTextSize($("textSize").value);
 
 /* ---------- 기본 문구 위젯 ---------- */
@@ -1498,7 +1524,6 @@ $("phraseResetDefault").addEventListener("click",()=>{
   renderPhrases();
   applyPhrase(ORIGINAL_DEFAULT,"처음 기본 문구로 되돌렸어요.");
 });
-$("textPhraseOpen").addEventListener("click",()=>toggleWin("phrase",true));
 renderPhrases();
 
 /* ---------- 오늘 문구 복원 / 다음날 초기화 ---------- */
