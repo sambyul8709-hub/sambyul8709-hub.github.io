@@ -1411,6 +1411,7 @@ function onState(d){
   dirty = {};
   ensure();
   TT_LEGACY = null;
+  liveStart();
   if(MODE === 'bank'){ startBank(); return; }
   setStatus('시트와 맞춰져 있어요 · ' + new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}), 'ok');
   render();
@@ -1493,6 +1494,257 @@ function donationStateWeb(){
   return d;
 }
 
+/* ───────── 여러 기기 바로바로 맞추기 ─────────
+   ① 학급화폐는 '변동분(ops)'만 시트에 보냅니다. 서버(Code.gs 의 applyCurrencyDelta)가
+      시트의 그때 값에 더해 저장하고 최신 상태를 돌려주므로, 기기끼리 잔액을 덮어쓰지 않습니다.
+   ② 그 밖의 자료는 바뀐 키만 저장하고(saveState), 화면이 보이는 동안 10~15초마다 ·
+      창을 다시 열 때마다 시트의 최신 값을 조용히 확인해 바뀐 키만 화면에 반영합니다.
+      입력 중인 칸, 열려 있는 창, 저장 대기(dirty) 중인 키는 건드리지 않습니다. */
+var DELTA = { ready: null, pending: 0, told: false, toldSkip: false };
+var STAMP = { ready: null };
+var LIVE = { timer: null, busy: false, last: 0, ms: 12000 };
+var PAINT = { todo: false };
+
+function nowClock(){
+  try { return new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }); }
+  catch(e){ return ''; }
+}
+function typingNow(){
+  var el = document.activeElement;
+  if(!el) return false;
+  var tag = String(el.tagName || '').toUpperCase();
+  if(tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return !!el.isContentEditable;
+}
+function modalOpen(){
+  var r = $('modal-root');
+  return !!(r && /(^|\s)open(\s|$)/.test(String(r.className || '')));
+}
+function hasDirty(){
+  for(var k in dirty){ if(dirty[k]) return true; }
+  return false;
+}
+
+/* 한 건씩 화면에 먼저 반영하고, 서버로 보낼 변동 목록(ops)을 만듭니다. */
+function curOps(list){
+  var ops = [];
+  (list || []).forEach(function(o){
+    var t = addTxTo(o.no, o.delta, o.reason, o.kind, o.extra);
+    var op = { id: t.id, at: t.at, no: t.no, delta: t.delta, reason: t.reason, kind: t.kind || '' };
+    if(o.extra) op.extra = o.extra;
+    ops.push(op);
+  });
+  return ops;
+}
+/* 변동분만 시트에 보냅니다. 서버가 최신 상태를 돌려주면 그 값으로 화면을 맞춥니다. */
+function curPost(payload, opt){
+  opt = opt || {};
+  var touched = opt.touched || ['cj_currency_balances', 'cj_currency_tx'];
+  if(!cfgReady()){ curSaveWhole(touched); return; }
+  if(DELTA.ready === false){ curSaveWhole(touched); return; }
+  var body = { ops: [] };
+  for(var k in (payload || {})) body[k] = payload[k];
+  if(!Array.isArray(body.ops)) body.ops = [];
+  DELTA.pending++;
+  setStatus('시트에 반영하는 중…', 'busy');
+  apiPost('applyCurrencyDelta', body).then(function(r){
+    DELTA.pending = Math.max(0, DELTA.pending - 1);
+    if(r && r.ok){
+      DELTA.ready = true;
+      adoptCurrency(r);
+      setStatus('시트에 반영했어요 · ' + nowClock(), 'ok');
+      if(typeof opt.done === 'function') opt.done(r);
+      return;
+    }
+    var msg = String((r && r.error) || '');
+    if(/알 수 없는 요청|applyCurrencyDelta/.test(msg)){
+      DELTA.ready = false;             // 시트의 Code.gs 가 아직 예전 판입니다
+      curSaveWhole(touched, true);
+      return;
+    }
+    setStatus('시트에 반영하지 못했어요', 'err');
+    toast(msg || '시트에 반영하지 못했어요 · 잠시 뒤 다시 해 주세요', true);
+    curSaveWhole(touched);
+  }).catch(function(e){
+    DELTA.pending = Math.max(0, DELTA.pending - 1);
+    setStatus('시트에 반영하지 못했어요', 'err');
+    toast('시트에 반영하지 못했어요: ' + ((e && e.message) || e), true);
+    curSaveWhole(touched);
+  });
+}
+/* 예전 판 Code.gs 이거나 연결이 잠깐 끊겼을 때: 바뀐 키를 통째로 저장합니다(예전 방식). */
+function curSaveWhole(keys, oldServer){
+  (keys && keys.length ? keys : ['cj_currency_balances', 'cj_currency_tx']).forEach(function(k){ dirty[k] = 1; });
+  if(oldServer && !DELTA.told){
+    DELTA.told = true;
+    toast('시트의 Code.gs 새 버전을 배포하면 기기끼리 바로바로 맞춰져요', true);
+  }
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 250);
+}
+/* 서버가 돌려준 최신 상태로 화면 자료를 맞춥니다. */
+function adoptCurrency(r){
+  var at = r.at || nowISO();
+  if(r.balances && typeof r.balances === 'object'){
+    S.cj_currency_balances = r.balances; META.cj_currency_balances = at; delete dirty.cj_currency_balances;
+  }
+  if(Array.isArray(r.tx)){
+    S.cj_currency_tx = r.tx; META.cj_currency_tx = at; delete dirty.cj_currency_tx;
+  }
+  if(Array.isArray(r.shopItems)){
+    S.cj_shop_items = r.shopItems; META.cj_shop_items = at; delete dirty.cj_shop_items;
+  }
+  if(r.donationBox && typeof r.donationBox === 'object'){
+    S.cj_donation_box = r.donationBox; META.cj_donation_box = at; delete dirty.cj_donation_box;
+  }
+  ensure();
+  if(r.skipped && r.skipped.length && !DELTA.toldSkip){
+    var why = {};
+    (r.skipped || []).forEach(function(s){ var w = String((s && s.why) || ''); why[w] = (why[w] || 0) + 1; });
+    var bits = [];
+    if(why['short']) bits.push('잔액이 모자란 학생 ' + why['short'] + '명');
+    if(why['out-of-stock']) bits.push('품절 ' + why['out-of-stock'] + '명');
+    if(why['no-item']) bits.push('없는 물건 ' + why['no-item'] + '건');
+    if(why['undo-done'] || why['undo-missing']) bits.push('이미 되돌린 기록');
+    if(bits.length){
+      DELTA.toldSkip = true;
+      toast('다른 기기에서 먼저 바뀐 부분은 빼고 저장했어요 · ' + bits.join(', '), true);
+    }
+  }
+  softRender();
+}
+/* 자료만 바뀐 경우: 입력 중인 칸·열린 창·스크롤을 건드리지 않고 화면만 다시 그립니다. */
+function softRender(){
+  if(MODE === 'bank'){
+    if(!BANK.ready || !$('bank-main')) return;
+    if(typingNow() || modalOpen()){ PAINT.todo = true; return; }
+    PAINT.todo = false;
+    var by = window.scrollY || 0;
+    renderBank();
+    try { window.scrollTo(0, by); } catch(e){}
+    return;
+  }
+  if(!$('main') || !$('sidenav')) return;
+  if(typingNow() || modalOpen()){ PAINT.todo = true; return; }
+  PAINT.todo = false;
+  var y = window.scrollY || 0;
+  render();
+  try { window.scrollTo(0, y); } catch(e){}
+}
+document.addEventListener('focusout', function(){
+  if(!PAINT.todo) return;
+  setTimeout(function(){
+    if(!PAINT.todo || typingNow() || modalOpen()) return;
+    softRender();
+  }, 80);
+});
+
+/* ── 자동 맞추기: 10~15초마다 · 창을 다시 볼 때 ── */
+function liveStart(){
+  if(LIVE.timer || !cfgReady()) return;
+  LIVE.timer = setInterval(liveTick, LIVE.ms);
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'visible') liveTick(true);
+  });
+  window.addEventListener('focus', function(){ liveTick(true); });
+  window.addEventListener('online', function(){ liveTick(true); });
+}
+function liveCanRun(){
+  if(!cfgReady()) return false;
+  if(document.visibilityState === 'hidden') return false;
+  if(LIVE.busy || DELTA.pending > 0) return false;
+  if(hasDirty()) return false;
+  if(MODE === 'bank') return !!$('bank-main');
+  return !!$('main');
+}
+function liveTick(force){
+  if(!liveCanRun()) return;
+  var now = Date.now();
+  if(!force && (now - LIVE.last) < (LIVE.ms - 3000)) return;
+  LIVE.last = now;
+  LIVE.busy = true;
+  var finished = false;
+  var done = function(){
+    if(finished) return;
+    finished = true;
+    LIVE.busy = false;
+    liveAttTick();
+  };
+  if(STAMP.ready === false){ livePull(done); return; }
+  apiGet('stamps').then(function(d){
+    if(!d || !d.ok || !d.keys){
+      STAMP.ready = false;      // 예전 판 Code.gs: 키 이름표를 따로 받지 못합니다
+      livePull(done);
+      return;
+    }
+    STAMP.ready = true;
+    if(!liveChanged(d.keys).length){ done(); return; }
+    livePull(done);
+  }).catch(function(){
+    STAMP.ready = false;
+    livePull(done);
+  });
+}
+function livePull(done){
+  apiGet('state').then(function(d){
+    done();
+    if(d && d.ok && d.keys) liveAdopt(d);
+  }).catch(function(){ done(); });
+}
+function liveChanged(keys){
+  var out = [];
+  for(var k in keys){
+    if(k.indexOf('cj_') !== 0) continue;
+    var v = keys[k];
+    var stamp = (v && typeof v === 'object') ? (v.updated_at || '') : v;
+    var mine = (META[k] === undefined || META[k] === null) ? '' : String(META[k]);
+    if(mine !== String(stamp || '')) out.push(k);
+  }
+  return out;
+}
+function liveAdopt(d){
+  var changed = liveChanged(d.keys);
+  if(!changed.length) return;
+  var took = 0;
+  changed.forEach(function(k){
+    if(dirty[k]) return;                 // 아직 저장하지 않은 내 입력은 그대로 둡니다
+    var rec = d.keys[k] || {};
+    var v = null;
+    try { v = JSON.parse(rec.value); } catch(e){ return; }
+    S[k] = v;
+    META[k] = String(rec.updated_at || '');
+    took++;
+  });
+  if(!took) return;
+  ensure();
+  if(Array.isArray(d.roster) && d.roster.length) ROSTER = d.roster;
+  PAINT.todo = true;
+  softRender();
+  if(!PAINT.todo && MODE === 'teacher') setStatus('다른 기기에서 바뀐 내용을 맞췄어요 · ' + nowClock(), 'ok');
+}
+/* 출결은 시트의 다른 탭이라 따로 확인합니다 (출결 화면을 보고 있을 때만). */
+function liveAttTick(){
+  if(MODE !== 'teacher') return;
+  if(TAB !== 'att') return;
+  if(document.visibilityState === 'hidden') return;
+  if(typingNow() || modalOpen() || DELTA.pending > 0 || hasDirty()) return;
+  apiGet('attendance').then(function(d){
+    if(!d || !d.ok) return;
+    var pick = function(rec){
+      return (rec || []).map(function(r){
+        return [r.row, r.date, r.no, r.type, r.note, r.source, r.doc, r.report, r.etc].join('|');
+      }).join('\n');
+    };
+    if(pick(d.records) === pick(ATT && ATT.records)) return;
+    ATT = d;
+    if(!Array.isArray(ATT.records)) ATT.records = [];
+    if(!Array.isArray(ATT.roster) || !ATT.roster.length) ATT.roster = ROSTER;
+    if(ATT.sheetUrl) ATT_SHEET_EDIT = ATT.sheetUrl;
+    softRender();
+    setStatus('출결도 다른 기기와 맞췄어요 · ' + nowClock(), 'ok');
+  }).catch(function(){});
+}
+
 /* ───────── 확인 창 · 시트(모달) ───────── */
 var MODAL_OK = null;
 function sheetOpen(html, cls){
@@ -1506,6 +1758,7 @@ function sheetClose(){
   if(r){ r.className = 'modal-root'; r.innerHTML = ''; }
   MODAL_OK = null;
   ATT_DRAFT = null; ATT_SHEET_KIND = '';
+  if(PAINT.todo) setTimeout(function(){ if(!typingNow() && !modalOpen()) softRender(); }, 40);
 }
 function closeModal(){ sheetClose(); }
 function askModal(title, body, okLabel, danger, onOk){
@@ -1776,6 +2029,11 @@ function viewMoney(){
     '<div class="ms"><b>' + nf(given) + '<em>해피</em></b><span>누적 지급</span></div>' +
     '<div class="ms"><b>' + nf(spent) + '<em>해피</em></b><span>쓴 해피</span></div>' +
   '</div>';
+
+  if(DELTA.ready === false){
+    html += '<p class="hint" style="margin:2px 0 10px;padding:9px 11px;border-radius:10px;background:rgba(214,158,46,.13)">' +
+      '지금은 시트의 <b>Code.gs</b>가 예전 판이라 저장이 한꺼번에 이뤄져요. 새 판을 한 번 배포하면 기기끼리 바로바로 맞춰져요.</p>';
+  }
 
   html += '<div class="card"><div class="card-head"><h3>학생 잔액</h3>' +
       '<span class="hint" id="sel-count">선택 ' + coinSelNos().length + '명</span>' +
@@ -3025,11 +3283,11 @@ function coinGrant(sign, toAll){
   var delta = amt * (sign < 0 ? -1 : 1);
   var neg = sign < 0 ? nos.filter(function(no){ return Number(S.cj_currency_balances[no]||0) + delta < 0; }) : [];
   var run = function(){
-    nos.forEach(function(no){ addTxTo(no, delta, reason, ''); });
+    var ops = curOps(nos.map(function(no){ return { no: no, delta: delta, reason: reason, kind: '' }; }));
     COIN.sel = {};
-    touch('cj_currency_balances'); touch('cj_currency_tx');
     render();
     toast(nos.length + '명에게 ' + (delta>0?'+':'') + nf(delta) + '해피씩');
+    curPost({ ops: ops });
   };
   if(neg.length){
     askModal('잔액보다 많이 가져올까요?',
@@ -3143,9 +3401,10 @@ function payOneRole(roleId){
     plan.map(function(p){ return nameOf(p.no) + ' ' + nf(p.pay); }).join(', ') +
     '\n\n내역에 ‘2주급 (역할명)’으로 남아요.',
     '지급하기', false, function(){
-      plan.forEach(function(p){ addTxTo(p.no, p.pay, '2주급 (' + p.role + ')', '2주급'); });
-      touch('cj_currency_balances'); touch('cj_currency_tx'); render();
+      var ops = curOps(plan.map(function(p){ return { no: p.no, delta: p.pay, reason: '2주급 (' + p.role + ')', kind: '2주급' }; }));
+      render();
       toast(plan.length + '명에게 2주급 ' + nf(total) + '해피를 지급했어요');
+      curPost({ ops: ops });
     });
 }
 function payAllRoles(){
@@ -3159,9 +3418,10 @@ function payAllRoles(){
   askModal('2주급을 일괄 지급할까요?',
     nos.length + '명 · 모두 ' + nf(total) + '해피\n' + preview + '\n\n지급하면 거래 내역에 ‘2주급 (역할명)’으로 남아요.',
     '지급하기', false, function(){
-      plan.forEach(function(p){ addTxTo(p.no, p.pay, '2주급 (' + p.role + ')', '2주급'); });
-      touch('cj_currency_balances'); touch('cj_currency_tx'); render();
+      var ops = curOps(plan.map(function(p){ return { no: p.no, delta: p.pay, reason: '2주급 (' + p.role + ')', kind: '2주급' }; }));
+      render();
       toast(nos.length + '명에게 2주급 ' + nf(total) + '해피를 지급했어요');
+      curPost({ ops: ops });
     });
 }
 function editBudget(id){
@@ -3696,11 +3956,11 @@ function bankApply(){
   var reason = (BANK.reason || '').trim() || '학급 화폐';
   var neg = delta < 0 ? nos.filter(function(no){ return Number(S.cj_currency_balances[no] || 0) + delta < 0; }) : [];
   var run = function(){
-    nos.forEach(function(no){ addTxTo(no, delta, reason, ''); });
+    var ops = curOps(nos.map(function(no){ return { no: no, delta: delta, reason: reason, kind: '' }; }));
     BANK.sel = {};
-    touch('cj_currency_balances'); touch('cj_currency_tx');
     renderBank();
     toast(nos.length + '명에게 ' + (delta > 0 ? '+' : '') + nf(delta) + '해피씩 (합계 ' + (delta > 0 ? '+' : '') + nf(delta * nos.length) + '해피)');
+    curPost({ ops: ops });
   };
   if(neg.length){
     askModal('잔액보다 많이 가져올까요?',
@@ -3716,31 +3976,35 @@ function bankBuy(itemId){
   var nos = bankSelNos();
   if(!nos.length){ toast('구매할 학생을 먼저 골라 주세요', true); return; }
   var it = null;
-  for(var i = 0; i < S.cj_shop_items.length; i++){ if(S.cj_shop_items[i].id === itemId){ it = S.cj_shop_items[i]; break; } }
+  for(var i = 0; i < S.cj_shop_items.length; i++){ if(String(S.cj_shop_items[i].id) === String(itemId)){ it = S.cj_shop_items[i]; break; } }
   if(!it) return;
   var st = shopStock(it);
   if(st.out){ toast(it.name + '은(는) 품절이에요', true); return; }
-  var left = st.left, done = 0, short = 0, sold = 0, price = Math.abs(Number(it.price) || 0);
+  var left = st.left, short = 0, sold = 0, price = Math.abs(Number(it.price) || 0);
+  var buy = [];
   nos.forEach(function(no){
     if(left <= 0){ sold++; return; }
     if(Number(S.cj_currency_balances[no] || 0) < price){ short++; return; }
-    addTxTo(no, -price, it.name + ' 구매', '마켓', { itemId: it.id });
+    buy.push(no);
     if(isFinite(left)) left--;
-    done++;
   });
-  if(isFinite(st.left)) it.stock = left;
-  if(!done){
+  if(!buy.length){
     toast(short ? '잔액이 부족해 구매하지 못했어요' : '재고가 없어 구매하지 못했어요', true);
     return;
   }
+  var ops = curOps(buy.map(function(no){
+    return { no: no, delta: -price, reason: it.name + ' 구매', kind: '마켓', extra: { itemId: it.id } };
+  }));
+  if(isFinite(st.left)) it.stock = left;
+  var done = buy.length;
   BANK.sel = {};
-  touch('cj_currency_balances'); touch('cj_currency_tx'); touch('cj_shop_items');
   renderBank();
   var msg = done + '명 ' + it.name + ' 구매 완료 (' + nf(price * done) + '해피)';
   if(short) msg += ' · 잔액 부족 ' + short + '명';
   if(sold) msg += ' · 품절 ' + sold + '명';
   if(isFinite(st.left)) msg += ' · 남은 재고 ' + left + '개';
   toast(msg);
+  curPost({ ops: ops }, { touched: ['cj_currency_balances', 'cj_currency_tx', 'cj_shop_items'] });
 }
 
 function bankDonate(){
@@ -3757,15 +4021,19 @@ function bankDonate(){
     '\n합계 ' + nf(total) + '해피 (모인 금액 ' + nf(d.total) + ' → ' + nf(d.total + total) + ')',
     '기부하기', false, function(){
       var donId = uid();
-      nos.forEach(function(no){ addTxTo(no, -amt, '교실 기부함', '기부', { donId: donId }); });
+      var donAt = nowISO();
+      var ops = curOps(nos.map(function(no){
+        return { no: no, delta: -amt, reason: '교실 기부함', kind: '기부', extra: { donId: donId } };
+      }));
       d.total = Number(d.total || 0) + total;
       d.history = Array.isArray(d.history) ? d.history : [];
-      d.history.unshift({ id: donId, at: nowISO(), amount: total, count: nos.length, reason: '교실 기부함' });
+      d.history.unshift({ id: donId, at: donAt, amount: total, count: nos.length, reason: '교실 기부함' });
       if(d.history.length > 50) d.history.length = 50;
       BANK.sel = {}; BANK.donAmt = 0;
-      touch('cj_currency_balances'); touch('cj_currency_tx'); touch('cj_donation_box');
       renderBank();
       toast(nos.length + '명이 ' + nf(total) + '해피를 기부했어요');
+      curPost({ ops: ops, donation: { id: donId, at: donAt, reason: '교실 기부함' } },
+              { touched: ['cj_currency_balances', 'cj_currency_tx', 'cj_donation_box'] });
     });
 }
 
@@ -3814,12 +4082,16 @@ function undoBankTx(id){
     }
     touch('cj_donation_box');
   }
-  S.cj_currency_tx.unshift({ id: uid(), at: nowISO(), no: t.no, delta: -d,
-    reason: '되돌리기 · ' + (t.reason || ''), after: after, kind: '되돌리기', undoOf: t.id });
+  var rev = { id: uid(), at: nowISO(), no: t.no, delta: -d,
+    reason: '되돌리기 · ' + (t.reason || ''), after: after, kind: '되돌리기', undoOf: t.id };
+  S.cj_currency_tx.unshift(rev);
   if(S.cj_currency_tx.length > 800) S.cj_currency_tx.length = 800;
-  touch('cj_currency_balances'); touch('cj_currency_tx');
   renderBank();
   toast(nameOf(t.no) + ' ' + (d > 0 ? '+' : '') + nf(d) + '해피 되돌렸어요');
+  var uTouched = ['cj_currency_balances', 'cj_currency_tx'];
+  if(t.kind === '마켓') uTouched.push('cj_shop_items');
+  if(t.kind === '기부') uTouched.push('cj_donation_box');
+  curPost({ undo: { id: t.id, newId: rev.id, at: rev.at } }, { touched: uTouched });
 }
 
 /* ── 은행원 화면 입력 도우미 ── */
