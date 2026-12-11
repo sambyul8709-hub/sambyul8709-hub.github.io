@@ -192,6 +192,26 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
 #qrBigCode img{width:min(92vw,76dvh);height:min(92vw,76dvh);padding:18px;background:#fff;border:1.5px solid var(--line);border-radius:16px}
 #qrBigUrl{font-size:clamp(18px,3vw,30px);font-weight:700;word-break:break-all;text-align:center;max-width:94vw;line-height:1.35}
 #qrBigClose{position:absolute;top:16px;right:16px;min-height:48px;padding:0 20px;font-size:17px}
+/* 전에 올린 QR·사진 기록: 평소에는 접어 두고, 필요할 때 펼쳐서 불러와요 */
+.history{flex:0 0 auto}
+.history summary{font-size:15px;color:var(--accent)}
+.hist-list{max-height:min(300px,40dvh);overflow:auto;margin-top:8px;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+.hist-item{display:flex;gap:6px;align-items:stretch}
+.hist-main{flex:1;min-width:0;display:flex;gap:12px;align-items:center;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:13px;padding:8px 12px}
+.hist-main:hover{background:#eff6ff;border-color:#93c5fd}
+.qr-thumb{flex:0 0 auto;width:64px;height:64px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.qr-thumb img,.qr-thumb canvas{width:64px!important;height:64px!important;display:block}
+.hist-meta{min-width:0;display:flex;flex-direction:column;gap:3px}
+.hist-value{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-date{font-size:13px;color:var(--muted);font-weight:600}
+.hist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:8px;max-height:min(340px,45dvh);overflow:auto;padding-right:2px}
+.hist-photo{position:relative}
+.hist-photo-main{width:100%;border:1.5px solid var(--line);background:#fff;border-radius:13px;padding:6px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.hist-photo-main:hover{border-color:#93c5fd;background:#eff6ff}
+.hist-photo-main img{width:100%;height:86px;object-fit:cover;border-radius:8px;display:block;background:var(--soft)}
+.hist-del{position:absolute;top:2px;right:2px;background:rgba(255,255,255,.94);box-shadow:0 1px 5px rgba(0,0,0,.18)}
+.hist-clear{margin-top:10px}
+.hist-clear.on{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
 .link-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--soft)}
 .link-item a{flex:1;font-weight:700;color:var(--accent);text-decoration:none;font-size:17px;padding:8px 4px;word-break:break-all}
 .sticker-btn{font-size:32px;background:#fff;border:1.5px solid var(--line);border-radius:14px;width:58px;height:58px;line-height:1}
@@ -653,7 +673,12 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
         <input type="url" id="imageUrl" placeholder="이미지 주소 (https://…)" class="grow">
         <button class="btn" id="imageLoad">불러오기</button>
       </div>
-      <p class="note" style="margin:8px 2px 0">오늘 넣은 사진은 자동 저장돼서 앱을 껐다 켜도 그대로 보이고, 다음날에는 사라져요.</p>
+      <p class="note" style="margin:8px 2px 0">오늘 넣은 사진은 자동 저장돼서 앱을 껐다 켜도 그대로 보여요. 다음날에는 화면에서 사라지지만, 아래 기록에서 다시 불러올 수 있어요.</p>
+      <details class="history" id="imageHistory">
+        <summary id="imageHistSummary">전에 올린 사진 불러오기</summary>
+        <div class="hist-grid" id="imageHistList"></div>
+        <button class="btn hist-clear" id="imageHistClearAll" hidden>사진 기록 모두 지우기</button>
+      </details>
     </div>
   </section>
 
@@ -701,7 +726,12 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
         <button class="btn orange" id="qrBigBtn">크게 보기</button>
         <button class="btn" id="qrClear">지우기</button>
       </div>
-      <p class="note" style="margin:8px 2px 0;flex:0 0 auto">창 오른쪽 아래 모서리를 끌면 QR도 같이 커져요. QR을 누르면 화면 가득 크게 보여요. 오늘 만든 QR은 자동 저장돼서 앱을 껐다 켜도 그대로 보이고, 다음날에는 사라져요.</p>
+      <p class="note" style="margin:8px 2px 0;flex:0 0 auto">창 오른쪽 아래 모서리를 끌면 QR도 같이 커져요. QR을 누르면 화면 가득 크게 보여요. 오늘 만든 QR은 자동 저장돼서 앱을 껐다 켜도 그대로 보여요. 다음날에는 화면에서 사라지지만, 아래 기록에서 다시 불러올 수 있어요.</p>
+      <details class="history" id="qrHistory">
+        <summary id="qrHistSummary">전에 만든 QR 불러오기</summary>
+        <div class="hist-list" id="qrHistList"></div>
+        <button class="btn hist-clear" id="qrHistClearAll" hidden>QR 기록 모두 지우기</button>
+      </details>
     </div>
   </section>
 
@@ -1563,8 +1593,8 @@ function checkDayRollover(){
   currentDay=todayKey();
   showDefaultPhrase();
   saveToday();
-  clearTodayMedia(); /* 어제 QR·사진도 함께 지워요 */
-  toast("새날이 되어 기본 문구로 돌아왔고, 어제 QR·사진은 지웠어요.");
+  clearTodayMedia(); /* 어제 QR·사진은 화면에서 내리되 기록에는 남겨요 */
+  toast("새날이 되어 기본 문구로 돌아왔고, 어제 QR·사진은 화면에서 내렸어요. 기록에서 다시 불러올 수 있어요.");
 }
 setInterval(checkDayRollover,30000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkDayRollover();});
@@ -1604,13 +1634,190 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkDayRo
   });
 })();
 
-/* ---------- 오늘 QR · 사진 자동 저장 ----------
+/* ---------- 오늘 QR · 사진 자동 저장 + 전에 올린 기록 ----------
    오늘 넣은 QR과 사진은 이 기기에 저장돼 앱을 껐다 켜도 그날은 그대로 보이고,
-   다음날(자정이 지나면) 지워져요. 띄워 둔 상태와 창 위치·크기도 함께 기억해요. */
+   다음날(자정이 지나면) 화면에서는 내려요. 띄워 둔 상태와 창 위치·크기도 함께 기억해요.
+   다만 만든 QR과 올린 사진은 기록에도 쌓여서, 다음날 이후에도
+   각 위젯 아래 "전에 올린 것 불러오기"에서 다시 띄울 수 있어요.
+   기록은 이 컴퓨터 브라우저 안에만 남아요. */
 const MEDIA_TODAY_KEY="class55-media-today-v1";
+const QR_HISTORY_MAX=30;          /* QR 기록은 가벼워서 넉넉히 */
+const IMAGE_HISTORY_MAX=20;       /* 사진 기록 개수 상한 */
+const IMAGE_HISTORY_BUDGET=4300000; /* 사진 기록 전체 용량 상한 (글자 수 기준) */
 let mediaState={qr:null,image:null};
+let mediaHistory={qr:[],image:[]}; /* qr:[{value,ts}] image:[{id,src,ts}] 최근 것이 앞 */
 let mediaReady=false; /* 복원이 끝나기 전에는 저장하지 않아요 (저장된 오늘 QR·사진을 덮지 않게) */
 let imageLoadToken=0;
+function histId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function fmtHistDate(ts){
+  if(!ts)return "";
+  const d=new Date(ts),now=new Date();
+  const yest=new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
+  let day;
+  if(d.toDateString()===now.toDateString())day="오늘";
+  else if(d.toDateString()===yest.toDateString())day="어제";
+  else day=(d.getMonth()+1)+"월 "+d.getDate()+"일";
+  const hh=d.getHours(),ampm=hh<12?"오전":"오후",h12=hh%12||12;
+  return day+" "+ampm+" "+h12+":"+String(d.getMinutes()).padStart(2,"0");
+}
+/* 같은 QR·사진을 다시 쓰면 중복으로 쌓지 않고 맨 위로 올려요 */
+function addQrHistory(value){
+  const i=mediaHistory.qr.findIndex(e=>e.value===value);
+  const entry=i>=0?mediaHistory.qr.splice(i,1)[0]:{value:value,ts:0};
+  entry.ts=Date.now();
+  mediaHistory.qr.unshift(entry);
+  mediaHistory.qr=mediaHistory.qr.slice(0,QR_HISTORY_MAX);
+  renderHistoryCounts();
+  if($("qrHistory").open)renderQrHistory();
+}
+function addImageHistory(src){
+  const i=mediaHistory.image.findIndex(e=>e.src===src);
+  const entry=i>=0?mediaHistory.image.splice(i,1)[0]:{id:histId(),src:src,ts:0};
+  entry.ts=Date.now();
+  mediaHistory.image.unshift(entry);
+  trimImageHistory(src);
+  renderHistoryCounts();
+  if($("imageHistory").open)renderImageHistory();
+}
+/* 사진 기록이 너무 커지면 오래된 것부터 지워요 (지금 쓰는 사진은 남겨요) */
+function trimImageHistory(protectSrc){
+  let total=mediaHistory.image.reduce((s,e)=>s+e.src.length,0);
+  while(mediaHistory.image.length>1&&
+        (mediaHistory.image.length>IMAGE_HISTORY_MAX||total>IMAGE_HISTORY_BUDGET)){
+    let idx=-1;
+    for(let i=mediaHistory.image.length-1;i>=0;i--)
+      if(mediaHistory.image[i].src!==protectSrc){idx=i;break;}
+    if(idx<0)break;
+    total-=mediaHistory.image[idx].src.length;
+    mediaHistory.image.splice(idx,1);
+  }
+}
+/* 복원할 때: 기록에 없던 오늘·어제 QR·사진을 기록에 넣어 둬요 */
+function seedQrHistory(value,ts){
+  if(mediaHistory.qr.some(e=>e.value===value))return;
+  mediaHistory.qr.push({value:value,ts:ts});
+  mediaHistory.qr.sort((a,b)=>b.ts-a.ts);
+  mediaHistory.qr=mediaHistory.qr.slice(0,QR_HISTORY_MAX);
+}
+function seedImageHistory(src,ts){
+  if(mediaHistory.image.some(e=>e.src===src))return;
+  mediaHistory.image.push({id:histId(),src:src,ts:ts});
+  mediaHistory.image.sort((a,b)=>b.ts-a.ts);
+}
+function renderHistoryCounts(){
+  const q=mediaHistory.qr.length,p=mediaHistory.image.length;
+  $("qrHistSummary").textContent="전에 만든 QR 불러오기"+(q?" ("+q+"개)":"");
+  $("imageHistSummary").textContent="전에 올린 사진 불러오기"+(p?" ("+p+"개)":"");
+}
+function resetClearBtn(btn,label){
+  delete btn.dataset.arm;btn.classList.remove("on");
+  btn.textContent=label+" 기록 모두 지우기";
+}
+function renderQrHistory(){
+  const box=$("qrHistList");box.innerHTML="";
+  const clearBtn=$("qrHistClearAll");
+  resetClearBtn(clearBtn,"QR");
+  clearBtn.hidden=!mediaHistory.qr.length;
+  if(!mediaHistory.qr.length){
+    box.innerHTML='<p class="note" style="margin:2px">아직 기록이 없어요. QR을 만들면 여기에 쌓여서, 다음날에도 다시 불러올 수 있어요.</p>';
+    return;
+  }
+  mediaHistory.qr.forEach(entry=>{
+    const row=document.createElement("div");row.className="hist-item";
+    const main=document.createElement("button");main.className="hist-main";
+    main.title="눌러서 이 QR 불러오기";
+    const thumb=document.createElement("span");thumb.className="qr-thumb";
+    if(window.QRCode){
+      try{new QRCode(thumb,{text:entry.value,width:144,height:144,correctLevel:QRCode.CorrectLevel.M});}
+      catch(e){}
+    }
+    const meta=document.createElement("span");meta.className="hist-meta";
+    const val=document.createElement("span");val.className="hist-value";val.textContent=entry.value;
+    const date=document.createElement("span");date.className="hist-date";date.textContent=fmtHistDate(entry.ts);
+    meta.appendChild(val);meta.appendChild(date);
+    main.appendChild(thumb);main.appendChild(meta);
+    main.addEventListener("click",()=>loadQrFromHistory(entry));
+    const del=document.createElement("button");del.className="win-x";del.textContent="✕";
+    del.setAttribute("aria-label","이 QR 기록 지우기");
+    del.addEventListener("click",()=>{
+      mediaHistory.qr=mediaHistory.qr.filter(e=>e!==entry);
+      saveTodayMedia(true);renderHistoryCounts();renderQrHistory();
+      toast("QR 기록에서 지웠어요.");
+    });
+    row.appendChild(main);row.appendChild(del);box.appendChild(row);
+  });
+}
+function renderImageHistory(){
+  const box=$("imageHistList");box.innerHTML="";
+  const clearBtn=$("imageHistClearAll");
+  resetClearBtn(clearBtn,"사진");
+  clearBtn.hidden=!mediaHistory.image.length;
+  if(!mediaHistory.image.length){
+    box.innerHTML='<p class="note" style="margin:2px">아직 기록이 없어요. 사진을 올리면 여기에 쌓여서, 다음날에도 다시 불러올 수 있어요.</p>';
+    return;
+  }
+  mediaHistory.image.forEach(entry=>{
+    const cell=document.createElement("div");cell.className="hist-photo";
+    const main=document.createElement("button");main.className="hist-photo-main";
+    main.title="눌러서 이 사진 불러오기";
+    const img=document.createElement("img");img.src=entry.src;img.alt="전에 올린 사진";
+    img.loading="lazy";
+    const date=document.createElement("span");date.className="hist-date";date.textContent=fmtHistDate(entry.ts);
+    main.appendChild(img);main.appendChild(date);
+    main.addEventListener("click",()=>loadImageFromHistory(entry));
+    const del=document.createElement("button");del.className="win-x hist-del";del.textContent="✕";
+    del.setAttribute("aria-label","이 사진 기록 지우기");
+    del.addEventListener("click",()=>{
+      mediaHistory.image=mediaHistory.image.filter(e=>e!==entry);
+      saveTodayMedia(true);renderHistoryCounts();renderImageHistory();
+      toast("사진 기록에서 지웠어요.");
+    });
+    cell.appendChild(main);cell.appendChild(del);box.appendChild(cell);
+  });
+}
+function loadQrFromHistory(entry){
+  $("qrText").value=entry.value;
+  if(!$("win-qr").classList.contains("open"))toggleWin("qr",true);
+  makeQR(false,true);
+}
+function loadImageFromHistory(entry){
+  const token=++imageLoadToken;
+  if(!$("win-image").classList.contains("open"))toggleWin("image",true);
+  showImage(entry.src,"전에 올린 사진",()=>{
+    if(token!==imageLoadToken)return;
+    mediaState.image={src:entry.src,open:true,geo:captureGeo("image")};
+    $("imageUrl").value=/^https?:\/\//i.test(entry.src)?entry.src:"";
+    addImageHistory(entry.src);
+    if(saveTodayMedia(true))toast("전에 올린 사진을 불러왔어요.");
+  },()=>{
+    if(token!==imageLoadToken)return;
+    if(mediaState.image)showImage(mediaState.image.src,"오늘 넣은 사진");
+    else resetImageBox();
+    toast("이 사진은 불러오지 못했어요. 주소가 바뀌었을 수 있어요.");
+  });
+}
+/* 기록 모두 지우기는 실수로 누르지 않게 두 번 눌러야 지워져요 */
+function wireHistClearAll(btnId,kind,label,render){
+  const btn=$(btnId);
+  btn.addEventListener("click",()=>{
+    if(!btn.dataset.arm){
+      btn.dataset.arm="1";btn.classList.add("on");
+      btn.textContent="정말 모두 지울까요? 한 번 더 누르세요";
+      clearTimeout(btn._h);
+      btn._h=setTimeout(()=>resetClearBtn(btn,label),3500);
+      return;
+    }
+    clearTimeout(btn._h);resetClearBtn(btn,label);
+    mediaHistory[kind]=[];
+    saveTodayMedia(true);renderHistoryCounts();render();
+    toast(label+" 기록을 모두 지웠어요."+
+      (mediaState[kind]?" 지금 띄운 것은 오늘 그대로 보여요.":""));
+  });
+}
+wireHistClearAll("qrHistClearAll","qr","QR",renderQrHistory);
+wireHistClearAll("imageHistClearAll","image","사진",renderImageHistory);
+$("qrHistory").addEventListener("toggle",e=>{if(e.target.open)renderQrHistory();});
+$("imageHistory").addEventListener("toggle",e=>{if(e.target.open)renderImageHistory();});
 function captureGeo(id){
   const win=$("win-"+id);
   return{left:win.style.left||"",top:win.style.top||"",
@@ -1624,17 +1831,44 @@ function applyGeo(id,geo){
   });
   win.dataset.placed="1";
 }
+function serializeMedia(){
+  /* 오늘 사진이 기록에도 있으면 사진 자체는 한 번만 저장하고 참조만 남겨요 */
+  let image=null;
+  if(mediaState.image){
+    const entry=mediaHistory.image.find(e=>e.src===mediaState.image.src);
+    image=entry?{hid:entry.id,open:mediaState.image.open,geo:mediaState.image.geo}
+               :{src:mediaState.image.src,open:mediaState.image.open,geo:mediaState.image.geo};
+  }
+  return{date:todayKey(),qr:mediaState.qr,image:image,history:mediaHistory};
+}
 function saveTodayMedia(notify){
   if(!mediaReady)return true;
-  try{
-    if(!mediaState.qr&&!mediaState.image)localStorage.removeItem(MEDIA_TODAY_KEY);
-    else localStorage.setItem(MEDIA_TODAY_KEY,JSON.stringify({
-      date:todayKey(),qr:mediaState.qr,image:mediaState.image
-    }));
-    return true;
-  }catch(e){
-    if(notify)toast("저장 공간이 부족해서 오늘 자동 저장이 안 됐어요. 지금 화면에는 그대로 보여요.");
-    return false;
+  let trimmed=false;
+  for(;;){
+    try{
+      if(!mediaState.qr&&!mediaState.image&&
+         !mediaHistory.qr.length&&!mediaHistory.image.length)
+        localStorage.removeItem(MEDIA_TODAY_KEY);
+      else localStorage.setItem(MEDIA_TODAY_KEY,JSON.stringify(serializeMedia()));
+      if(trimmed){
+        renderHistoryCounts();
+        if($("imageHistory").open)renderImageHistory();
+        if(notify)toast("저장 공간이 부족해서 오래된 사진 기록을 일부 지웠어요.");
+      }
+      return true;
+    }catch(e){
+      /* 공간이 모자라면 오래된 사진 기록부터 지우고 다시 저장해요 */
+      const protect=mediaState.image?mediaState.image.src:null;
+      let idx=-1;
+      for(let i=mediaHistory.image.length-1;i>=0;i--)
+        if(mediaHistory.image[i].src!==protect){idx=i;break;}
+      if(idx<0){
+        if(notify)toast("저장 공간이 부족해서 자동 저장이 안 됐어요. 지금 화면에는 그대로 보여요.");
+        return false;
+      }
+      mediaHistory.image.splice(idx,1);
+      trimmed=true;
+    }
   }
 }
 window.__onWinToggle=function(id,show){
@@ -1664,14 +1898,15 @@ function resetQrBox(){
   out.innerHTML='<p class="note">주소를 넣으면 QR 코드가 크게 만들어져요.<br>태블릿 카메라로 찍어 접속할 수 있어요.</p>';
   out.classList.remove("has-qr");
 }
-/* 날짜가 바뀌면 어제 QR·사진을 지워요 (checkDayRollover에서 불러요) */
+/* 날짜가 바뀌면 어제 QR·사진을 화면에서 내려요 (checkDayRollover에서 불러요).
+   기록에는 남아 있어서 "전에 올린 것 불러오기"에서 다시 띄울 수 있어요. */
 function clearTodayMedia(){
   imageLoadToken++;
   mediaState.qr=null;mediaState.image=null;
   qrValue="";$("qrText").value="";resetQrBox();closeQRBig();
   $("imageUrl").value="";resetImageBox();
   toggleWin("qr",false);toggleWin("image",false);
-  try{localStorage.removeItem(MEDIA_TODAY_KEY);}catch(e){}
+  saveTodayMedia();
 }
 
 /* ---------- 이미지 / 동영상 / PDF ---------- */
@@ -1679,11 +1914,14 @@ function filePick(btnId,fileId,fn){
   $(btnId).addEventListener("click",()=>$(fileId).click());
   $(fileId).addEventListener("change",e=>{if(e.target.files[0])fn(e.target.files[0]);e.target.value="";});
 }
-function showImage(src,alt,onOk){
+function showImage(src,alt,onOk,onErr){
   const box=$("imageBox");box.innerHTML="";box.style.padding="0";
   const img=document.createElement("img");img.alt=alt||"오늘 넣은 사진";
   img.onload=()=>{if(onOk)onOk();};
-  img.onerror=()=>resetImageBox("이미지를 불러오지 못했어요. 주소를 확인해 주세요.");
+  img.onerror=()=>{
+    if(onErr)onErr();
+    else resetImageBox("이미지를 불러오지 못했어요. 주소를 확인해 주세요.");
+  };
   img.src=src;box.appendChild(img);
   return img;
 }
@@ -1695,9 +1933,10 @@ function readAsDataURL(file){
   });
 }
 /* 사진 파일을 이 기기에 저장할 수 있는 크기로 바꿔요.
-   작은 파일은 원본 그대로(움직이는 GIF·투명 PNG도 그대로), 큰 사진은 줄여서 저장해요. */
+   작은 파일은 원본 그대로(움직이는 GIF·투명 PNG도 그대로), 큰 사진은 줄여서 저장해요.
+   기록에 여러 장이 쌓일 수 있게 한 장 크기를 적당히 제한해요. */
 async function fileToStorableDataURL(file){
-  if(file.size<=2000000)return readAsDataURL(file);
+  if(file.size<=1100000)return readAsDataURL(file);
   let source=null,objectUrl="";
   try{source=await createImageBitmap(file,{imageOrientation:"from-image"});}
   catch(e){try{source=await createImageBitmap(file);}catch(e2){}}
@@ -1720,9 +1959,9 @@ async function fileToStorableDataURL(file){
     ctx.drawImage(source,0,0,cv.width,cv.height);
     for(const q of [0.85,0.75,0.65]){
       dataUrl=cv.toDataURL("image/jpeg",q);
-      if(dataUrl.length<=3000000)break;
+      if(dataUrl.length<=1500000)break;
     }
-    if(dataUrl.length<=3000000)break;
+    if(dataUrl.length<=1500000)break;
   }
   if(source.close)source.close();
   if(objectUrl)URL.revokeObjectURL(objectUrl);
@@ -1740,8 +1979,9 @@ filePick("imagePick","imageFile",async f=>{
     URL.revokeObjectURL(previewUrl);
     mediaState.image={src:dataUrl,
       open:$("win-image").classList.contains("open"),geo:captureGeo("image")};
+    addImageHistory(dataUrl);
     if(saveTodayMedia(true))
-      toast("사진을 오늘 자동 저장했어요. 앱을 껐다 켜도 오늘은 그대로 보여요.");
+      toast("사진을 저장했어요. 오늘은 그대로 보이고, 다음날에도 기록에서 불러올 수 있어요.");
   }catch(e){
     if(token===imageLoadToken)
       toast("이 사진은 자동 저장하지 못했어요. 지금 화면에는 그대로 보여요.");
@@ -1755,8 +1995,9 @@ function loadImageFromUrl(){
     if(token!==imageLoadToken)return;
     mediaState.image={src:u,
       open:$("win-image").classList.contains("open"),geo:captureGeo("image")};
+    addImageHistory(u);
     if(saveTodayMedia(true))
-      toast("사진을 오늘 자동 저장했어요. 앱을 껐다 켜도 오늘은 그대로 보여요.");
+      toast("사진을 저장했어요. 오늘은 그대로 보이고, 다음날에도 기록에서 불러올 수 있어요.");
   });
 }
 $("imageLoad").addEventListener("click",loadImageFromUrl);
@@ -1765,7 +2006,7 @@ $("imageClear").addEventListener("click",()=>{
   imageLoadToken++;
   mediaState.image=null;$("imageUrl").value="";resetImageBox();
   saveTodayMedia();
-  toast("오늘 사진을 지웠어요.");
+  toast("사진을 화면에서 내렸어요. 기록에서 다시 불러올 수 있어요.");
 });
 function loadVideo(){
   const u=$("videoUrl").value.trim();if(!u)return;
@@ -1816,7 +2057,7 @@ filePick("pdfPick","pdfFile",f=>{
 
 /* ---------- QR 코드: 창 크기에 맞춰 커지고, 눌러서 화면 가득 ---------- */
 let qrValue="";
-function makeQR(isRestore){
+function makeQR(isRestore,fromHistory){
   const v=$("qrText").value.trim();
   if(!v){if(!isRestore)toast("주소나 글자를 넣어 주세요.");return;}
   const out=$("qrOut");out.innerHTML="";out.classList.remove("has-qr");qrValue="";
@@ -1824,13 +2065,15 @@ function makeQR(isRestore){
     /* 크게 그려 두고 CSS로 창에 맞춰 줄이거나 늘려요 — 창을 키우면 QR도 같이 커져요 */
     new QRCode(out,{text:v,width:1024,height:1024,correctLevel:QRCode.CorrectLevel.M});
     qrValue=v;out.classList.add("has-qr");
-    /* 오늘 만든 QR은 자동 저장해요. 다음날에는 사라져요. */
+    /* 만든 QR은 오늘 화면과 기록에 함께 저장해요. 다음날 화면에서 내려도 기록에서 불러올 수 있어요. */
     const wasOpen=isRestore&&mediaState.qr?!!mediaState.qr.open
       :$("win-qr").classList.contains("open");
     mediaState.qr={value:v,open:wasOpen,geo:captureGeo("qr")};
+    if(!isRestore)addQrHistory(v);
     const savedOk=saveTodayMedia(!isRestore);
     if(!isRestore&&savedOk)
-      toast("QR을 오늘 자동 저장했어요. 앱을 껐다 켜도 오늘은 그대로 보여요.");
+      toast(fromHistory?"전에 만든 QR을 불러왔어요."
+        :"QR을 저장했어요. 오늘은 그대로 보이고, 다음날에도 기록에서 불러올 수 있어요.");
   }
   else out.innerHTML='<p class="note">QR 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';
 }
@@ -1851,36 +2094,89 @@ $("qrBigBtn").addEventListener("click",openQRBig);
 $("qrClear").addEventListener("click",()=>{
   mediaState.qr=null;qrValue="";$("qrText").value="";resetQrBox();closeQRBig();
   saveTodayMedia();
-  toast("오늘 QR을 지웠어요.");
+  toast("QR을 화면에서 내렸어요. 기록에서 다시 불러올 수 있어요.");
 });
 $("qrOut").addEventListener("click",()=>{if(qrValue)openQRBig();});
 $("qrBig").addEventListener("click",closeQRBig);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeQRBig();});
 
-/* ---------- 오늘 QR · 사진 복원 ---------- */
+/* ---------- 오늘 QR · 사진 + 기록 복원 ---------- */
+function validImageSrc(src){
+  return typeof src==="string"&&
+    (/^data:image\//.test(src)||/^https?:\/\//i.test(src));
+}
+function parseMediaHistory(raw){
+  const h={qr:[],image:[]};
+  if(!raw||typeof raw!=="object")return h;
+  if(Array.isArray(raw.qr)){
+    const seen=new Set();
+    raw.qr.forEach(e=>{
+      if(e&&typeof e.value==="string"&&e.value&&!seen.has(e.value)){
+        seen.add(e.value);
+        h.qr.push({value:e.value,ts:+e.ts||0});
+      }
+    });
+    h.qr=h.qr.slice(0,QR_HISTORY_MAX);
+  }
+  if(Array.isArray(raw.image)){
+    const seen=new Set();
+    raw.image.forEach(e=>{
+      if(e&&validImageSrc(e.src)&&!seen.has(e.src)){
+        seen.add(e.src);
+        h.image.push({id:typeof e.id==="string"&&e.id?e.id:histId(),
+                      src:e.src,ts:+e.ts||0});
+      }
+    });
+    h.image=h.image.slice(0,IMAGE_HISTORY_MAX);
+  }
+  return h;
+}
 (function restoreTodayMedia(){
   let saved=null;
   try{saved=JSON.parse(localStorage.getItem(MEDIA_TODAY_KEY)||"null");}catch(e){}
-  if(saved&&saved.date===todayKey()){
-    /* 오늘 넣은 것이면 껐다 켠 뒤에도 바로 그 QR·사진이 보여요 */
-    if(saved.image&&typeof saved.image.src==="string"&&
-       (/^data:image\//.test(saved.image.src)||/^https?:\/\//i.test(saved.image.src))){
-      mediaState.image={src:saved.image.src,open:!!saved.image.open,geo:saved.image.geo||null};
-      applyGeo("image",mediaState.image.geo);
-      if(/^https?:\/\//i.test(saved.image.src))$("imageUrl").value=saved.image.src;
-      showImage(saved.image.src,"오늘 넣은 사진");
+  if(saved&&typeof saved==="object"){
+    mediaHistory=parseMediaHistory(saved.history);
+    /* 기록 기능이 생기기 전에 띄워 둔 QR·사진도 기록에 넣어 둬요.
+       어제 것이면 화면에는 띄우지 않되, 기록에서는 불러올 수 있어요. */
+    let seedTs=Date.now();
+    const dm=/^(\d{4})-(\d{2})-(\d{2})$/.exec(saved.date||"");
+    if(dm&&saved.date!==todayKey())
+      seedTs=new Date(+dm[1],+dm[2]-1,+dm[3],12).getTime();
+    let imgSrc=null;
+    if(saved.image&&typeof saved.image==="object"){
+      if(validImageSrc(saved.image.src))imgSrc=saved.image.src;
+      else if(typeof saved.image.hid==="string"){
+        const entry=mediaHistory.image.find(e=>e.id===saved.image.hid);
+        if(entry)imgSrc=entry.src;
+      }
     }
-    if(saved.qr&&typeof saved.qr.value==="string"&&saved.qr.value){
-      mediaState.qr={value:saved.qr.value,open:!!saved.qr.open,geo:saved.qr.geo||null};
-      applyGeo("qr",mediaState.qr.geo);
-      $("qrText").value=saved.qr.value;
-      makeQR(true);
+    const qrVal=saved.qr&&typeof saved.qr.value==="string"&&saved.qr.value
+      ?saved.qr.value:null;
+    if(imgSrc)seedImageHistory(imgSrc,seedTs);
+    if(qrVal)seedQrHistory(qrVal,seedTs);
+    trimImageHistory(imgSrc);
+    if(saved.date===todayKey()){
+      /* 오늘 넣은 것이면 껐다 켠 뒤에도 바로 그 QR·사진이 보여요 */
+      if(imgSrc){
+        mediaState.image={src:imgSrc,open:!!saved.image.open,geo:saved.image.geo||null};
+        applyGeo("image",mediaState.image.geo);
+        if(/^https?:\/\//i.test(imgSrc))$("imageUrl").value=imgSrc;
+        showImage(imgSrc,"오늘 넣은 사진");
+      }
+      if(qrVal){
+        mediaState.qr={value:qrVal,open:!!saved.qr.open,geo:saved.qr.geo||null};
+        applyGeo("qr",mediaState.qr.geo);
+        $("qrText").value=qrVal;
+        makeQR(true);
+      }
     }
-  }else if(saved){
-    /* 어제 QR·사진은 버리고 비어 있는 상태로 시작해요 */
-    try{localStorage.removeItem(MEDIA_TODAY_KEY);}catch(e){}
+    mediaReady=true;
+    /* 어제 것은 기록만 남긴 상태로, 오늘 것은 기록 참조 형태로 다시 저장해요 */
+    saveTodayMedia();
+  }else{
+    mediaReady=true;
   }
-  mediaReady=true;
+  renderHistoryCounts();
 })();
 
 /* ---------- 링크 ---------- */
