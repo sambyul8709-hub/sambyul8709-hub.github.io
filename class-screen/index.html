@@ -554,17 +554,17 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
   </section>
 
   <!-- ===== 글 / 자료 ===== -->
-  <section class="win" id="win-text" data-title="텍스트" style="left:26px;top:22px;width:560px">
+  <section class="win" id="win-text" data-title="텍스트" style="left:26px;top:22px;width:600px">
     <div class="win-body">
-      <div id="textView" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="교실 문구 — 눌러서 바로 고치세요" data-placeholder="여기에 문구를 적어 보세요" style="font-size:40px">+감정일기 쓰기
+      <div id="textView" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="교실 문구 — 눌러서 바로 고치세요" data-placeholder="여기에 문구를 적어 보세요" style="font-size:54px">+감정일기 쓰기
 +조용히 책 읽기</div>
       <div class="text-tools" aria-label="글자 꾸미기">
         <div class="tt-group">
           <span class="tt-label">크기</span>
           <button class="btn tt-step" id="textSmaller" aria-label="글자 작게">A−</button>
-          <input type="range" id="textSize" min="20" max="90" value="40" aria-label="글자 크기">
+          <input type="range" id="textSize" min="20" max="90" value="54" aria-label="글자 크기">
           <button class="btn tt-step" id="textBigger" aria-label="글자 크게">A+</button>
-          <span id="textSizeVal">40px</span>
+          <span id="textSizeVal">54px</span>
         </div>
         <div class="tt-group">
           <span class="tt-label">색상</span>
@@ -582,7 +582,7 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
         </div>
         <button class="btn" id="textPhraseOpen">기본 문구 바꾸기</button>
       </div>
-      <p class="note" style="margin:8px 2px 0">글자를 눌러 바로 고칠 수 있어요.</p>
+      <p class="note" style="margin:8px 2px 0">글자를 눌러 바로 고칠 수 있어요. 오늘 적은 문구는 자동 저장돼서 앱을 껐다 켜도 그대로 보이고, 다음날에는 기본 문구로 돌아와요.</p>
     </div>
   </section>
 
@@ -1327,21 +1327,44 @@ applyVote();
 "use strict";
 /* ---------- 텍스트: 화면에서 바로 고치기 ---------- */
 const textView=$("textView");
+const DEFAULT_TEXT_SIZE=54;
+const TODAY_KEY="class55-text-today-v1";
+const DEFAULTS_KEY="class55-phrase-defaults-v1";
+let textReady=false; /* 복원이 끝나기 전에는 저장하지 않아요 (저장된 오늘 문구를 덮지 않게) */
+function todayKey(){
+  const d=new Date();
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+let currentDay=todayKey();
 function getText(){return textView.innerText.replace(/\u00a0/g," ").replace(/\n+$/,"");}
+/* 오늘 적은 문구·크기·색상·정렬을 이 기기에 자동 저장해요. 날짜가 바뀌면 버려져요. */
+function saveToday(){
+  if(!textReady)return;
+  try{
+    localStorage.setItem(TODAY_KEY,JSON.stringify({
+      date:todayKey(),text:getText(),
+      size:+$("textSize").value,color:$("textColor").value,
+      align:textView.style.textAlign||"left"
+    }));
+  }catch(e){}
+}
 function setTextSize(n){
-  n=Math.min(90,Math.max(20,Math.round(+n)||40));
+  n=Math.min(90,Math.max(20,Math.round(+n)||DEFAULT_TEXT_SIZE));
   textView.style.fontSize=n+"px";$("textSize").value=n;$("textSizeVal").textContent=n+"px";
+  saveToday();
 }
 function setTextColor(c){
   if(!/^#[0-9a-fA-F]{6}$/.test(c||""))return;
   textView.style.color=c;$("textColor").value=c;
   document.querySelectorAll(".text-swatch").forEach(x=>
     x.classList.toggle("on",x.dataset.color.toLowerCase()===c.toLowerCase()));
+  saveToday();
 }
 function setTextAlign(al){
   textView.style.textAlign=al==="center"?"center":"left";
   document.querySelectorAll("#textAlign button").forEach(x=>
     x.classList.toggle("on",x.dataset.al===textView.style.textAlign));
+  saveToday();
 }
 $("textSize").addEventListener("input",e=>setTextSize(e.target.value));
 $("textSmaller").addEventListener("click",()=>setTextSize(+$("textSize").value-4));
@@ -1361,7 +1384,8 @@ textView.addEventListener("paste",e=>{
       r.insertNode(document.createTextNode(t));r.collapse(false);}
   }
 });
-textView.addEventListener("blur",()=>{if(!getText().trim())textView.innerHTML="";});
+textView.addEventListener("input",saveToday);
+textView.addEventListener("blur",()=>{if(!getText().trim())textView.innerHTML="";saveToday();});
 setTextSize($("textSize").value);
 
 /* ---------- 기본 문구 위젯 ---------- */
@@ -1374,8 +1398,23 @@ let phrases=[
   "+책상 정리하기\n+가방 싸기",
   "쉬는 시간이에요\n다음 수업을 준비해요"
 ];
+/* 기본 문구와 자주 쓰는 목록은 날짜와 상관없이 이 기기에 기억해요.
+   그래서 다음날 아침에는 정해 둔 기본 문구(처음에는 원래 문구)가 떠요. */
+try{
+  const savedDefaults=JSON.parse(localStorage.getItem(DEFAULTS_KEY)||"null");
+  if(savedDefaults){
+    if(typeof savedDefaults.defaultPhrase==="string"&&savedDefaults.defaultPhrase)
+      defaultPhrase=savedDefaults.defaultPhrase;
+    if(Array.isArray(savedDefaults.phrases))
+      phrases=savedDefaults.phrases.filter(v=>typeof v==="string"&&v.trim());
+  }
+}catch(e){}
+function saveDefaults(){
+  try{localStorage.setItem(DEFAULTS_KEY,JSON.stringify({defaultPhrase:defaultPhrase,phrases:phrases}));}catch(e){}
+}
 function applyPhrase(p,msg){
   textView.textContent=p;
+  saveToday();
   if(!$("win-text").classList.contains("open"))toggleWin("text",true);
   $("win-text").style.zIndex=++zTop;
   toast(msg||"문구를 바꿨어요.");
@@ -1392,7 +1431,7 @@ function renderPhrases(){
     b.addEventListener("click",()=>applyPhrase(p));
     const x=document.createElement("button");
     x.className="win-x";x.textContent="✕";x.setAttribute("aria-label","이 문구 목록에서 지우기");
-    x.addEventListener("click",()=>{phrases.splice(i,1);renderPhrases();toast("목록에서 지웠어요.");});
+    x.addEventListener("click",()=>{phrases.splice(i,1);saveDefaults();renderPhrases();toast("목록에서 지웠어요.");});
     d.appendChild(b);d.appendChild(x);box.appendChild(d);
   });
   if(!phrases.length){
@@ -1408,23 +1447,60 @@ $("phraseSaveDefault").addEventListener("click",()=>{
   if(!cur){toast("먼저 텍스트에 문구를 적어 주세요.");return;}
   defaultPhrase=cur;
   if(!phrases.includes(cur))phrases.unshift(cur);
+  saveDefaults();saveToday();
   renderPhrases();
   toast("지금 문구를 기본 문구로 저장했어요.");
 });
 $("phraseAdd").addEventListener("click",()=>{
   const v=$("phraseNew").value.trim();
   if(!v){toast("추가할 문구를 적어 주세요.");return;}
-  phrases.push(v);$("phraseNew").value="";renderPhrases();
+  phrases.push(v);$("phraseNew").value="";saveDefaults();renderPhrases();
   toast("자주 쓰는 문구에 추가했어요.");
 });
 $("phraseResetDefault").addEventListener("click",()=>{
   defaultPhrase=ORIGINAL_DEFAULT;
   if(!phrases.includes(ORIGINAL_DEFAULT))phrases.unshift(ORIGINAL_DEFAULT);
+  saveDefaults();
   renderPhrases();
   applyPhrase(ORIGINAL_DEFAULT,"처음 기본 문구로 되돌렸어요.");
 });
 $("textPhraseOpen").addEventListener("click",()=>toggleWin("phrase",true));
 renderPhrases();
+
+/* ---------- 오늘 문구 복원 / 다음날 초기화 ---------- */
+function showDefaultPhrase(){
+  textView.textContent=defaultPhrase;
+  setTextSize(DEFAULT_TEXT_SIZE);
+  setTextColor("#1d2a3a");
+  setTextAlign("left");
+}
+(function restoreToday(){
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(TODAY_KEY)||"null");}catch(e){}
+  if(saved&&saved.date===todayKey()&&typeof saved.text==="string"){
+    /* 오늘 적은 문구가 있으면 껐다 켠 뒤에도 바로 그 문구가 보여요 */
+    textView.textContent=saved.text;
+    setTextSize(saved.size);
+    setTextColor(saved.color);
+    setTextAlign(saved.align);
+  }else{
+    /* 어제 문구는 버리고 기본 문구로 시작해요 */
+    try{localStorage.removeItem(TODAY_KEY);}catch(e){}
+    showDefaultPhrase();
+  }
+  textReady=true;
+  saveToday();
+})();
+/* 앱을 켜 둔 채 날짜가 바뀌어도 다음날 아침 문구로 돌아와요 */
+function checkDayRollover(){
+  if(todayKey()===currentDay)return;
+  currentDay=todayKey();
+  showDefaultPhrase();
+  saveToday();
+  toast("새날이 되어 기본 문구로 돌아왔어요.");
+}
+setInterval(checkDayRollover,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkDayRollover();});
 
 /* ---------- 그리기 ---------- */
 (function(){
@@ -1683,6 +1759,7 @@ $("loadFile").addEventListener("change",e=>{
     if(s.ddayDate!==undefined)$("ddayDate").value=s.ddayDate;
     renderDday();
     if(s.background&&s.background.indexOf("blob:")===-1)board.style.background=s.background;
+    saveDefaults();saveToday();
     toast("설정을 불러왔어요.");
   }).catch(()=>toast("설정 파일을 읽지 못했어요. 저장했던 파일인지 확인해 주세요."));
 });
@@ -1691,6 +1768,7 @@ $("loadFile").addEventListener("change",e=>{
 window.__init=true;["text","clock"].forEach(id=>{$("win-"+id).dataset.placed="1";toggleWin(id,true);});
 refreshHint();window.__init=false;
 </script>
+
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function(){
