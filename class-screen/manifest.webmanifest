@@ -1,0 +1,23 @@
+{
+  "id": "/class-screen/",
+  "name": "5학년 5반 교실 화면",
+  "short_name": "교실 화면",
+  "description": "5학년 5반 교실 화면 — 시계, 타이머, 이름 뽑기, QR, 사진 등 28개 위젯을 한 화면에",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/class-screen/",
+  "scope": "/class-screen/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "landscape",
+  "theme_color": "#2563eb",
+  "background_color": "#bfe3f5",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
