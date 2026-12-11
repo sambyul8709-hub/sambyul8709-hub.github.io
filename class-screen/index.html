@@ -242,6 +242,12 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
 #win-text.editing .text-tools{display:flex}
 .text-note{display:none}
 #win-text.editing .text-note{display:block}
+/* 연동 시트 열기: 평소(학생이 보는 화면)에는 숨기고, 글자를 눌러 고칠 때만 보여요 */
+.text-sheet-row{display:none;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:14px}
+#win-text.editing .text-sheet-row{display:flex}
+.text-sheet-row .sheet-open-btn{flex:0 0 auto;text-decoration:none;min-height:48px;padding:0 20px;font-size:16px}
+.text-sheet-row .note{flex:1;min-width:0}
+@media (max-width:760px){.text-sheet-row{flex-direction:column;align-items:stretch}.text-sheet-row .sheet-open-btn{width:100%}}
 #textDone{margin-left:auto}
 .tt-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .tt-label{font-size:13px;font-weight:800;color:var(--muted)}
@@ -632,7 +638,11 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
         </div>
         <button class="btn primary" id="textDone" title="크기·색상 조절 바 숨기기">완료</button>
       </div>
-      <p class="note text-note" style="margin:8px 2px 0">오늘 적은 문구는 자동 저장돼서 앱을 껐다 켜도 그대로 보이고, 다음날에는 기본 문구로 돌아와요. 핸드폰에서 구글 시트 “5-5 교실 화면 연동”의 날짜와 문구를 바꾸면 5초 안에 여기도 바뀌어요. <span id="sheetSyncStatus"></span> 다 고쳤으면 완료를 누르거나 글자 밖을 눌러 주세요.</p>
+      <div class="text-sheet-row">
+        <a class="btn primary sheet-open-btn" href="https://docs.google.com/spreadsheets/d/13VCuHFOFtCPG4rE2aW36R-A3mlsvHgaFTEmFQnXusBI/edit" target="_blank" rel="noopener noreferrer">연동 시트 열기 ↗</a>
+        <p class="note" style="margin:0">핸드폰에서 바꿀 땐 여기서 바로 고치지 말고, 연동 시트 “5-5 교실 화면 연동”을 열어 날짜와 문구를 고쳐 주세요. 5초 안에 교실 화면에 반영돼요.</p>
+      </div>
+      <p class="note text-note" style="margin:8px 2px 0">오늘 적은 문구는 자동 저장돼서 앱을 껐다 켜도 그대로 보이고, 다음날에는 기본 문구로 돌아와요. <span id="sheetSyncStatus"></span> 다 고쳤으면 완료를 누르거나 글자 밖을 눌러 주세요.</p>
     </div>
   </section>
 
