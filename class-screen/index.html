@@ -87,16 +87,18 @@ summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--muted);min-hei
 .seg button{flex:1;border:none;background:transparent;border-radius:9px;font-weight:700;font-size:14px;padding:0 10px;color:var(--muted)}
 .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 5px rgba(0,0,0,.12)}
 
-/* 시계 */
-#clockFace{position:relative;width:190px;height:190px;margin:2px auto 8px;border-radius:50%;background:#fff;border:6px solid #24344d;box-shadow:inset 0 0 0 2px #e8eef5}
-#clockFace .num{position:absolute;font-weight:800;font-size:17px;transform:translate(-50%,-50%)}
+/* 시계: --face가 위젯 크기에 맞춰 바뀌고, 바늘·숫자·시간이 함께 커져요 */
+#win-clock{--face:300px}
+#win-clock .win-body{display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+#clockFace{position:relative;flex:0 0 auto;width:var(--face);height:var(--face);margin:2px auto calc(var(--face)*.04);border-radius:50%;background:#fff;border:calc(var(--face)*.032) solid #24344d;box-shadow:inset 0 0 0 2px #e8eef5}
+#clockFace .num{position:absolute;font-weight:800;font-size:calc(var(--face)*.09);transform:translate(-50%,-50%)}
 .hand{position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;border-radius:99px;background:#24344d}
-#handH{width:7px;height:48px;margin-left:-3.5px}
-#handM{width:5px;height:70px;margin-left:-2.5px}
-#handS{width:2.5px;height:80px;margin-left:-1.25px;background:var(--accent2)}
-#clockFace .pin{position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:var(--accent2);z-index:3}
-#clockDigital{text-align:center;font-size:40px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
-#clockDate{text-align:center;color:var(--muted);font-weight:700;margin-top:2px}
+#handH{width:calc(var(--face)*.037);height:calc(var(--face)*.25);margin-left:calc(var(--face)*-.0185)}
+#handM{width:calc(var(--face)*.026);height:calc(var(--face)*.37);margin-left:calc(var(--face)*-.013)}
+#handS{width:calc(var(--face)*.013);height:calc(var(--face)*.42);margin-left:calc(var(--face)*-.0065);background:var(--accent2)}
+#clockFace .pin{position:absolute;left:50%;top:50%;width:calc(var(--face)*.068);height:calc(var(--face)*.068);margin:calc(var(--face)*-.034);border-radius:50%;background:var(--accent2);z-index:3}
+#clockDigital{text-align:center;font-size:calc(var(--face)*.21);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}
+#clockDate{text-align:center;color:var(--muted);font-weight:700;margin-top:2px;font-size:calc(var(--face)*.072);white-space:nowrap}
 
 /* 비주얼 타이머 */
 #visualDisc{width:210px;height:210px;margin:4px auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#f97316 360deg,#eef2f7 0)}
@@ -179,8 +181,17 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
 .media-box img,.media-box video,.media-box iframe{max-width:100%;width:100%;border:none;display:block}
 .media-box iframe{aspect-ratio:16/9}
 #pdfBox iframe{height:380px;background:#fff}
-#qrOut{display:grid;place-items:center;padding:8px 0}
-#qrOut img,#qrOut canvas{border-radius:8px}
+#win-qr .win-body{display:flex;flex-direction:column;overflow:hidden}
+#qrOut{flex:1 1 auto;min-height:0;width:100%;display:grid;place-items:center;padding:4px 0}
+#qrOut.has-qr{cursor:zoom-in}
+#qrOut .note{text-align:center;font-size:15px}
+#qrOut img,#qrOut canvas{width:auto;height:auto;max-width:100%;max-height:100%;padding:14px;background:#fff;border:1.5px solid var(--line);border-radius:12px}
+#qrBig{position:fixed;inset:0;z-index:9800;background:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;cursor:zoom-out}
+#qrBig.show{display:flex}
+#qrBigCode{display:grid;place-items:center}
+#qrBigCode img{width:min(92vw,76dvh);height:min(92vw,76dvh);padding:18px;background:#fff;border:1.5px solid var(--line);border-radius:16px}
+#qrBigUrl{font-size:clamp(18px,3vw,30px);font-weight:700;word-break:break-all;text-align:center;max-width:94vw;line-height:1.35}
+#qrBigClose{position:absolute;top:16px;right:16px;min-height:48px;padding:0 20px;font-size:17px}
 .link-item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--soft)}
 .link-item a{flex:1;font-weight:700;color:var(--accent);text-decoration:none;font-size:17px;padding:8px 4px;word-break:break-all}
 .sticker-btn{font-size:32px;background:#fff;border:1.5px solid var(--line);border-radius:14px;width:58px;height:58px;line-height:1}
@@ -263,6 +274,7 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
   .win-head{cursor:default}
   .win-size{display:none}
   .big-num{font-size:52px}#pickedName{font-size:44px}
+  #qrOut.has-qr{aspect-ratio:1/1;flex:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
@@ -286,7 +298,7 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
   <div id="toast" role="status"></div>
 
   <!-- ===== 시간 ===== -->
-  <section class="win" id="win-clock" data-title="시계" style="left:calc(100% - 330px);top:22px;width:300px">
+  <section class="win" id="win-clock" data-title="시계" style="left:calc(100% - 392px);top:22px;width:360px;height:min(500px,calc(100dvh - 175px))">
     <div class="win-body">
       <div id="clockFace"><div class="hand" id="handH"></div><div class="hand" id="handM"></div><div class="hand" id="handS"></div><div class="pin"></div></div>
       <div id="clockDigital">--:--</div>
@@ -673,13 +685,15 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
     </div>
   </section>
 
-  <section class="win" id="win-qr" data-title="QR 코드" style="left:400px;top:22px;width:340px">
+  <section class="win" id="win-qr" data-title="QR 코드" style="left:400px;top:22px;width:620px;height:min(760px,calc(100dvh - 175px))">
     <div class="win-body">
-      <div id="qrOut"><p class="note">주소를 넣으면 QR 코드가 만들어져요.<br>태블릿 카메라로 찍어 접속할 수 있어요.</p></div>
-      <div class="row" style="margin-top:10px">
-        <input type="text" id="qrText" placeholder="주소나 글자" class="grow">
+      <div id="qrOut" title="누르면 화면 가득 크게 보여요"><p class="note">주소를 넣으면 QR 코드가 크게 만들어져요.<br>태블릿 카메라로 찍어 접속할 수 있어요.</p></div>
+      <div class="row" style="margin-top:10px;flex:0 0 auto">
+        <input type="text" id="qrText" placeholder="주소나 글자" class="grow" style="min-width:0">
         <button class="btn primary" id="qrMake">만들기</button>
+        <button class="btn orange" id="qrBigBtn">크게 보기</button>
       </div>
+      <p class="note" style="margin:8px 2px 0;flex:0 0 auto">창 오른쪽 아래 모서리를 끌면 QR도 같이 커져요. QR을 누르면 화면 가득 크게 보여요.</p>
     </div>
   </section>
 
@@ -733,6 +747,13 @@ input[type=range]{accent-color:var(--accent);min-height:36px}
   <div id="dockPanel" role="menu"><h3 id="dockPanelTitle">나머지 위젯 — 눌러서 켜고 끄세요</h3><div id="dockItems"></div></div>
   <nav id="dock" aria-label="자주 쓰는 위젯과 더보기"></nav>
 </main>
+
+<div id="qrBig" role="dialog" aria-label="QR 코드 크게 보기">
+  <button class="btn" id="qrBigClose">닫기 ✕</button>
+  <div id="qrBigCode"></div>
+  <div id="qrBigUrl"></div>
+  <p class="note" style="font-size:15px;margin:0">화면을 누르면 닫혀요</p>
+</div>
 
 <script>
 "use strict";
@@ -910,6 +931,19 @@ $("btnFull").addEventListener("click",()=>{
     $("topDate").textContent=d.getFullYear()+"년 "+dateStr;
   }
   tick();setInterval(tick,250);
+  /* 위젯을 늘리면 시계판·바늘·숫자·시간이 같이 커져요 */
+  const win=$("win-clock"),body=win.querySelector(".win-body");
+  function fitClock(){
+    const availW=Math.max(0,body.clientWidth-32);
+    const availH=Math.max(0,body.clientHeight-32);
+    /* 폰에서는 높이가 내용 따라 정해지니 너비 기준으로, 그 외에는 너비·높이 중 작은 쪽에 맞춰요
+       (아래 디지털 시간·날짜 자리까지 감안해 높이는 0.72배) */
+    const size=window.innerWidth<=760?Math.min(availW,420):Math.min(availW,availH*.72);
+    if(size>0)win.style.setProperty("--face",Math.max(110,Math.round(size))+"px");
+  }
+  if(window.ResizeObserver)new ResizeObserver(fitClock).observe(win);
+  window.addEventListener("resize",fitClock);
+  fitClock();
 })();
 
 /* ---------- 타이머 ---------- */
@@ -1600,15 +1634,35 @@ filePick("pdfPick","pdfFile",f=>{
   });
 })();
 
-/* ---------- QR 코드 ---------- */
+/* ---------- QR 코드: 창 크기에 맞춰 커지고, 눌러서 화면 가득 ---------- */
+let qrValue="";
 function makeQR(){
   const v=$("qrText").value.trim();if(!v){toast("주소나 글자를 넣어 주세요.");return;}
-  const out=$("qrOut");out.innerHTML="";
-  if(window.QRCode)new QRCode(out,{text:v,width:230,height:230,correctLevel:QRCode.CorrectLevel.M});
+  const out=$("qrOut");out.innerHTML="";out.classList.remove("has-qr");qrValue="";
+  if(window.QRCode){
+    /* 크게 그려 두고 CSS로 창에 맞춰 줄이거나 늘려요 — 창을 키우면 QR도 같이 커져요 */
+    new QRCode(out,{text:v,width:1024,height:1024,correctLevel:QRCode.CorrectLevel.M});
+    qrValue=v;out.classList.add("has-qr");
+  }
   else out.innerHTML='<p class="note">QR 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p>';
 }
+function openQRBig(){
+  if(!qrValue){toast("먼저 주소나 글자를 넣고 ‘만들기’를 눌러 주세요.");return;}
+  const src=$("qrOut").querySelector("img"),cv=$("qrOut").querySelector("canvas");
+  const url=(src&&src.src)||(cv&&cv.toDataURL());
+  if(!url){toast("QR 코드를 크게 띄우지 못했어요. 다시 만들어 주세요.");return;}
+  const box=$("qrBigCode");box.innerHTML="";
+  const img=document.createElement("img");img.src=url;img.alt="QR 코드";box.appendChild(img);
+  $("qrBigUrl").textContent=qrValue;
+  $("qrBig").classList.add("show");
+}
+function closeQRBig(){$("qrBig").classList.remove("show");}
 $("qrMake").addEventListener("click",makeQR);
 $("qrText").addEventListener("keydown",e=>{if(e.key==="Enter")makeQR();});
+$("qrBigBtn").addEventListener("click",openQRBig);
+$("qrOut").addEventListener("click",()=>{if(qrValue)openQRBig();});
+$("qrBig").addEventListener("click",closeQRBig);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeQRBig();});
 
 /* ---------- 링크 ---------- */
 let links=[];
