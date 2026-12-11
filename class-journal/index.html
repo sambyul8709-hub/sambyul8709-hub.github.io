@@ -3656,6 +3656,7 @@ function pinCheck(){
     try { sessionStorage.setItem(BANK_PIN_KEY, st.pin); } catch(e){}
     BANK.pinBuf = ''; BANK.tries = 0;
     startBank();
+    liveTick(true);          // PIN 을 푸는 순간 시트의 최신 값으로 맞춥니다
     return;
   }
   BANK.tries++;
