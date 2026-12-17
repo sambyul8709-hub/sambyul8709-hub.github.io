@@ -934,6 +934,7 @@
   .att-main { display: flex; flex-direction: column; gap: 12px; }
 
   /* ── 업무 참고 ── */
+  .wr-search { margin-top: 8px; }
   .wr-search input { width: 100%; border: 1px solid var(--line); background: var(--panel-2); border-radius: 10px; padding: 9px 11px; outline: none; }
   .wr-search input:focus { border-color: var(--purple); background: var(--panel); }
   .wr-tags { margin-top: 8px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; padding-bottom: 3px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
@@ -2435,7 +2436,7 @@ function wrCardHtml(it){
 }
 function wrListHtml(list){
   if(!list.length) return '<p class="empty">' +
-    ((WRQ||'').trim() || WRTAG ? '찾는 업무참고가 없어요.' : '비어 있어요. 아래에서 하나 추가해 보세요.') + '</p>';
+    ((WRQ||'').trim() || WRTAG ? '찾는 업무참고가 없어요.' : '비어 있어요. 위에 제목을 적어 추가해 보세요.') + '</p>';
   return list.map(wrCardHtml).join('');
 }
 function wrTagList(){
@@ -2481,16 +2482,17 @@ function viewWorkRefs(){
   var chipHtml = wrTagChipsHtml();
   var html = '<div class="view-head"><div><h2>📂 업무참고</h2><p>업무 자료 · 링크를 모아 둬요</p></div></div>';
   html += '<div class="card"><div class="card-head"><h3>📄 업무참고</h3><span class="hint" id="wr-count">' + list.length + ' / ' + all.length + '개</span></div>' +
-    '<div class="wr-search"><input id="wr-q" type="search" placeholder="제목·내용·태그로 찾기" aria-label="업무참고 찾기" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(WRQ) + '"></div>' +
-    (chipHtml ? '<div class="wr-tags chips">' + chipHtml + '</div>' : '') +
-    '<div id="wr-list">' + wrListHtml(list) + '</div>';
-  html += '<form id="ref-form" class="add-form" autocomplete="off">' +
+    '<form id="ref-form" class="add-form top" autocomplete="off">' +
       '<input id="ref-title" type="text" placeholder="제목" aria-label="제목">' +
       '<input id="ref-tags" type="text" placeholder="태그 (쉼표)" aria-label="태그" style="flex:0 1 150px">' +
       '<input id="ref-url" type="text" placeholder="링크 (있으면)" aria-label="링크" style="flex:0 1 190px">' +
       '<input id="ref-body" type="text" placeholder="내용" aria-label="내용" style="flex:1 1 100%">' +
       '<button class="primary" type="submit">추가</button>' +
-    '</form></div>';
+    '</form>' +
+    '<div class="wr-search"><input id="wr-q" type="search" placeholder="제목·내용·태그로 찾기" aria-label="업무참고 찾기" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(WRQ) + '"></div>' +
+    (chipHtml ? '<div class="wr-tags chips">' + chipHtml + '</div>' : '') +
+    '<div id="wr-list">' + wrListHtml(list) + '</div>' +
+    '</div>';
   return html;
 }
 
