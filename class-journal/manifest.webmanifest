@@ -1,0 +1,25 @@
+{
+  "id": "/class-journal/",
+  "name": "학급일지",
+  "short_name": "학급일지",
+  "description": "구글 시트와 맞춰 쓰는 교실 기록장 — 출결·학급화폐·루틴·업무참고",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#7a58d4",
+  "background_color": "#f6f5f1",
+  "categories": ["productivity", "education"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "은행원 화면", "url": "./?mode=bank", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

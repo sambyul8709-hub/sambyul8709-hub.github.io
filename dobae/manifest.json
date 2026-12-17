@@ -1,0 +1,22 @@
+{
+  "id": "/dobae/",
+  "name": "도배·바닥 견적 수첩",
+  "short_name": "도배·바닥 견적",
+  "description": "현장마다 방별로 벽은 세로 × 폭, 천장·바닥은 가로 × 세로를 적으면 도배 롤 수와 바닥 평수, 견적 금액까지 바로 계산되는 도배·바닥 수첩",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/dobae/",
+  "scope": "/dobae/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "theme_color": "#96451C",
+  "background_color": "#F7F3EB",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

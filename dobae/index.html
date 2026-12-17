@@ -1,0 +1,2265 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>도배·바닥 견적 수첩</title>
+<meta name="description" content="현장마다 방별로 벽은 세로 × 폭, 천장·바닥은 가로 × 세로를 적으면 도배 롤 수와 바닥 평수, 견적 금액까지 바로 계산되는 도배·바닥 수첩.">
+<meta name="theme-color" content="#96451C">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="도배·바닥 견적">
+<meta name="application-name" content="도배·바닥 견적">
+<style>
+  :root{
+    --paper:#f7f3eb; --card:#ffffff; --card2:#fbf7f0; --ink:#171410; --muted:#5d574d;
+    --line:#e2dacb; --line2:#efe8dc;
+    --brand:#96451c; --brand2:#b85c2b; --brand-soft:#fbe9dc; --brand-ink:#7d3814;
+    --green:#1c6b45; --green-soft:#e6f4ec; --green-ink:#155737;
+    --red:#a72c20; --red-soft:#fcebe8;
+    --shadow:0 4px 16px rgba(60,40,20,.07);
+    --r:20px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --paper:#12100d; --card:#1d1a16; --card2:#26221c; --ink:#f5f0e7; --muted:#b6ac9d;
+      --line:#372f26; --line2:#2a241d;
+      --brand:#e9a273; --brand2:#f0b58c; --brand-soft:#31241a; --brand-ink:#f3bd94;
+      --green:#63cf9a; --green-soft:#14291f; --green-ink:#8fe3b4;
+      --red:#f0938a; --red-soft:#331613;
+      --shadow:none;
+    }
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden]{ display:none !important; }
+  html,body{ margin:0; }
+  html{ background:var(--paper); }
+  body{
+    background:var(--paper); color:var(--ink); min-height:100dvh;
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+    -webkit-text-size-adjust:100%; letter-spacing:-.01em;
+    font-size:18px; line-height:1.45;
+    padding-bottom:calc(14px + env(safe-area-inset-bottom));
+  }
+  body.lock{ overflow:hidden; }
+  button{ font-family:inherit; color:inherit; cursor:pointer; touch-action:manipulation; }
+  input,select,textarea{ font-family:inherit; color:var(--ink); touch-action:manipulation; }
+  .wrap{ max-width:560px; margin:0 auto; padding:0 14px; }
+  small{ font-size:.72em; font-weight:800; }
+
+  /* ── 상단 ── */
+  .top{
+    position:sticky; top:0; z-index:30; padding-top:env(safe-area-inset-top);
+    background:color-mix(in srgb, var(--paper) 92%, transparent);
+    backdrop-filter:saturate(1.4) blur(12px); -webkit-backdrop-filter:saturate(1.4) blur(12px);
+    border-bottom:1px solid transparent;
+  }
+  .top.in{ border-bottom-color:var(--line); }
+  .hrow{ display:flex; align-items:center; gap:8px; min-height:60px; }
+  .brand{ display:flex; align-items:center; gap:7px; min-width:0; flex:1; overflow:hidden; }
+  .brand .mk{ font-size:20px; line-height:1; }
+  .brand h1{ margin:0; font-size:19px; font-weight:900; letter-spacing:-.045em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hbtn{
+    flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:5px;
+    min-height:44px; padding:0 12px; border-radius:13px; border:1px solid var(--line);
+    background:var(--card); font-size:15px; font-weight:900; color:var(--ink); letter-spacing:-.02em;
+  }
+  .hbtn b{ color:var(--brand-ink); font-variant-numeric:tabular-nums; }
+  .hbtn i{ font-style:normal; font-size:11px; color:var(--muted); }
+  .hbtn.icon{ width:44px; padding:0; font-size:19px; }
+  .hbtn:active{ transform:scale(.96); }
+
+  main{ padding-top:10px; display:flex; flex-direction:column; gap:10px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); }
+
+  /* ── 현장 정보 ── */
+  .site{ padding:12px 13px 13px; display:flex; flex-direction:column; gap:10px; }
+  .fld{ display:flex; flex-direction:column; gap:5px; min-width:0; }
+  .lb{ font-size:14px; font-weight:900; color:var(--muted); letter-spacing:-.01em; }
+  .lb .opt{ font-weight:700; font-size:12.5px; }
+  .inp{
+    width:100%; min-width:0; height:54px; border-radius:14px; border:1.5px solid var(--line);
+    background:var(--card2); padding:0 13px; font-size:19px; font-weight:800; outline:none;
+    transition:border-color .12s, box-shadow .12s;
+  }
+  .inp::placeholder{ color:var(--muted); font-weight:600; opacity:.75; }
+  .inp:focus{ border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft); background:var(--card); }
+  .inp.num{ font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+  .two{ display:grid; grid-template-columns:1fr; gap:10px; }
+  input[type="date"]{ font-size:18px; padding:0 12px; }
+  .selwrap{ position:relative; display:block; min-width:0; }
+  .selwrap select{ appearance:none; -webkit-appearance:none; padding-right:32px; font-size:18px; font-weight:800; }
+  .selwrap i{
+    position:absolute; right:12px; top:50%; transform:translateY(-50%);
+    font-style:normal; font-size:12px; color:var(--muted); pointer-events:none;
+  }
+  .rollline{
+    display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+    font-size:14px; font-weight:800; color:var(--brand-ink); background:var(--brand-soft);
+    border-radius:12px; padding:9px 11px; letter-spacing:-.01em;
+  }
+  .rollline b{ font-variant-numeric:tabular-nums; font-size:15px; }
+  .rollline .sp{ color:var(--muted); font-weight:700; }
+  .rollline button{
+    margin-left:auto; border:1px solid color-mix(in srgb,var(--brand) 30%,transparent);
+    background:var(--card); color:var(--brand-ink); border-radius:10px; padding:5px 10px;
+    font-size:13px; font-weight:900;
+  }
+  .customrow{ display:flex; align-items:center; gap:8px; }
+  .customrow .inp{ height:48px; max-width:120px; font-size:18px; }
+  .customrow span{ font-size:16px; font-weight:800; color:var(--muted); }
+
+  .tabwrap{ position:relative; }
+  /* ── 작업 구분(도배 | 바닥) · 바닥 종류(마루 | 모노륨) ── */
+  .trades{
+    display:grid; grid-template-columns:1fr 1fr; gap:5px; padding:4px;
+    border-radius:15px; background:var(--card2); border:1.5px solid var(--line);
+  }
+  .trades button{
+    min-height:48px; border:0; border-radius:11px; background:transparent; color:var(--muted);
+    font-size:17px; font-weight:900; letter-spacing:-.03em;
+  }
+  .trades button.on{ background:var(--card); color:var(--brand-ink); box-shadow:0 1px 5px rgba(0,0,0,.12); }
+  .kinds{ display:flex; gap:6px; }
+  .kinds button{
+    flex:1; min-height:46px; border-radius:13px; border:1.5px solid var(--line);
+    background:var(--card2); color:var(--muted); font-size:16px; font-weight:900; letter-spacing:-.03em;
+  }
+  .kinds button.on{ background:var(--brand); border-color:var(--brand); color:#fff; }
+  .kinds button:active{ transform:scale(.98); }
+  @media (prefers-color-scheme: dark){ .trades button.on, .kinds button.on{ color:#1b1410; } }
+  .tabwrap.more::after{
+    content:""; position:absolute; top:0; right:0; bottom:0; width:34px; pointer-events:none;
+    background:linear-gradient(to right, transparent, var(--paper) 78%);
+  }
+  /* ── 방 탭 ── */
+  .tabs{
+    display:flex; gap:6px; overflow-x:auto; padding:2px 0 3px;
+    scrollbar-width:none; -ms-overflow-style:none;
+  }
+  .tabs::-webkit-scrollbar{ display:none; }
+  .tab{
+    flex:0 0 auto; display:inline-flex; align-items:center; gap:5px;
+    min-height:48px; padding:0 15px; border-radius:14px;
+    border:1.5px solid var(--line); background:var(--card); color:var(--ink);
+    font-size:17px; font-weight:900; letter-spacing:-.03em; box-shadow:var(--shadow);
+  }
+  .tab em{
+    font-style:normal; font-size:12px; font-weight:900; color:var(--muted);
+    background:var(--card2); border-radius:7px; padding:1px 5px; font-variant-numeric:tabular-nums;
+    min-width:1.7em; text-align:center;
+  }
+  .tab.on{ background:var(--brand); border-color:var(--brand); color:#fff; }
+  .tab.on em{ background:rgba(255,255,255,.22); color:#fff; }
+  .tab.add{ border-style:dashed; color:var(--brand-ink); background:transparent; box-shadow:none; }
+  .tab:active{ transform:scale(.97); }
+
+  /* ── 방 카드 ── */
+  .room{ padding:12px 13px 13px; }
+  .roomhd{ display:flex; align-items:center; gap:8px; min-height:34px; }
+  .roomhd h2{ margin:0; font-size:22px; font-weight:900; letter-spacing:-.045em; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rsub{
+    flex:0 0 auto; margin-left:auto; font-size:14px; font-weight:900; color:var(--green-ink);
+    background:var(--green-soft); border-radius:10px; padding:5px 9px; white-space:nowrap;
+    font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1; letter-spacing:-.02em;
+  }
+  .dots{
+    flex:0 0 auto; width:44px; height:44px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card2); color:var(--muted); font-size:20px; line-height:1; display:grid; place-items:center;
+  }
+  .dots:active{ transform:scale(.95); }
+  .items{ display:flex; flex-direction:column; gap:8px; margin-top:10px; }
+  .iline{
+    position:relative; display:flex; flex-direction:column; gap:7px;
+    padding:8px 9px 9px 10px; border-radius:15px; border:1px solid var(--line2);
+    border-left:4px solid var(--brand); background:var(--card2);
+  }
+  .iline[data-kind="문상"], .iline[data-kind="문하"]{ border-left-color:#d09a2e; }
+  .iline[data-kind="창상"], .iline[data-kind="창하"]{ border-left-color:#4590b8; }
+  .iline[data-kind="천장"]{ border-left-color:#2f8a5f; }
+  .iline[data-kind="바닥"]{ border-left-color:#6f5bb5; }
+  .il-top{ display:flex; align-items:center; gap:7px; min-height:30px; }
+  .il-calc{
+    margin-left:auto; font-size:18px; font-weight:900; color:var(--brand-ink);
+    font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1;
+    letter-spacing:-.02em; white-space:nowrap; line-height:26px; height:26px; overflow:hidden;
+  }
+  /* 빈 줄은 색만 죽인다 — 글자 두께를 바꾸면 폭이 변해 줄이 들썩인다. */
+  .il-calc.zero{ color:var(--muted); }
+  .il-del{
+    flex:0 0 auto; width:34px; height:34px; border-radius:10px; border:1px solid var(--line);
+    background:var(--card); color:var(--muted); font-size:14px; font-weight:900; line-height:1;
+    display:grid; place-items:center;
+  }
+  .il-del:active{ background:var(--red-soft); color:var(--red); transform:scale(.95); }
+  .il-bot{ display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; align-items:center; gap:5px; }
+  /* 천장은 가로 × 세로 — 두 칸을 같은 크기로 두고 사이에 × 를 놓는다. */
+  .il-bot.ceil{ grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto; align-items:end; }
+  .dim{ display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .dim span{ font-size:11.5px; font-weight:900; color:var(--muted); letter-spacing:-.01em; padding-left:3px; }
+  .il-len, .il-fold{
+    height:48px; border-radius:11px; border:1.5px solid var(--line); background:var(--card);
+    padding:0 8px; font-weight:900; outline:none; transition:border-color .12s, box-shadow .12s;
+  }
+  .il-len{ width:100%; min-width:0; font-size:20px; text-align:right; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+  .il-fold{ width:46px; text-align:center; font-size:19px; font-variant-numeric:tabular-nums; padding:0 2px; }
+  .il-len:focus, .il-fold:focus{ border-color:var(--brand); box-shadow:0 0 0 3px var(--brand-soft); }
+  .il-len::placeholder{ color:var(--muted); font-weight:700; opacity:.62; font-size:14px; letter-spacing:-.02em; }
+  .il-fold::placeholder{ color:var(--muted); font-weight:700; opacity:.62; font-size:11.5px; letter-spacing:-.06em; }
+  .seg2{ display:inline-flex; gap:2px; padding:3px; border-radius:11px; background:var(--card); border:1.5px solid var(--line); }
+  .seg2 button{
+    min-width:32px; height:38px; padding:0 5px; border:0; border-radius:8px; background:transparent;
+    color:var(--muted); font-size:14px; font-weight:900; letter-spacing:-.02em;
+  }
+  .seg2 button[aria-pressed="true"]{ background:var(--brand); color:#fff; }
+  .il-x{ width:10px; text-align:center; font-size:14px; font-weight:900; color:var(--muted); }
+  .il-bot.ceil .il-x{ padding-bottom:15px; }
+  .fold2{ display:inline-flex; align-items:center; gap:3px; }
+  .fold2 button{
+    width:32px; height:48px; border-radius:11px; border:1.5px solid var(--line); background:var(--card);
+    color:var(--ink); font-size:21px; font-weight:900; line-height:1; display:grid; place-items:center;
+  }
+  .fold2 button:active{ background:var(--brand-soft); transform:scale(.95); }
+
+  /* 구분별 빠른 추가 */
+  .kadd{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:11px; }
+  .kadd.one{ grid-template-columns:1fr; }
+  .kadd button{
+    min-height:50px; padding:0 4px; border-radius:13px;
+    border:1.5px dashed color-mix(in srgb,var(--brand) 42%,var(--line));
+    background:color-mix(in srgb,var(--brand-soft) 55%,transparent); color:var(--brand-ink);
+    font-size:17px; font-weight:900; letter-spacing:-.02em;
+    display:inline-flex; align-items:center; justify-content:center; gap:4px;
+  }
+  .kadd button i{ font-style:normal; font-size:19px; line-height:1; margin-top:-1px; }
+  .kadd button:active{ transform:scale(.97); background:var(--brand-soft); }
+  .kadd button[data-add="문상"], .kadd button[data-add="문하"]{ border-color:#e2bd78; background:#fff7e6; color:#7a4c00; }
+  .kadd button[data-add="창상"], .kadd button[data-add="창하"]{ border-color:#b7d4e3; background:#eef7fb; color:#155a7a; }
+  .kadd button[data-add="천장"]{ border-color:#a9cfbb; background:#eef7f2; color:#155737; }
+  @media (prefers-color-scheme: dark){
+    .kadd button[data-add="문상"], .kadd button[data-add="문하"]{ border-color:#4a3a1a; background:#2e2411; color:#f2c67d; }
+    .kadd button[data-add="창상"], .kadd button[data-add="창하"]{ border-color:#254458; background:#11283a; color:#9fd0ea; }
+    .kadd button[data-add="천장"]{ border-color:#22452f; background:#132a1f; color:#8fe3b4; }
+  }
+  .kb{
+    flex:0 0 auto; min-width:44px; text-align:center; border-radius:10px; padding:6px 7px;
+    font-size:14.5px; font-weight:900; letter-spacing:-.02em; white-space:nowrap;
+    background:var(--brand-soft); color:var(--brand-ink); border:1px solid color-mix(in srgb,var(--brand) 24%,transparent);
+  }
+  .kb[data-k="문상"], .kb[data-k="문하"]{
+    background:#fff1d8; color:#7a4c00; border-color:#edd3a1;
+  }
+  .kb[data-k="창상"], .kb[data-k="창하"]{
+    background:#e3f0f7; color:#155a7a; border-color:#bcd8e7;
+  }
+  .kb[data-k="천장"]{ background:var(--green-soft); color:var(--green-ink); border-color:color-mix(in srgb,var(--green) 26%,transparent); }
+  .kb[data-k="바닥"]{ background:#efeafb; color:#4a3a86; border-color:#d3c8ef; }
+  .kadd button[data-add="바닥"]{ border-color:#c5b7ea; background:#f3eefc; color:#4a3a86; }
+  @media (prefers-color-scheme: dark){
+    .kb[data-k="바닥"]{ background:#241d3a; color:#c9bcf5; border-color:#3b3060; }
+    .kadd button[data-add="바닥"]{ border-color:#3b3060; background:#1e1832; color:#c9bcf5; }
+  }
+  @media (prefers-color-scheme: dark){
+    .kb[data-k="문상"], .kb[data-k="문하"]{ background:#2e2411; color:#f2c67d; border-color:#4a3a1a; }
+    .kb[data-k="창상"], .kb[data-k="창하"]{ background:#11283a; color:#9fd0ea; border-color:#254458; }
+  }
+  .empty{
+    margin:10px 0 0; padding:18px 12px; border:1.5px dashed var(--line); border-radius:14px;
+    text-align:center; color:var(--muted); font-size:15px; font-weight:800; line-height:1.55;
+  }
+  .addbtn{
+    width:100%; min-height:56px; margin-top:10px; border-radius:14px;
+    border:1.5px dashed color-mix(in srgb,var(--brand) 45%,var(--line));
+    background:color-mix(in srgb,var(--brand-soft) 60%,transparent); color:var(--brand-ink);
+    font-size:18px; font-weight:900; letter-spacing:-.02em;
+  }
+  .addbtn:active{ transform:scale(.995); background:var(--brand-soft); }
+
+  /* ── 전체 물량 ── */
+  .total{ padding:13px 14px 14px; display:flex; flex-direction:column; gap:10px; }
+  .trow{ display:flex; align-items:baseline; gap:8px; font-size:15px; font-weight:900; color:var(--muted); }
+  .trow b{ margin-left:auto; font-size:24px; color:var(--ink); letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .trow b small{ font-size:14px; color:var(--muted); margin-left:1px; }
+  .rollbox{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    background:var(--green-soft); border:1px solid color-mix(in srgb,var(--green) 22%,transparent);
+    border-radius:15px; padding:11px 13px;
+  }
+  .rlab{ font-size:15.5px; font-weight:900; color:var(--green-ink); letter-spacing:-.02em; }
+  .rnum{ margin-left:auto; display:flex; align-items:baseline; gap:3px; color:var(--green-ink); }
+  .rnum b{ font-size:42px; font-weight:900; line-height:.95; letter-spacing:-.06em; font-variant-numeric:tabular-nums; }
+  .rnum span{ font-size:17px; font-weight:900; }
+  .rnote{ flex:1 0 100%; font-size:12.5px; font-weight:800; color:var(--green-ink); opacity:.85; font-variant-numeric:tabular-nums; }
+
+  /* ── 견적 ── */
+  .quote{ padding:0; overflow:hidden; }
+  .qhd{
+    width:100%; display:flex; align-items:center; gap:8px; padding:14px 14px; border:0; background:transparent;
+    font-size:17px; font-weight:900; text-align:left;
+  }
+  .qt{ letter-spacing:-.03em; }
+  .qopt{ font-size:12px; font-weight:900; color:var(--muted); background:var(--card2); border:1px solid var(--line); border-radius:999px; padding:3px 8px; }
+  .qheadsum{ margin-left:auto; font-size:17px; font-weight:900; color:var(--brand-ink); font-variant-numeric:tabular-nums; }
+  .chev{ font-style:normal; font-size:12px; color:var(--muted); transition:transform .15s; }
+  .qhd.open .chev{ transform:rotate(180deg); }
+  .qbody{ padding:0 14px 14px; display:flex; flex-direction:column; gap:11px; border-top:1px solid var(--line2); padding-top:12px; }
+  .qhint{ margin:0; font-size:13.5px; font-weight:700; color:var(--muted); line-height:1.5; }
+  .qrow{ display:flex; flex-direction:column; gap:4px; }
+  .qtop{ display:flex; align-items:center; gap:8px; }
+  .qtop label{ flex:1 1 auto; font-size:15.5px; font-weight:900; letter-spacing:-.02em; }
+  .qtop label small{ color:var(--muted); font-weight:800; }
+  .qin{ position:relative; display:inline-flex; align-items:center; flex:0 1 148px; min-width:0; }
+  .qin.sm{ flex:0 1 92px; }
+  .qin .inp{ height:50px; padding-right:30px; text-align:right; font-size:18px; }
+  .qin i{ position:absolute; right:12px; font-style:normal; font-size:14px; font-weight:900; color:var(--muted); pointer-events:none; }
+  .qtimes{ font-weight:900; color:var(--muted); }
+  .qcap{ margin:0; font-size:13px; font-weight:800; color:var(--muted); font-variant-numeric:tabular-nums; min-height:0; }
+  .qcap:empty{ display:none; }
+  .qsumrow{
+    display:flex; align-items:baseline; gap:8px; padding-top:10px; border-top:1px dashed var(--line);
+    font-size:16px; font-weight:900;
+  }
+  .qsumrow b{ margin-left:auto; font-size:26px; letter-spacing:-.04em; color:var(--brand-ink); font-variant-numeric:tabular-nums; }
+
+  /* ── 복사 버튼 ── */
+  .copybar{ margin-top:2px; padding:2px 0 4px; }
+  .copybtn{
+    width:100%; min-height:62px; border-radius:17px; border:0;
+    background:linear-gradient(150deg,var(--brand2),var(--brand)); color:#fff;
+    font-size:19px; font-weight:900; letter-spacing:-.02em;
+    box-shadow:0 8px 20px color-mix(in srgb,var(--brand) 32%,transparent);
+  }
+  .copybtn:active{ transform:scale(.99); filter:brightness(.96); }
+  .foot{ margin:2px 0 12px; text-align:center; font-size:12px; font-weight:700; color:var(--muted); line-height:1.6; }
+
+  /* ── 시트(아래에서 올라오는 창) ── */
+  .sheet{ position:fixed; inset:0; z-index:70; display:flex; align-items:flex-end; justify-content:center; }
+  .sheet .scrim{ position:absolute; inset:0; background:rgba(24,14,6,.52); }
+  .panel{
+    position:relative; width:100%; max-width:560px; background:var(--card);
+    border-radius:26px 26px 0 0; max-height:92dvh; display:flex; flex-direction:column;
+    box-shadow:0 -12px 40px rgba(0,0,0,.22); animation:up .2s ease;
+  }
+  @keyframes up{ from{ transform:translateY(16px); opacity:.5; } to{ transform:none; opacity:1; } }
+  @media (prefers-reduced-motion: reduce){ .panel{ animation:none; } }
+  .phd{ display:flex; align-items:center; gap:8px; padding:15px 16px 10px; border-bottom:1px solid var(--line2); }
+  .phd h2{ margin:0; font-size:20px; font-weight:900; letter-spacing:-.04em; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .phd .x{
+    margin-left:auto; flex:0 0 auto; width:40px; height:40px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card2); color:var(--muted); font-size:17px; line-height:1;
+  }
+  .pbody{ padding:14px 16px calc(20px + env(safe-area-inset-bottom)); overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .pbody > .lb{ margin:14px 0 7px; }
+  .pbody > .lb:first-child{ margin-top:0; }
+  .savebtn{
+    width:100%; min-height:60px; margin-top:14px; border:0; border-radius:16px;
+    background:linear-gradient(150deg,var(--brand2),var(--brand)); color:#fff;
+    font-size:19px; font-weight:900; letter-spacing:-.02em;
+    box-shadow:0 6px 16px color-mix(in srgb,var(--brand) 28%,transparent);
+  }
+  .savebtn:active{ transform:scale(.99); filter:brightness(.96); }
+  .delbtn{
+    width:100%; min-height:54px; margin-top:8px; border:1.5px solid var(--line); border-radius:16px;
+    background:var(--card); color:var(--red); font-size:17px; font-weight:900;
+  }
+  .delbtn:active{ background:var(--red-soft); }
+  .dangerbtn{
+    width:100%; min-height:58px; margin-top:16px; border:0; border-radius:16px;
+    background:var(--red); color:#fff; font-size:19px; font-weight:900;
+  }
+  .hint{ margin:0 0 10px; font-size:13.5px; font-weight:700; color:var(--muted); line-height:1.55; }
+
+  /* 현장 목록 */
+  .sitelist{ display:flex; flex-direction:column; gap:7px; }
+  .daylist{ display:flex; flex-direction:column; gap:7px; }
+  .siterow{ display:flex; gap:6px; align-items:stretch; }
+  .sgo{
+    flex:1; min-width:0; text-align:left; display:flex; flex-direction:column; gap:3px;
+    padding:10px 12px 11px; border-radius:15px; border:1.5px solid var(--line); background:var(--card2);
+  }
+  .siterow.on .sgo{ border-color:var(--brand); background:var(--brand-soft); }
+  .sdtop{ display:flex; align-items:center; gap:5px; flex-wrap:wrap; min-width:0; }
+  .sday{ font-size:14px; font-weight:900; color:var(--muted); letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .stime{ font-size:12.5px; font-weight:900; color:var(--brand-ink); background:var(--brand-soft); border:1px solid color-mix(in srgb,var(--brand) 22%,transparent); border-radius:7px; padding:0 5px; font-variant-numeric:tabular-nums; }
+  .tdb{
+    display:inline-block; font-size:11.5px; font-weight:900; color:#fff; background:var(--brand);
+    border-radius:7px; padding:1px 6px; letter-spacing:-.01em;
+  }
+  .saddr{ font-size:17px; font-weight:900; letter-spacing:-.03em; overflow-wrap:anywhere; }
+  .smeta{ font-size:13px; font-weight:800; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .snav{
+    flex:0 0 44px; border-radius:15px; border:1.5px solid var(--line); background:var(--card);
+    font-size:17px; line-height:1;
+  }
+  .snav:active{ background:var(--brand-soft); }
+  .sdel{
+    flex:0 0 46px; border-radius:15px; border:1.5px solid var(--line); background:var(--card);
+    color:var(--red); font-size:17px;
+  }
+  .sdel:disabled{ opacity:.35; }
+  .sdel:active{ background:var(--red-soft); }
+
+  /* 목록 | 달력 */
+  .viewtabs{
+    display:grid; grid-template-columns:1fr 1fr; gap:5px; padding:4px; margin-bottom:10px;
+    border-radius:15px; background:var(--card2); border:1.5px solid var(--line);
+  }
+  .viewtabs button{
+    min-height:46px; border:0; border-radius:11px; background:transparent; color:var(--muted);
+    font-size:16px; font-weight:900; letter-spacing:-.02em;
+  }
+  .viewtabs button.on{ background:var(--card); color:var(--brand-ink); box-shadow:0 1px 5px rgba(0,0,0,.12); }
+  .ltabs{ display:flex; gap:6px; margin-bottom:9px; }
+  .ltab{
+    flex:1; min-height:46px; padding:0 8px; border-radius:13px; border:1.5px solid var(--line);
+    background:var(--card2); color:var(--muted); font-size:15px; font-weight:900; letter-spacing:-.03em;
+    display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  }
+  .ltab em{
+    font-style:normal; font-size:12px; font-weight:900; background:var(--card); border-radius:7px;
+    padding:1px 5px; color:var(--muted); font-variant-numeric:tabular-nums;
+  }
+  .ltab.on{ background:var(--brand); border-color:var(--brand); color:#fff; }
+  .ltab.on em{ background:rgba(255,255,255,.22); color:#fff; }
+  .ltab:active{ transform:scale(.98); }
+
+  /* 달력 */
+  .calhd{ display:flex; align-items:center; gap:5px; margin:2px 0 9px; }
+  .calhd b{
+    flex:1; text-align:center; font-size:17px; font-weight:900; letter-spacing:-.03em;
+    font-variant-numeric:tabular-nums;
+  }
+  .calnav{
+    flex:0 0 44px; height:44px; border-radius:12px; border:1.5px solid var(--line);
+    background:var(--card2); color:var(--ink); font-size:19px; line-height:1;
+  }
+  .calnav:active{ background:var(--brand-soft); }
+  .caltoday{
+    flex:0 0 auto; min-height:44px; padding:0 10px; border-radius:12px; border:1.5px solid var(--line);
+    background:var(--card); color:var(--brand-ink); font-size:13px; font-weight:900; letter-spacing:-.02em;
+  }
+  .caltoday:active{ background:var(--brand-soft); }
+  .calw{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; margin-bottom:3px; }
+  .calw span{ text-align:center; font-size:11.5px; font-weight:900; color:var(--muted); padding:1px 0; }
+  .calw span.we{ color:var(--red); }
+  .calgrid{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
+  .cd{
+    min-height:52px; padding:3px 1px; border-radius:11px; border:1.5px solid transparent;
+    background:var(--card2); display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:1px; min-width:0;
+  }
+  .cd.blank{ background:transparent; border-color:transparent; pointer-events:none; }
+  .cdn{ font-size:15px; font-weight:900; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .cd.we .cdn{ color:var(--red); }
+  .cdc{
+    font-size:10.5px; font-weight:900; line-height:1.45; color:var(--brand-ink);
+    background:var(--brand-soft); border-radius:6px; padding:0 4px; white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+  }
+  .cd.today{ border-color:var(--brand); }
+  .cd.today .cdn{ color:var(--brand-ink); }
+  .cd.sel{ background:var(--brand); border-color:var(--brand); }
+  .cd.sel .cdn, .cd.sel.we .cdn{ color:#fff; }
+  .cd.sel .cdc{ background:rgba(255,255,255,.26); color:#fff; }
+  .cd:active{ transform:scale(.96); }
+  .dayhd{
+    margin:13px 0 7px; font-size:15.5px; font-weight:900; letter-spacing:-.03em;
+    display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+  }
+  .dayhd em{ font-style:normal; font-size:13px; font-weight:900; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .dayhd em::before{ content:"· "; }
+
+  /* 길찾기 시트 */
+  .navaddr{
+    display:block; margin-bottom:12px; padding:11px 12px; border-radius:14px;
+    background:var(--card2); border:1px solid var(--line2); font-size:16px; font-weight:900;
+    letter-spacing:-.02em; overflow-wrap:anywhere; line-height:1.4;
+  }
+  .navaddr span{ display:block; font-size:12.5px; font-weight:800; color:var(--muted); margin-top:2px; }
+  .navopts{ display:flex; flex-direction:column; gap:8px; }
+  .navopt{
+    display:flex; align-items:center; gap:11px; min-height:64px; padding:9px 13px;
+    border-radius:16px; border:1.5px solid var(--line); background:var(--card2);
+    text-decoration:none; color:var(--ink);
+  }
+  .navopt:active{ background:var(--brand-soft); }
+  .navopt .ni{
+    flex:0 0 38px; height:38px; border-radius:11px; display:grid; place-items:center;
+    font-size:16px; font-weight:900; color:#fff; letter-spacing:-.02em;
+  }
+  .navopt .nt{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+  .navopt .nt b{ font-size:17px; font-weight:900; letter-spacing:-.03em; }
+  .navopt .nt i{ font-style:normal; font-size:12.5px; font-weight:800; color:var(--muted); }
+  .navopt .go{ margin-left:auto; font-size:15px; color:var(--muted); }
+  .ghostbtn{
+    width:100%; min-height:54px; margin-top:8px; border:1.5px solid var(--line); border-radius:16px;
+    background:var(--card); color:var(--ink); font-size:17px; font-weight:900;
+  }
+  .ghostbtn:active{ background:var(--card2); }
+  #navN .ni{ background:#03c75a; }
+  #navK .ni{ background:#fee500; color:#3c1e1e; }
+  #navT .ni{ background:#1a5bd8; }
+
+  @media (prefers-color-scheme: dark){
+    .cd.sel .cdn, .cd.sel.we .cdn{ color:#1b1410; }
+    .cd.sel .cdc{ background:rgba(0,0,0,.16); color:#241a12; }
+    .ltab.on{ color:#1b1410; }
+    .ltab.on em{ background:rgba(0,0,0,.16); color:#241a12; }
+    .tdb{ color:#1b1410; }
+  }
+
+  /* 방 고르기 칩 */
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; }
+  .chip{
+    min-height:46px; padding:0 13px; border-radius:13px; border:1.5px solid var(--line);
+    background:var(--card2); font-size:16px; font-weight:900; letter-spacing:-.02em;
+  }
+  .chip:active{ transform:scale(.97); background:var(--brand-soft); }
+  .chip[data-used="1"]{ border-style:dashed; background:transparent; color:var(--muted); }
+  .chip[data-used="1"]::after{ content:" · 있음"; font-size:12px; font-weight:800; }
+  .chip:disabled{ cursor:default; }
+
+  /* 설정 */
+  .srow{ display:flex; align-items:center; gap:10px; padding:5px 0; }
+  .srow .slb{ flex:1; font-size:16px; font-weight:900; letter-spacing:-.02em; }
+  .sun{ display:inline-flex; align-items:center; gap:5px; }
+  .sun .inp{ width:104px; height:50px; text-align:right; font-size:18px; }
+  .sun i{ font-style:normal; font-size:14px; font-weight:900; color:var(--muted); }
+  .divider{ height:1px; background:var(--line2); margin:12px 0 6px; }
+
+  /* 주소 + 길찾기 / 날짜 + 시간 */
+  .addrrow{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; }
+  .navbtn{
+    display:inline-flex; align-items:center; gap:4px; min-height:54px; padding:0 11px;
+    border-radius:14px; border:1.5px solid color-mix(in srgb,var(--brand) 34%,var(--line));
+    background:var(--brand-soft); color:var(--brand-ink); font-size:14.5px; font-weight:900;
+    letter-spacing:-.03em; white-space:nowrap;
+  }
+  .navbtn:active{ transform:scale(.96); }
+  .dtrow{ display:grid; grid-template-columns:minmax(0,1fr) 128px; gap:8px; }
+  input[type="time"]{ font-size:17px; padding:0 7px; }
+
+  /* 확인 창 */
+  .sheet.center{ align-items:center; padding:18px; }
+  .cbox{
+    position:relative; width:100%; max-width:380px; background:var(--card); border-radius:22px;
+    padding:22px 18px 18px; box-shadow:0 16px 50px rgba(0,0,0,.28); animation:up .18s ease;
+  }
+  .cbox h2{ margin:0 0 6px; font-size:20px; font-weight:900; letter-spacing:-.035em; }
+  .cbox p{ margin:0; font-size:15.5px;font-weight:700; color:var(--muted); line-height:1.55; overflow-wrap:anywhere; }
+
+  /* 토스트 */
+  .toast{
+    position:fixed; left:50%; bottom:calc(104px + env(safe-area-inset-bottom)); transform:translate(-50%, 12px);
+    z-index:95; max-width:calc(100% - 32px); padding:12px 18px; border-radius:14px;
+    background:rgba(28,18,10,.94); color:#fff; font-size:15.5px; font-weight:800; text-align:center;
+    opacity:0; pointer-events:none; transition:opacity .16s, transform .16s; line-height:1.4;
+  }
+  .toast.on{ opacity:1; transform:translate(-50%, 0); }
+
+  #copyArea{
+    width:100%; min-height:260px; border-radius:14px; border:1.5px solid var(--line);
+    background:var(--card2); padding:12px; font-size:16px; line-height:1.55; resize:vertical;
+    font-family:inherit; color:var(--ink);
+  }
+
+  @media (max-width:430px){
+    /* 기본 방 다섯 개(방1·방2·방3·거실·부엌)가 폰 화면에 한 번에 보이도록 탭을 조금 당긴다. */
+    .tab{ padding:0 10px; font-size:16px; gap:4px; }
+    .tab em{ font-size:11px; min-width:1.5em; }
+  }
+  @media (max-width:360px){
+    body{ font-size:17px; }
+    .wrap{ padding:0 11px; }
+    .brand h1{ font-size:18.5px; }
+    .hbtn{ padding:0 10px; font-size:14px; }
+    .tab{ padding:0 9px; font-size:15.5px; gap:4px; }
+    .tab em{ font-size:10.5px; padding:1px 3px; }
+    .site{ padding:11px 11px 12px; }
+    .room{ padding:11px 11px 12px; }
+    .iline{ padding:7px 8px 8px 9px; gap:6px; }
+    .kb{ min-width:40px; font-size:13.5px; padding:5px 6px; }
+    .il-calc{ font-size:17px; }
+    .il-bot{ gap:4px; }
+    .il-bot.ceil{ gap:4px; }
+    .il-len{ height:46px; font-size:19px; padding:0 7px; }
+    .il-len::placeholder{ font-size:13px; }
+    .il-fold{ width:36px; height:46px; font-size:17px; }
+    .il-x{ width:8px; font-size:13px; }
+    .seg2 button{ min-width:27px; height:36px; padding:0 3px; font-size:12.5px; }
+    .fold2{ gap:2px; }
+    .fold2 button{ width:27px; height:46px; font-size:19px; }
+    .kadd button{ min-height:48px; font-size:16px; }
+    .rnum b{ font-size:38px; }
+    .qin{ flex-basis:120px; }
+    .dtrow{ grid-template-columns:minmax(0,1fr) 122px; gap:6px; }
+    .navbtn{ padding:0 9px; font-size:13.5px; }
+    .cd{ min-height:48px; }
+    .cdc{ font-size:9.5px; padding:0 3px; }
+    .snav{ flex-basis:42px; }
+    .sdel{ flex-basis:44px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top" id="top">
+  <div class="wrap hrow">
+    <div class="brand"><span class="mk" aria-hidden="true">🧻</span><h1>도배·바닥 견적 수첩</h1></div>
+    <button id="siteBtn" class="hbtn" aria-haspopup="dialog"><span>현장</span><b id="siteNum">1</b><i aria-hidden="true">▾</i></button>
+    <button id="gearBtn" class="hbtn icon" aria-label="설정" aria-haspopup="dialog">⚙</button>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+
+  <section class="card site" aria-label="현장 정보">
+    <div class="fld">
+      <label class="lb" for="addr">현장 주소</label>
+      <div class="addrrow">
+        <input id="addr" class="inp" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="동·호수까지 적어 두면 찾기 쉬워요">
+        <button id="navBtn" class="navbtn" type="button" aria-haspopup="dialog">🧭 길찾기</button>
+      </div>
+    </div>
+    <div class="dtrow">
+      <label class="fld" for="date"><span class="lb">날짜</span><input id="date" class="inp" type="date"></label>
+      <label class="fld" for="time"><span class="lb">시간 <span class="opt">(선택)</span></span><input id="time" class="inp" type="time"></label>
+    </div>
+    <div id="paperBlock">
+    <label class="fld" for="paper"><span class="lb">벽지</span>
+      <span class="selwrap"><select id="paper" class="inp">
+        <option value="silk">실크 (15.6m/롤)</option>
+        <option value="wide">광폭합지 (17.7m/롤)</option>
+        <option value="narrow">소폭합지 (12.5m/롤)</option>
+        <option value="custom">직접 설정</option>
+      </select><i aria-hidden="true">▾</i></span>
+    </label>
+    <div class="customrow" id="customRow" hidden>
+      <span>1롤 길이</span>
+      <input id="customLen" class="inp num" inputmode="decimal" autocomplete="off" aria-label="벽지 1롤 길이(m)">
+      <span>m</span>
+    </div>
+    <div class="rollline">
+      <span>1롤</span><b id="rollLenTxt">15.6m</b>
+      <span class="sp">·</span>
+      <span>여유</span><b id="marginTxt">10%</b>
+      <button id="editSet" type="button">바꾸기</button>
+    </div>
+    </div>
+  </section>
+
+  <div class="trades" id="tradeTabs" role="tablist" aria-label="작업 구분">
+    <button type="button" data-trade="도배" class="on" role="tab" aria-selected="true">도배</button>
+    <button type="button" data-trade="바닥" role="tab" aria-selected="false">바닥</button>
+  </div>
+  <div class="kinds" id="kindRow" role="group" aria-label="바닥 종류" hidden>
+    <button type="button" data-kind="마루" class="on" aria-pressed="true">마루</button>
+    <button type="button" data-kind="모노륨" aria-pressed="false">모노륨</button>
+  </div>
+
+  <div class="tabwrap" id="tabwrap"><nav class="tabs" id="tabs" aria-label="방 선택"></nav></div>
+
+  <section class="card room" aria-label="방 사이즈">
+    <div class="roomhd">
+      <h2 id="roomTitle">방1</h2>
+      <span class="rsub" id="roomSub">0.00m · 0롤</span>
+      <button id="roomBtn" class="dots" aria-label="방 이름 바꾸기 또는 방 지우기" aria-haspopup="dialog">⋯</button>
+    </div>
+    <div class="items" id="items"></div>
+    <div class="kadd" id="kadd" role="group" aria-label="측정 줄 추가"></div>
+  </section>
+
+  <section class="card total" id="totCard" aria-label="전체 물량">
+    <div class="trow"><span>전체 길이</span><b><span id="totM">0.00</span><small>m</small></b></div>
+    <div class="rollbox">
+      <span class="rlab">필요한 벽지</span>
+      <span class="rnum"><b id="totRoll">0</b><span>롤</span></span>
+      <span class="rnote" id="totNote">실크 15.6m/롤 · 여유 10%</span>
+    </div>
+  </section>
+
+  <section class="card total" id="ftot" aria-label="바닥 면적" hidden>
+    <div class="trow"><span>바닥 면적</span><b><span id="fM2">0.00</span><small>㎡</small></b></div>
+    <div class="rollbox">
+      <span class="rlab">평수</span>
+      <span class="rnum"><b id="fPyeong">0.00</b><span>평</span></span>
+      <span class="rnote" id="fNote">1평 = 3.3058㎡</span>
+    </div>
+  </section>
+
+  <section class="card quote" id="quoteCard" aria-label="도배 견적 금액">
+    <button class="qhd" id="qToggle" type="button" aria-expanded="false" aria-controls="qBody">
+      <span class="qt">견적 금액</span><span class="qopt">선택</span>
+      <span class="qheadsum" id="qHeadSum"></span>
+      <i class="chev" aria-hidden="true">▾</i>
+    </button>
+    <div class="qbody" id="qBody" hidden>
+      <p class="qhint" id="qHint">단가를 넣으면 합계가 계산돼요. 비워 두면 물량만 보여요.</p>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="qRoll">벽지 단가 <small>(1롤)</small></label>
+          <span class="qin"><input id="qRoll" class="inp num" data-q="rollPrice" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="벽지 1롤 단가"><i>원</i></span>
+        </div>
+        <p class="qcap" id="qRollCap"></p>
+      </div>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="qQty">인건비</label>
+          <span class="qin sm"><input id="qQty" class="inp num" data-q="qty" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="인건비 품수"><i>품</i></span>
+          <span class="qtimes" aria-hidden="true">×</span>
+          <span class="qin"><input id="qUnit" class="inp num" data-q="unit" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="인건비 1품 단가"><i>원</i></span>
+        </div>
+        <p class="qcap" id="qLaborCap"></p>
+      </div>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="qMat">부자재</label>
+          <span class="qin"><input id="qMat" class="inp num" data-q="mat" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="부자재비"><i>원</i></span>
+        </div>
+        <p class="qcap" id="qMatCap"></p>
+      </div>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="qRem">철거비</label>
+          <span class="qin"><input id="qRem" class="inp num" data-q="rem" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="철거비"><i>원</i></span>
+        </div>
+        <p class="qcap" id="qRemCap"></p>
+      </div>
+      <div class="qsumrow" id="qSumRow" hidden><span>합계</span><b id="qSum">0원</b></div>
+    </div>
+  </section>
+
+  <section class="card quote" id="fquote" aria-label="바닥 견적 금액" hidden>
+    <button class="qhd" id="fqToggle" type="button" aria-expanded="false" aria-controls="fqBody">
+      <span class="qt">바닥 금액</span><span class="qopt">선택</span>
+      <span class="qheadsum" id="fqHeadSum"></span>
+      <i class="chev" aria-hidden="true">▾</i>
+    </button>
+    <div class="qbody" id="fqBody" hidden>
+      <p class="qhint" id="fqHint">평당 단가를 넣으면 금액이 계산돼요.</p>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="fqPrice"><span id="fqKindLb">마루</span> 평당 단가 <small>(1평)</small></label>
+          <span class="qin"><input id="fqPrice" class="inp num" data-fq="price" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="평당 단가"><i>원</i></span>
+        </div>
+        <p class="qcap" id="fqPriceCap"></p>
+      </div>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="fqLoss">로스율</label>
+          <span class="qin sm"><input id="fqLoss" class="inp num" data-fq="loss" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="로스율"><i>%</i></span>
+        </div>
+        <p class="qcap" id="fqLossCap"></p>
+      </div>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="fqMat">부자재</label>
+          <span class="qin"><input id="fqMat" class="inp num" data-fq="mat" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="부자재비"><i>원</i></span>
+        </div>
+        <p class="qcap" id="fqMatCap"></p>
+      </div>
+      <div class="qrow">
+        <div class="qtop">
+          <label for="fqRem">철거비</label>
+          <span class="qin"><input id="fqRem" class="inp num" data-fq="rem" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="철거비"><i>원</i></span>
+        </div>
+        <p class="qcap" id="fqRemCap"></p>
+      </div>
+      <div class="qsumrow" id="fqSumRow" hidden><span>합계</span><b id="fqSum">0원</b></div>
+    </div>
+  </section>
+
+  <div class="copybar">
+    <button id="copyBtn" class="copybtn" type="button">📋 카톡용 견적 복사</button>
+  </div>
+  <p class="foot">치는 대로 바로 저장돼요 · 현장 기록은 이 폰에만 · 인터넷이 없어도 열립니다</p>
+</main>
+
+<!-- 현장 목록·달력 -->
+<div class="sheet" id="siteSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="siteSheetTitle">
+    <div class="phd"><h2 id="siteSheetTitle">현장</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="pbody">
+      <div class="viewtabs" id="viewTabs" role="tablist" aria-label="보기 방식">
+        <button type="button" data-view="list" class="on" role="tab" aria-selected="true">목록</button>
+        <button type="button" data-view="cal" role="tab" aria-selected="false">📅 달력</button>
+      </div>
+      <div id="listView">
+        <div class="ltabs" id="listTabs" role="tablist" aria-label="현장 구분">
+          <button type="button" class="ltab on" data-filt="upcoming" role="tab" aria-selected="true">예정 현장 <em id="upCnt">0</em></button>
+          <button type="button" class="ltab" data-filt="past" role="tab" aria-selected="false">지난 현장 <em id="pastCnt">0</em></button>
+        </div>
+        <p class="hint" id="listHint">빠른 날짜·시간 순서로 보여요.</p>
+        <div class="sitelist" id="siteList"></div>
+      </div>
+      <div id="calView" hidden>
+        <div class="calhd">
+          <button type="button" id="calPrev" class="calnav" aria-label="지난달">‹</button>
+          <b id="calTitle">—</b>
+          <button type="button" id="calNext" class="calnav" aria-label="다음달">›</button>
+          <button type="button" id="calToday" class="caltoday">오늘</button>
+        </div>
+        <div class="calw" aria-hidden="true"><span class="we">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="we">토</span></div>
+        <div class="calgrid" id="calGrid" role="group" aria-label="현장 달력"></div>
+        <div id="calDay"></div>
+      </div>
+      <button id="newSite" class="addbtn" type="button">+ 새 현장 만들기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 길찾기 -->
+<div class="sheet" id="navSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="navTitle">
+    <div class="phd"><h2 id="navTitle">길찾기</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="pbody">
+      <p class="lb">현장 주소</p>
+      <div class="navaddr" id="navAddr"></div>
+      <p class="lb">어느 앱으로 갈까요?</p>
+      <div class="navopts">
+        <a class="navopt" id="navN" href="#" target="_blank" rel="noopener">
+          <span class="ni" aria-hidden="true">N</span>
+          <span class="nt"><b>네이버지도</b><i>지도에서 찾기</i></span>
+          <span class="go" aria-hidden="true">›</span>
+        </a>
+        <a class="navopt" id="navK" href="#" target="_blank" rel="noopener">
+          <span class="ni" aria-hidden="true">K</span>
+          <span class="nt"><b>카카오맵</b><i>지도에서 찾기</i></span>
+          <span class="go" aria-hidden="true">›</span>
+        </a>
+        <a class="navopt" id="navT" href="#">
+          <span class="ni" aria-hidden="true">T</span>
+          <span class="nt"><b>티맵</b><i>티맵 앱으로 바로</i></span>
+          <span class="go" aria-hidden="true">›</span>
+        </a>
+      </div>
+      <p class="hint" style="margin-top:12px">티맵이 안 열리면 스토어에서 티맵을 설치한 뒤 다시 눌러 주세요.</p>
+      <button class="ghostbtn" type="button" data-close>닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 방 추가/이름 -->
+<div class="sheet" id="roomSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="roomSheetTitle">
+    <div class="phd"><h2 id="roomSheetTitle">방 추가</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="pbody">
+      <p class="lb">자주 쓰는 공간</p>
+      <div class="chips" id="roomChips" role="group" aria-label="자주 쓰는 공간"></div>
+      <p class="lb">방 이름 <span class="opt">(직접 적어도 돼요)</span></p>
+      <input id="rName" class="inp big" type="text" maxlength="12" autocomplete="off" placeholder="예) 안방, 부엌, 창고">
+      <button id="rSave" class="savebtn" type="button">저장</button>
+      <button id="rDel" class="delbtn" type="button" hidden>이 방 지우기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 설정 -->
+<div class="sheet" id="setSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="phd"><h2 id="setTitle">설정</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="pbody">
+      <p class="lb">벽지 1롤 길이</p>
+      <div class="srow"><span class="slb">실크</span><span class="sun"><input id="sSilk" class="inp num" inputmode="decimal" aria-label="실크 1롤 길이"><i>m</i></span></div>
+      <div class="srow"><span class="slb">광폭합지</span><span class="sun"><input id="sWide" class="inp num" inputmode="decimal" aria-label="광폭합지 1롤 길이"><i>m</i></span></div>
+      <div class="srow"><span class="slb">소폭합지</span><span class="sun"><input id="sNarrow" class="inp num" inputmode="decimal" aria-label="소폭합지 1롤 길이"><i>m</i></span></div>
+      <div class="srow"><span class="slb">직접 설정</span><span class="sun"><input id="sCustom" class="inp num" inputmode="decimal" aria-label="직접 설정 1롤 길이"><i>m</i></span></div>
+      <div class="divider"></div>
+      <p class="lb">벽지 폭 너비 <span class="opt">(천장 폭 수를 셀 때 써요)</span></p>
+      <div class="srow"><span class="slb">실크</span><span class="sun"><input id="sSilkW" class="inp num" inputmode="decimal" aria-label="실크 폭 너비"><i>cm</i></span></div>
+      <div class="srow"><span class="slb">광폭합지</span><span class="sun"><input id="sWideW" class="inp num" inputmode="decimal" aria-label="광폭합지 폭 너비"><i>cm</i></span></div>
+      <div class="srow"><span class="slb">소폭합지</span><span class="sun"><input id="sNarrowW" class="inp num" inputmode="decimal" aria-label="소폭합지 폭 너비"><i>cm</i></span></div>
+      <div class="srow"><span class="slb">직접 설정</span><span class="sun"><input id="sCustomW" class="inp num" inputmode="decimal" aria-label="직접 설정 폭 너비"><i>cm</i></span></div>
+      <div class="divider"></div>
+      <div class="srow"><span class="slb">여유율</span><span class="sun"><input id="sMargin" class="inp num" inputmode="decimal" aria-label="여유율"><i>%</i></span></div>
+      <div class="srow"><span class="slb">기본 벽지 단가 <small>(1롤)</small></span><span class="sun"><input id="sRoll" class="inp num" inputmode="numeric" aria-label="기본 벽지 단가"><i>원</i></span></div>
+      <div class="srow"><span class="slb">기본 인건비 <small>(1품)</small></span><span class="sun"><input id="sLabor" class="inp num" inputmode="numeric" aria-label="기본 인건비 단가"><i>원</i></span></div>
+      <div class="divider"></div>
+      <p class="lb">바닥 기본 평당 단가</p>
+      <div class="srow"><span class="slb">마루</span><span class="sun"><input id="sMaru" class="inp num" inputmode="numeric" aria-label="마루 평당 단가"><i>원</i></span></div>
+      <div class="srow"><span class="slb">모노륨</span><span class="sun"><input id="sMono" class="inp num" inputmode="numeric" aria-label="모노륨 평당 단가"><i>원</i></span></div>
+      <p class="hint" style="margin-top:12px">여유율은 롤 수를 넉넉히 잡는 비율이에요. 기본 단가는 견적이 비어 있는 현장에 채워 드립니다.</p>
+      <button id="sSave" class="savebtn" type="button">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 복사 내용(복사가 막혔을 때) -->
+<div class="sheet" id="copySheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="copyTitle">
+    <div class="phd"><h2 id="copyTitle">복사할 내용</h2><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+    <div class="pbody">
+      <p class="hint">아래 글을 길게 눌러 전체 선택한 뒤 복사해 주세요.</p>
+      <textarea id="copyArea" readonly aria-label="복사할 견적 내용"></textarea>
+      <button id="copyAgain" class="savebtn" type="button">다시 복사</button>
+    </div>
+  </div>
+</div>
+
+<!-- 확인 -->
+<div class="sheet center" id="confirmSheet" hidden>
+  <div class="scrim" data-close></div>
+  <div class="cbox" role="alertdialog" aria-modal="true" aria-labelledby="cfTitle" aria-describedby="cfMsg">
+    <h2 id="cfTitle">지울까요?</h2>
+    <p id="cfMsg"></p>
+    <button id="cfOk" class="dangerbtn" type="button">지우기</button>
+    <button class="delbtn" type="button" data-close>취소</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var KEY = 'dobae-quote-v1';
+  var KINDS = ['벽','문상','문하','창상','창하','천장'];
+  var QUICK = ['안방','거실','부엌','현관','창고','드레스룸','베란다','방1','방2','방3','방4'];
+  var PAPER = {
+    silk:   { label:'실크',      len:15.6, w:106 },
+    wide:   { label:'광폭합지',  len:17.7, w:93 },
+    narrow: { label:'소폭합지',  len:12.5, w:53 },
+    custom: { label:'직접 설정', len:15.6, w:106 }
+  };
+  var DEFAULTS = { silk:15.6, wide:17.7, narrow:12.5, custom:15.6,
+                   silkW:106, wideW:93, narrowW:53, customW:106,
+                   margin:10, rollPrice:'', laborUnit:'', maruPrice:'', monoPrice:'' };
+
+  function $(s){ return document.querySelector(s); }
+  function each(nodes, fn){ Array.prototype.forEach.call(nodes, fn); }
+  function on(el, ev, fn){ if(el) el.addEventListener(ev, fn); }
+  function num(v){ var x = parseFloat(String(v == null ? '' : v).replace(/,/g,'')); return isFinite(x) ? x : 0; }
+  function fmt2(v){ return (Math.round((v + Number.EPSILON) * 100) / 100).toFixed(2); }
+  function fmoney(v){ return Math.round(v).toLocaleString('ko-KR'); }
+  function trim(v){ var x = num(v); return String(+x.toFixed(2)); }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+  function todayISO(){
+    var d = new Date();
+    return d.getFullYear() + '-' + p2(d.getMonth()+1) + '-' + p2(d.getDate());
+  }
+  function p2(n){ return String(n).padStart(2,'0'); }
+  function uid(){ return 'x' + Date.now().toString(36).slice(-4) + Math.random().toString(36).slice(2,6); }
+  function korDate(iso){
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if(!m) return iso || '';
+    var d = new Date(+m[1], +m[2]-1, +m[3]);
+    var wd = ['일','월','화','수','목','금','토'][d.getDay()];
+    return m[1] + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일 (' + wd + ')';
+  }
+  function korShort(iso){
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    return m ? (+m[2]) + '/' + (+m[3]) : '';
+  }
+  function korWeekday(iso){
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if(!m) return '';
+    var d = new Date(+m[1], +m[2]-1, +m[3]);
+    return ['일','월','화','수','목','금','토'][d.getDay()];
+  }
+  function korMD(iso){
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    return m ? (+m[2]) + '월 ' + (+m[3]) + '일 (' + korWeekday(iso) + ')' : String(iso || '');
+  }
+  /* 같은 날은 시간 순서 — 시간이 없으면 그날 맨 뒤로 */
+  function stampKey(st){
+    return (st.date || '') + 'T' + (st.time || '99:99');
+  }
+  function byUpcoming(a, b){
+    var ka = stampKey(a), kb = stampKey(b);
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  }
+  function byRecent(a, b){
+    var ka = stampKey(a), kb = stampKey(b);
+    return ka > kb ? -1 : ka < kb ? 1 : 0;
+  }
+  function upcomingSites(){
+    var t = todayISO();
+    return S.sites.filter(function(st){ return st.date >= t; }).slice().sort(byUpcoming);
+  }
+  function pastSites(){
+    var t = todayISO();
+    return S.sites.filter(function(st){ return st.date < t; }).slice().sort(byRecent);
+  }
+  function sitesOn(iso){
+    return S.sites.filter(function(st){ return st.date === iso; }).slice().sort(byUpcoming);
+  }
+
+  /* ── 저장 구조 ── */
+  function mkRoom(name){ return { id:uid(), name:name, items:[], floor:[] }; }
+  /* 새 현장의 기본 방 순서 — 방1 · 방2 · 방3 · 거실 · 부엌 */
+  function defaultRooms(){ return [mkRoom('방1'), mkRoom('방2'), mkRoom('방3'), mkRoom('거실'), mkRoom('부엌')]; }
+  function emptyFq(){ return { price:'', loss:'', mat:'', rem:'' }; }
+  function mkSite(){
+    return {
+      id:uid(), addr:'', date:todayISO(), time:'', paper:'silk', customLen:'',
+      trade:'도배', floorKind:'마루',
+      rooms:defaultRooms(),
+      quote:{ rollPrice:'', qty:'', unit:'', mat:'', rem:'' },
+      fquote:{ maru:emptyFq(), mono:emptyFq() }
+    };
+  }
+  function normItem(it){
+    var kind = KINDS.indexOf(it && it.kind) >= 0 ? it.kind : '벽';
+    var f = it && it.folds != null ? String(it.folds).replace(/[^\d]/g, '') : '';
+    var across = it && it.across != null ? String(it.across).replace(/[^0-9.]/g, '') : '';
+    return {
+      id: it && it.id || uid(),
+      kind: kind,
+      len: it && it.len != null ? String(it.len) : '',
+      /* 천장만 가로(across)를 따로 갖는다 — 나머지 구분은 세로 × 폭. */
+      across: kind === '천장' ? across : '',
+      unit: it && it.unit === 'm' ? 'm' : 'cm',
+      /* 폭은 비어 있을 수 있다 — 비면 1폭으로 계산한다. */
+      folds: f === '' ? '' : String(Math.max(1, Math.min(60, Math.round(num(f)) || 1))),
+      memo: it && it.memo ? String(it.memo) : ''
+    };
+  }
+  /* 바닥 한 조각 — 가로 × 세로(방마다 여러 조각을 더할 수 있다). */
+  function normFloor(it){
+    return {
+      id: it && it.id || uid(),
+      w: it && it.w != null ? String(it.w).replace(/[^0-9.]/g, '') : '',
+      h: it && it.h != null ? String(it.h).replace(/[^0-9.]/g, '') : '',
+      unit: it && it.unit === 'm' ? 'm' : 'cm'
+    };
+  }
+  function normFq(f){
+    f = f || {};
+    return {
+      price: f.price != null ? String(f.price) : '',
+      loss: f.loss != null ? String(f.loss) : '',
+      mat: f.mat != null ? String(f.mat) : '',
+      rem: f.rem != null ? String(f.rem) : ''
+    };
+  }
+  function normSite(st){
+    st = st || {};
+    var q = st.quote || {};
+    var fq = st.fquote || {};
+    var rooms = Array.isArray(st.rooms) && st.rooms.length ? st.rooms : defaultRooms();
+    return {
+      id: st.id || uid(),
+      addr: typeof st.addr === 'string' ? st.addr : '',
+      date: /^\d{4}-\d{2}-\d{2}$/.test(st.date || '') ? st.date : todayISO(),
+      time: /^\d{2}:\d{2}$/.test(st.time || '') ? st.time : '',
+      paper: PAPER[st.paper] ? st.paper : 'silk',
+      customLen: st.customLen != null ? String(st.customLen) : '',
+      trade: st.trade === '바닥' ? '바닥' : '도배',
+      floorKind: st.floorKind === '모노륨' ? '모노륨' : '마루',
+      rooms: rooms.map(function(r){
+        return {
+          id: r && r.id || uid(),
+          name: r && r.name ? String(r.name) : '방',
+          items: Array.isArray(r && r.items) ? r.items.map(normItem) : [],
+          floor: Array.isArray(r && r.floor) ? r.floor.map(normFloor) : []
+        };
+      }),
+      quote: {
+        rollPrice: q.rollPrice != null ? String(q.rollPrice) : '',
+        qty: q.qty != null ? String(q.qty) : '',
+        unit: q.unit != null ? String(q.unit) : '',
+        mat: q.mat != null ? String(q.mat) : '',
+        rem: q.rem != null ? String(q.rem) : ''
+      },
+      fquote: { maru: normFq(fq.maru), mono: normFq(fq.mono) }
+    };
+  }
+  function load(){
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e){ s = null; }
+    if(!s || !Array.isArray(s.sites) || !s.sites.length){
+      s = { v:1, active:null, settings:{}, sites:[mkSite()] };
+    }
+    s.settings = Object.assign({}, DEFAULTS, s.settings || {});
+    s.sites = s.sites.map(normSite);
+    s.active = s.sites.some(function(x){ return x.id === s.active; }) ? s.active : s.sites[0].id;
+    return s;
+  }
+
+  var S = load();
+  var cur = { room:null };
+  var qOpen = false;
+  var fqOpen = false;
+  var roomMode = 'add';
+  var siteView = 'list';
+  var listFilter = 'upcoming';
+  var cal = { y:null, m:null, sel:null };
+  var cfCb = null;
+  var saveTimer = null;
+
+  function site(){
+    for(var i=0;i<S.sites.length;i++){ if(S.sites[i].id === S.active) return S.sites[i]; }
+    return S.sites[0];
+  }
+  function room(){
+    var st = site();
+    for(var i=0;i<st.rooms.length;i++){ if(st.rooms[i].id === cur.room) return st.rooms[i]; }
+    return st.rooms[0] || null;
+  }
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  }
+  function saveSoon(){
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 180);
+  }
+
+  /* ── 계산 ── */
+  function rollLen(st){
+    if(st.paper === 'custom'){
+      return num(st.customLen) || num(S.settings.custom) || PAPER.custom.len;
+    }
+    return num(S.settings[st.paper]) || PAPER[st.paper].len;
+  }
+  /* 폭 칸이 비어 있으면 1폭으로 본다. */
+  function foldsOf(it){ return Math.max(1, Math.min(60, Math.round(num(it.folds)) || 1)); }
+  /* 벽지 폭 너비(m) — 천장 폭 수를 세는 데 쓴다(설정에서 고칠 수 있다). */
+  function paperWm(st){
+    st = st || site();
+    var key = (st.paper === 'custom' ? 'custom' : st.paper) + 'W';
+    var v = num(S.settings[key]);
+    return ((v > 0 ? v : PAPER[st.paper].w) || 106) / 100;
+  }
+  /* 천장 폭 수 = 가로를 벽지 폭으로 나눈 값 올림(가로가 비면 0). */
+  function ceilFolds(it, st){
+    var a = it.unit === 'm' ? num(it.across) : num(it.across) / 100;
+    var w = paperWm(st);
+    if(!(a > 0) || !(w > 0)) return 0;
+    return Math.max(1, Math.ceil(a / w - 1e-9));
+  }
+  function dimM(it){ return it.unit === 'm' ? num(it.len) : num(it.len) / 100; }
+  function itemM(it, st){
+    var l = dimM(it);
+    if(it.kind === '천장'){
+      /* 천장 길이(m) = 폭 수 × 세로(m). 가로나 세로가 비면 0.00m. */
+      var n = ceilFolds(it, st);
+      return (n > 0 && l > 0) ? n * l : 0;
+    }
+    return Math.max(0, l) * foldsOf(it);
+  }
+  function sizeText(it){
+    var u = it.unit === 'm' ? 'm' : 'cm';
+    if(it.kind === '천장') return trim(it.across) + u + ' × ' + trim(it.len) + u;
+    return trim(it.len) + u + ' × ' + foldsOf(it) + '폭';
+  }
+  function calcText(it){
+    if(it.kind === '천장') return '= ' + fmt2(itemM(it)) + 'm (' + ceilFolds(it) + '폭)';
+    return '= ' + fmt2(itemM(it)) + 'm';
+  }
+  function rollsFor(m, rl, margin){
+    if(!(rl > 0)) return 0;
+    return Math.ceil((m * (1 + margin/100)) / rl - 1e-9);
+  }
+  function compute(st){
+    var total = 0;
+    var rooms = st.rooms.map(function(r){
+      var m = 0;
+      r.items.forEach(function(it){ m += itemM(it, st); });
+      total += m;
+      return { room:r, m:m };
+    });
+    var rl = rollLen(st);
+    var mg = num(S.settings.margin);
+    return { rooms:rooms, total:total, rollLen:rl, margin:mg, rolls:rollsFor(total, rl, mg) };
+  }
+  function paperLabel(st){
+    return st.paper === 'custom' ? '직접 설정' : PAPER[st.paper].label;
+  }
+  function moneyOf(st, c){
+    var q = st.quote;
+    var rp = num(q.rollPrice), qty = num(q.qty), unit = num(q.unit), mat = num(q.mat), rem = num(q.rem);
+    var paper = rp > 0 ? rp * c.rolls : 0;
+    var labor = qty * unit;
+    var any = String(q.rollPrice).trim() !== '' || String(q.qty).trim() !== '' || String(q.unit).trim() !== '' ||
+              String(q.mat).trim() !== '' || String(q.rem).trim() !== '';
+    return { rp:rp, qty:qty, unit:unit, mat:mat, rem:rem, paper:paper, labor:labor,
+             sum: paper + labor + mat + rem, any: any };
+  }
+
+  /* ── 바닥(마루·모노륨) — 가로 × 세로 → ㎡ · 평 ── */
+  var PY = 3.3058;
+  function trade(){ return site().trade === '바닥' ? '바닥' : '도배'; }
+  function floorKey(st){ return (st || site()).floorKind === '모노륨' ? 'mono' : 'maru'; }
+  function fqOf(st){
+    st = st || site();
+    return st.fquote[floorKey(st)] || emptyFq();
+  }
+  function isFloorItem(it){ return !!it && it.w != null; }
+  function dimOf(it, k){ var v = num(it[k]); return it.unit === 'm' ? v : v / 100; }
+  function floorArea(it){
+    var w = dimOf(it, 'w'), h = dimOf(it, 'h');
+    return (w > 0 && h > 0) ? w * h : 0;
+  }
+  function toPyeong(m2){ return m2 / PY; }
+  function floorSize(it){
+    var u = it.unit === 'm' ? 'm' : 'cm';
+    return trim(it.w) + u + ' × ' + trim(it.h) + u;
+  }
+  function floorCalc(it){
+    var a = floorArea(it);
+    return '= ' + fmt2(a) + '㎡ (' + fmt2(toPyeong(a)) + '평)';
+  }
+  function computeFloor(st){
+    var total = 0;
+    var rooms = st.rooms.map(function(r){
+      var a = 0;
+      (r.floor || []).forEach(function(it){ a += floorArea(it); });
+      total += a;
+      return { room:r, m2:a };
+    });
+    return { rooms:rooms, total:total, pyeong:toPyeong(total) };
+  }
+  function floorMoney(st, c){
+    var f = fqOf(st);
+    var price = num(f.price), loss = num(f.loss), mat = num(f.mat), rem = num(f.rem);
+    /* 화면에 보이는 평수(소수 둘째 자리)로 곱해 금액과 셈이 맞아떨어지게 한다. */
+    var base = Math.round(c.pyeong * 100) / 100;
+    var bill = Math.round(base * (1 + (loss > 0 ? loss : 0) / 100) * 100) / 100;
+    var amount = price > 0 ? Math.round(bill * price) : 0;
+    var any = String(f.price).trim() !== '' || String(f.loss).trim() !== '' ||
+              String(f.mat).trim() !== '' || String(f.rem).trim() !== '';
+    return { price:price, loss:loss, mat:mat, rem:rem, bill:bill, amount:amount,
+             sum: amount + mat + rem, any:any };
+  }
+
+  /* ── 그리기 ── */
+  function setVal(el, v){
+    if(el && document.activeElement !== el && el.value !== v) el.value = v;
+  }
+  /* 같은 글자면 다시 쓰지 않는다 — 타이핑 중 쓸데없는 다시 그리기(들썩임)를 막는다. */
+  function setTxt(el, v){
+    if(el && el.textContent !== v) el.textContent = v;
+  }
+  function renderHeader(){
+    $('#siteNum').textContent = String(S.sites.length);
+  }
+  function renderSite(){
+    var st = site();
+    setVal($('#addr'), st.addr);
+    setVal($('#date'), st.date);
+    setVal($('#time'), st.time || '');
+    setVal($('#paper'), st.paper);
+    $('#customRow').hidden = (st.paper !== 'custom');
+    setVal($('#customLen'), st.paper === 'custom' ? (st.customLen || S.settings.custom) : '');
+    renderRollLine();
+  }
+  function renderRollLine(){
+    var st = site(), c = compute(st);
+    $('#rollLenTxt').textContent = trim(c.rollLen) + 'm';
+    $('#marginTxt').textContent = trim(c.margin) + '%';
+  }
+  function renderTabs(){
+    var st = site(), fl = trade() === '바닥';
+    if(!cur.room || !st.rooms.some(function(r){ return r.id === cur.room; })){
+      cur.room = st.rooms[0] ? st.rooms[0].id : null;
+    }
+    var html = st.rooms.map(function(r){
+      var n = fl ? (r.floor || []).length : r.items.length;
+      return '<button type="button" class="tab' + (r.id === cur.room ? ' on' : '') + '" data-room="' + r.id +
+             '" aria-pressed="' + (r.id === cur.room) + '"><span>' + esc(r.name || '방') + '</span>' +
+             (n ? '<em>' + n + '</em>' : '') + '</button>';
+    }).join('');
+    html += '<button type="button" class="tab add" id="tabAdd">+ 방 추가</button>';
+    $('#tabs').innerHTML = html;
+    setTimeout(updateTabFade, 30);
+  }
+  function updateTabFade(){
+    var t = $('#tabs');
+    if(!t || !t.parentElement) return;
+    t.parentElement.classList.toggle('more', (t.scrollWidth - t.clientWidth - t.scrollLeft) > 4);
+  }
+  function paintRoomSub(){
+    var st = site(), r = room();
+    if(!r){ setTxt($('#roomSub'), ''); return; }
+    if(trade() === '바닥'){
+      var fc = computeFloor(st), a = 0;
+      for(var j = 0; j < fc.rooms.length; j++){ if(fc.rooms[j].room.id === r.id) a = fc.rooms[j].m2; }
+      setTxt($('#roomSub'), fmt2(a) + '㎡ · ' + fmt2(toPyeong(a)) + '평');
+      return;
+    }
+    var c = compute(st), m = 0;
+    for(var i = 0; i < c.rooms.length; i++){ if(c.rooms[i].room.id === r.id) m = c.rooms[i].m; }
+    setTxt($('#roomSub'), fmt2(m) + 'm · 약 ' + rollsFor(m, c.rollLen, c.margin) + '롤');
+  }
+  /* 방 안의 측정 줄 — 구분·세로·단위·폭을 그 자리에서 고치고, 치는 즉시 저장된다.
+     천장 줄만 가로 × 세로를 적고 폭 수는 벽지 폭으로 자동으로 센다. */
+  function rowHTML(it){
+    var k = esc(it.kind), u = it.unit === 'm', ceil = it.kind === '천장';
+    var seg = '<span class="seg2" role="group" aria-label="단위">' +
+          '<button type="button" data-unit="cm" aria-pressed="' + (!u) + '">cm</button>' +
+          '<button type="button" data-unit="m" aria-pressed="' + u + '">m</button>' +
+        '</span>';
+    var bot;
+    if(ceil){
+      bot = '<div class="il-bot ceil">' +
+        '<label class="dim"><span>가로</span>' +
+          '<input class="inp num il-len" data-f="across" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="예) 350" aria-label="천장 가로" value="' + esc(it.across) + '">' +
+        '</label>' +
+        '<span class="il-x" aria-hidden="true">×</span>' +
+        '<label class="dim"><span>세로</span>' +
+          '<input class="inp num il-len" data-f="len" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="예) 400" aria-label="천장 세로" value="' + esc(it.len) + '">' +
+        '</label>' +
+        seg +
+      '</div>';
+    } else {
+      bot = '<div class="il-bot">' +
+        '<input class="inp num il-len" data-f="len" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="예) 230" aria-label="' + k + ' 세로" value="' + esc(it.len) + '">' +
+        seg +
+        '<span class="il-x" aria-hidden="true">×</span>' +
+        '<span class="fold2">' +
+          '<button type="button" data-step="-1" aria-label="폭 줄이기">−</button>' +
+          '<input class="inp num il-fold" data-f="folds" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="예) 5" aria-label="' + k + ' 폭" value="' + esc(it.folds) + '">' +
+          '<button type="button" data-step="1" aria-label="폭 늘리기">+</button>' +
+        '</span>' +
+      '</div>';
+    }
+    return '<div class="iline" data-id="' + it.id + '" data-kind="' + k + '">' +
+      '<div class="il-top">' +
+        '<span class="kb" data-k="' + k + '">' + k + '</span>' +
+        '<span class="il-calc' + (itemM(it) > 0 ? '' : ' zero') + '">' + calcText(it) + '</span>' +
+        '<button type="button" class="il-del" data-del-row="' + it.id + '" aria-label="' + k + ' 줄 지우기">✕</button>' +
+      '</div>' +
+      bot +
+    '</div>';
+  }
+  /* 바닥 한 조각 — 가로 × 세로만 적으면 ㎡·평이 그 자리에서 나온다. */
+  function frowHTML(it){
+    var u = it.unit === 'm';
+    var seg = '<span class="seg2" role="group" aria-label="단위">' +
+          '<button type="button" data-unit="cm" aria-pressed="' + (!u) + '">cm</button>' +
+          '<button type="button" data-unit="m" aria-pressed="' + u + '">m</button>' +
+        '</span>';
+    return '<div class="iline" data-id="' + it.id + '" data-kind="바닥">' +
+      '<div class="il-top">' +
+        '<span class="kb" data-k="바닥">바닥</span>' +
+        '<span class="il-calc' + (floorArea(it) > 0 ? '' : ' zero') + '">' + floorCalc(it) + '</span>' +
+        '<button type="button" class="il-del" data-del-row="' + it.id + '" aria-label="바닥 줄 지우기">✕</button>' +
+      '</div>' +
+      '<div class="il-bot ceil">' +
+        '<label class="dim"><span>가로</span>' +
+          '<input class="inp num il-len" data-f="w" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="예) 350" aria-label="바닥 가로" value="' + esc(it.w) + '">' +
+        '</label>' +
+        '<span class="il-x" aria-hidden="true">×</span>' +
+        '<label class="dim"><span>세로</span>' +
+          '<input class="inp num il-len" data-f="h" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="예) 400" aria-label="바닥 세로" value="' + esc(it.h) + '">' +
+        '</label>' +
+        seg +
+      '</div>' +
+    '</div>';
+  }
+  function paintItems(){
+    var r = room(), box = $('#items');
+    if(!box) return;
+    if(trade() === '바닥'){
+      if(!r || !(r.floor || []).length){
+        box.innerHTML = '<p class="empty">아래 버튼으로 바닥 조각을 더해 가로 × 세로를 적으세요.<br>적는 대로 ㎡와 평수가 바로 나와요.</p>';
+        return;
+      }
+      box.innerHTML = r.floor.map(function(it){ return frowHTML(it); }).join('');
+      return;
+    }
+    if(!r || !r.items.length){
+      box.innerHTML = '<p class="empty">아래 버튼으로 벽·문상·천장을 눌러 바로 적으세요.<br>천장은 가로 × 세로로 적으면 폭 수까지 자동이에요.</p>';
+      return;
+    }
+    box.innerHTML = r.items.map(function(it){ return rowHTML(it); }).join('');
+  }
+  function paintKadd(){
+    var box = $('#kadd');
+    if(!box) return;
+    if(trade() === '바닥'){
+      box.classList.add('one');
+      box.innerHTML = '<button type="button" data-add="바닥"><i aria-hidden="true">+</i> 바닥 조각</button>';
+      return;
+    }
+    box.classList.remove('one');
+    box.innerHTML = KINDS.map(function(k){
+      return '<button type="button" data-add="' + k + '"><i aria-hidden="true">+</i> ' + k + '</button>';
+    }).join('');
+  }
+  function renderRoom(){
+    var r = room();
+    if(!r){
+      $('#roomTitle').textContent = '방이 없어요';
+      $('#roomSub').textContent = '';
+      $('#items').innerHTML = '';
+      return;
+    }
+    $('#roomTitle').textContent = r.name || '방';
+    paintRoomSub();
+    paintItems();
+  }
+
+  /* ── 줄 고치기·저장(자동) ── */
+  function findItem(id){
+    var r = room();
+    if(!r) return null;
+    var arrs = [r.items, r.floor || []];
+    for(var a = 0; a < arrs.length; a++){
+      for(var i = 0; i < arrs[a].length; i++){ if(arrs[a][i].id === id) return arrs[a][i]; }
+    }
+    return null;
+  }
+  function rowElOf(id){
+    var list = $('#items').querySelectorAll('.iline');
+    for(var i = 0; i < list.length; i++){ if(list[i].dataset.id === id) return list[i]; }
+    return null;
+  }
+  function updateTabBadges(){
+    var st = site(), fl = trade() === '바닥';
+    each($('#tabs').querySelectorAll('.tab[data-room]'), function(b){
+      var r = null;
+      for(var i = 0; i < st.rooms.length; i++){ if(st.rooms[i].id === b.dataset.room) r = st.rooms[i]; }
+      var n = r ? (fl ? (r.floor || []).length : r.items.length) : 0;
+      var em = b.querySelector('em');
+      if(!n){ if(em && em.parentNode) em.parentNode.removeChild(em); return; }
+      if(!em){ em = document.createElement('em'); b.appendChild(em); }
+      setTxt(em, String(n));
+    });
+  }
+  /* 한 칸을 고칠 때 줄 목록(#items)은 다시 그리지 않는다.
+     그 줄의 계산값·방 소계·전체 물량·견적 글자만 바꿔 입력 커서와 스크롤이 흔들리지 않게 한다. */
+  function syncAfterEdit(it){
+    if(it){
+      var el = rowElOf(it.id);
+      if(el){
+        var c = el.querySelector('.il-calc');
+        if(c){
+          setTxt(c, isFloorItem(it) ? floorCalc(it) : calcText(it));
+          c.classList.toggle('zero', !((isFloorItem(it) ? floorArea(it) : itemM(it)) > 0));
+        }
+      }
+    }
+    paintRoomSub(); renderTotals(); renderQuote(); renderFloorQuote(); updateTabBadges(); save();
+  }
+  /* 새 줄로 커서만 옮기고, 화면 밖에 있을 때에만 그 줄이 보이게 부드럽게 내린다. */
+  function revealRow(el){
+    if(!el || !el.getBoundingClientRect) return;
+    if(el.isConnected === false) return;
+    var vv = window.visualViewport;
+    var vh = vv && vv.height ? vv.height : (window.innerHeight || document.documentElement.clientHeight);
+    var r = el.getBoundingClientRect();
+    var top = 76, bottom = vh - 20;
+    if(r.top >= top && r.bottom <= bottom) return;
+    var y = Math.max(0, Math.round((window.pageYOffset || document.documentElement.scrollTop || 0) + r.top - top - 6));
+    try { window.scrollTo({ top:y, behavior:'smooth' }); } catch(e){ window.scrollTo(0, y); }
+  }
+  function addRow(kind){
+    var r = room();
+    if(!r) return;
+    var it, arr;
+    if(kind === '바닥'){ it = { id:uid(), w:'', h:'', unit:'cm' }; arr = r.floor; }
+    else { it = { id:uid(), kind:kind, len:'', across:'', unit:'cm', folds:'', memo:'' }; arr = r.items; }
+    arr.push(it);
+    if(arr.length === 1) paintItems();
+    else $('#items').insertAdjacentHTML('beforeend', isFloorItem(it) ? frowHTML(it) : rowHTML(it));
+    syncAfterEdit(it);
+    var el = rowElOf(it.id);
+    if(el){
+      /* 가로 칸부터(천장·바닥), 나머지는 세로 칸부터 — 첫 번째 입력칸으로 커서를 옮긴다. */
+      var inp = el.querySelector('[data-f]');
+      if(inp){
+        /* preventScroll — 커서 때문에 화면이 튀지 않게. */
+        try { inp.focus({ preventScroll:true }); } catch(e){ try { inp.focus(); } catch(e2){} }
+      }
+      revealRow(el);
+      /* 키보드가 올라오면 보이는 높이가 줄어드므로 그 뒤에 한 번 더 확인한다.
+         그사이 다른 곳을 눌렀거나 줄이 사라졌으면 건드리지 않는다. */
+      setTimeout(function(){ if(document.activeElement === inp) revealRow(el); }, 320);
+    }
+  }
+  function setUnit(el, it, u){
+    if(!el || !it || it.unit === u) return;
+    var conv = function(v){ return v ? (u === 'm' ? trim(v / 100) : String(+(v * 100).toFixed(2))) : ''; };
+    if(isFloorItem(it)){
+      var w = num(it.w), h = num(it.h);
+      it.unit = u;
+      it.w = conv(w); it.h = conv(h);
+      var wi = el.querySelector('[data-f="w"]'), hi = el.querySelector('[data-f="h"]');
+      if(wi) wi.value = it.w;
+      if(hi) hi.value = it.h;
+    } else {
+      var v = num(it.len), a = num(it.across);
+      it.unit = u;
+      it.len = conv(v);
+      if(it.kind === '천장') it.across = conv(a);
+      var inp = el.querySelector('[data-f="len"]');
+      if(inp) inp.value = it.len;
+      var win = el.querySelector('[data-f="across"]');
+      if(win) win.value = it.across;
+    }
+    each(el.querySelectorAll('[data-unit]'), function(b){
+      b.setAttribute('aria-pressed', String(b.dataset.unit === u));
+    });
+    syncAfterEdit(it);
+  }
+  function stepFold(el, it, d){
+    if(!el || !it) return;
+    var raw = String(it.folds).trim();
+    it.folds = raw === '' ? '1' : String(Math.max(1, Math.min(60, Math.round(num(raw)) + d)));
+    var inp = el.querySelector('.il-fold');
+    if(inp) inp.value = it.folds;
+    syncAfterEdit(it);
+  }
+  function deleteRow(id){
+    var r = room(), it = findItem(id);
+    if(!r || !it) return;
+    var arr = isFloorItem(it) ? r.floor : r.items;
+    var go = function(){
+      for(var i = 0; i < arr.length; i++){
+        if(arr[i].id === id){ arr.splice(i, 1); break; }
+      }
+      paintItems(); syncAfterEdit(null);
+      toast('줄을 지웠어요');
+    };
+    var has = isFloorItem(it) ? (num(it.w) > 0 || num(it.h) > 0) : (num(it.len) > 0 || num(it.across) > 0);
+    if(has){
+      var msg = isFloorItem(it)
+        ? '바닥 ' + floorSize(it) + ' = ' + fmt2(floorArea(it)) + '㎡'
+        : it.kind + ' ' + sizeText(it) + ' = ' + fmt2(itemM(it)) + 'm';
+      askConfirm('이 줄을 지울까요?', msg, '지우기', go);
+    } else { go(); }
+  }
+  function renderTotals(){
+    var st = site();
+    if(trade() === '바닥'){
+      var f = computeFloor(st);
+      setTxt($('#fM2'), fmt2(f.total));
+      setTxt($('#fPyeong'), fmt2(f.pyeong));
+      setTxt($('#fNote'), st.floorKind + ' 기준 · 1평 = 3.3058㎡');
+      return;
+    }
+    var c = compute(st);
+    setTxt($('#totM'), fmt2(c.total));
+    setTxt($('#totRoll'), String(c.rolls));
+    setTxt($('#totNote'), paperLabel(st) + ' ' + trim(c.rollLen) + 'm/롤 · 여유 ' + trim(c.margin) + '%');
+  }
+  function renderFloorQuote(){
+    var st = site(), f = fqOf(st), c = computeFloor(st), m = floorMoney(st, c);
+    setVal($('#fqPrice'), f.price);
+    setVal($('#fqLoss'), f.loss);
+    setVal($('#fqMat'), f.mat);
+    setVal($('#fqRem'), f.rem);
+    setTxt($('#fqKindLb'), st.floorKind);
+    setTxt($('#fqPriceCap'), m.price > 0 ? fmt2(m.bill) + '평 × ' + fmoney(m.price) + '원 = ' + fmoney(m.amount) + '원' : '');
+    setTxt($('#fqLossCap'), m.loss > 0 ? '로스 ' + trim(m.loss) + '% → ' + fmt2(m.bill) + '평' : '');
+    setTxt($('#fqMatCap'), m.mat > 0 ? fmoney(m.mat) + '원' : '');
+    setTxt($('#fqRemCap'), m.rem > 0 ? fmoney(m.rem) + '원' : '');
+    setTxt($('#fqHeadSum'), m.any ? fmoney(m.sum) + '원' : '');
+    setTxt($('#fqSum'), fmoney(m.sum) + '원');
+    $('#fqSumRow').hidden = !m.any;
+    $('#fqHint').hidden = m.any;
+    $('#fqBody').hidden = !fqOpen;
+    $('#fqToggle').setAttribute('aria-expanded', String(fqOpen));
+    $('#fqToggle').classList.toggle('open', fqOpen);
+  }
+  function renderTrade(){
+    var st = site(), fl = st.trade === '바닥';
+    each($('#tradeTabs').querySelectorAll('[data-trade]'), function(b){
+      var on = (b.dataset.trade === '바닥') === fl;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    each($('#kindRow').querySelectorAll('[data-kind]'), function(b){
+      var on = b.dataset.kind === st.floorKind;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    $('#kindRow').hidden = !fl;
+    $('#paperBlock').hidden = fl;
+    $('#totCard').hidden = fl;
+    $('#ftot').hidden = !fl;
+    $('#quoteCard').hidden = fl;
+    $('#fquote').hidden = !fl;
+  }
+  function renderQuote(){
+    var st = site(), c = compute(st), m = moneyOf(st, c);
+    setVal($('#qRoll'), st.quote.rollPrice);
+    setVal($('#qQty'), st.quote.qty);
+    setVal($('#qUnit'), st.quote.unit);
+    setVal($('#qMat'), st.quote.mat);
+    setVal($('#qRem'), st.quote.rem);
+    setTxt($('#qRollCap'), m.rp > 0 ? c.rolls + '롤 × ' + fmoney(m.rp) + '원 = ' + fmoney(m.paper) + '원' : '');
+    setTxt($('#qLaborCap'), (m.qty > 0 && m.unit > 0) ? trim(m.qty) + '품 × ' + fmoney(m.unit) + '원 = ' + fmoney(m.labor) + '원' : '');
+    setTxt($('#qMatCap'), m.mat > 0 ? fmoney(m.mat) + '원' : '');
+    setTxt($('#qRemCap'), m.rem > 0 ? fmoney(m.rem) + '원' : '');
+    setTxt($('#qHeadSum'), m.any ? fmoney(m.sum) + '원' : '');
+    setTxt($('#qSum'), fmoney(m.sum) + '원');
+    $('#qSumRow').hidden = !m.any;
+    $('#qHint').hidden = m.any;
+    $('#qBody').hidden = !qOpen;
+    $('#qToggle').setAttribute('aria-expanded', String(qOpen));
+    $('#qToggle').classList.toggle('open', qOpen);
+  }
+  function renderAll(){
+    renderHeader(); renderSite(); renderTrade(); paintKadd();
+    renderTabs(); renderRoom(); renderTotals(); renderQuote(); renderFloorQuote();
+  }
+
+  /* ── 시트 열고 닫기 ── */
+  var stack = [];
+  function openSheet(sel){
+    var el = $(sel);
+    if(!el) return;
+    el.hidden = false;
+    if(stack.indexOf(sel) < 0) stack.push(sel);
+    document.body.classList.add('lock');
+  }
+  function closeSheet(sel){
+    var el = $(sel);
+    if(!el) return;
+    el.hidden = true;
+    stack = stack.filter(function(x){ return x !== sel; });
+    if(!stack.length) document.body.classList.remove('lock');
+  }
+  function closeTop(){
+    if(!stack.length) return;
+    closeSheet(stack[stack.length - 1]);
+  }
+  function toast(msg){
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ el.classList.remove('on'); }, 2200);
+  }
+  function askConfirm(title, msg, okLabel, cb){
+    $('#cfTitle').textContent = title;
+    $('#cfMsg').textContent = msg;
+    $('#cfOk').textContent = okLabel || '지우기';
+    cfCb = cb;
+    openSheet('#confirmSheet');
+  }
+
+  /* ── 현장 ── */
+  function switchSite(id){
+    if(id === S.active) { closeSheet('#siteSheet'); return; }
+    S.active = id;
+    cur.room = null;
+    qOpen = moneyOf(site(), compute(site())).any;
+    fqOpen = floorMoney(site(), computeFloor(site())).any;
+    save();
+    closeSheet('#siteSheet');
+    renderAll();
+    toast('이 현장 수첩을 열었어요');
+  }
+
+  /* 현장 카드 — 목록·달력 아래에서 같이 쓴다 */
+  function siteCardHTML(st, withDate, withDel){
+    var c = compute(st), f = computeFloor(st);
+    var meta = c.total > 0 ? fmt2(c.total) + 'm · ' + c.rolls + '롤'
+             : f.total > 0 ? fmt2(f.pyeong) + '평 · ' + fmt2(f.total) + '㎡'
+             : '0.00m · 0롤';
+    var when = withDate ? '<b class="sday">' + esc(korShort(st.date)) + ' (' + esc(korWeekday(st.date)) + ')</b>' : '';
+    var badge = (withDate && st.date === todayISO()) ? '<span class="tdb">오늘</span>' : '';
+    var tm = st.time ? '<span class="stime">' + esc(st.time) + '</span>' : '';
+    var del = withDel === false ? '' :
+      '<button type="button" class="sdel" data-del="' + st.id + '" aria-label="이 현장 지우기"' +
+        (S.sites.length < 2 ? ' disabled' : '') + '>🗑</button>';
+    return '<div class="siterow' + (st.id === S.active ? ' on' : '') + '">' +
+      '<button type="button" class="sgo" data-site="' + st.id + '">' +
+        '<span class="sdtop">' + when + badge + tm + '</span>' +
+        '<span class="saddr">' + esc(st.addr || '주소 없는 현장') + '</span>' +
+        '<span class="smeta">' + meta + '</span>' +
+      '</button>' +
+      '<button type="button" class="snav" data-nav="' + st.id + '" aria-label="' + esc((st.addr || '현장') + ' 길찾기') + '" title="길찾기">🧭</button>' +
+      del +
+    '</div>';
+  }
+
+  function paintSiteTabs(){
+    each($('#viewTabs').querySelectorAll('[data-view]'), function(b){
+      var on = b.dataset.view === siteView;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    each($('#listTabs').querySelectorAll('[data-filt]'), function(b){
+      var on = b.dataset.filt === listFilter;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    $('#listView').hidden = (siteView !== 'list');
+    $('#calView').hidden = (siteView !== 'cal');
+  }
+
+  function renderSiteList(){
+    var up = upcomingSites(), past = pastSites();
+    $('#upCnt').textContent = String(up.length);
+    $('#pastCnt').textContent = String(past.length);
+    paintSiteTabs();
+    if(listFilter === 'past'){
+      $('#listHint').textContent = '최근 날짜부터 보여요. 눌러서 지난 견적을 다시 볼 수 있어요.';
+      $('#siteList').innerHTML = past.length
+        ? past.map(function(st){ return siteCardHTML(st, true); }).join('')
+        : '<p class="empty">아직 지난 현장이 없어요.</p>';
+    } else {
+      $('#listHint').textContent = '빠른 날짜·시간 순서로 보여요. 눌러서 그 수첩으로 넘어가요.';
+      $('#siteList').innerHTML = up.length
+        ? up.map(function(st){ return siteCardHTML(st, true); }).join('')
+        : '<p class="empty">예정된 현장이 없어요.<br>새 현장을 만들면 여기에 모여요.</p>';
+    }
+  }
+
+  function renderCalendar(){
+    if(cal.y === null){ var now = new Date(); cal.y = now.getFullYear(); cal.m = now.getMonth(); }
+    var y = cal.y, m = cal.m;
+    $('#calTitle').textContent = y + '년 ' + (m + 1) + '월';
+    var startDow = new Date(y, m, 1).getDay();
+    var days = new Date(y, m + 1, 0).getDate();
+    var t = todayISO();
+    var html = '';
+    for(var i = 0; i < startDow; i++) html += '<span class="cd blank" aria-hidden="true"></span>';
+    for(var d = 1; d <= days; d++){
+      var iso = y + '-' + p2(m + 1) + '-' + p2(d);
+      var n = sitesOn(iso).length;
+      var dow = (startDow + d - 1) % 7;
+      var cls = 'cd' + (dow === 0 ? ' we' : '') + (iso === t ? ' today' : '') + (cal.sel === iso ? ' sel' : '');
+      html += '<button type="button" class="' + cls + '" data-date="' + iso + '"' +
+        ' aria-label="' + (m + 1) + '월 ' + d + '일' + (n ? ' 현장 ' + n + '건' : '') + '"' +
+        (cal.sel === iso ? ' aria-pressed="true"' : '') + '>' +
+        '<span class="cdn">' + d + '</span>' + (n ? '<span class="cdc">' + n + '건</span>' : '') + '</button>';
+    }
+    $('#calGrid').innerHTML = html;
+    renderCalDay();
+  }
+
+  function renderCalDay(){
+    var box = $('#calDay');
+    if(!cal.sel){
+      box.innerHTML = '<p class="hint" style="margin-top:13px">날짜를 누르면 그날 현장이 여기 나와요.</p>';
+      return;
+    }
+    var list = sitesOn(cal.sel);
+    var head = '<p class="dayhd">' + esc(korMD(cal.sel)) +
+      (cal.sel === todayISO() ? ' <span class="tdb">오늘</span>' : '') +
+      '<em>' + list.length + '건</em></p>';
+    if(!list.length){ box.innerHTML = head + '<p class="hint">이 날은 현장이 없어요.</p>'; return; }
+    box.innerHTML = head + '<div class="daylist">' +
+      list.map(function(st){ return siteCardHTML(st, false, false); }).join('') + '</div>';
+  }
+
+  function openSiteSheet(){
+    if(siteView === 'cal'){ renderCalendar(); }
+    if(!upcomingSites().length && pastSites().length) listFilter = 'past';
+    renderSiteList();
+    openSheet('#siteSheet');
+  }
+
+  /* ── 길찾기 ── */
+  function findSite(id){
+    for(var i=0;i<S.sites.length;i++){ if(S.sites[i].id === id) return S.sites[i]; }
+    return null;
+  }
+  function openNav(st){
+    st = st || site();
+    var addr = String(st.addr || '').trim();
+    if(!addr){ toast('주소를 먼저 넣어 주세요'); return; }
+    var q = encodeURIComponent(addr);
+    $('#navAddr').textContent = addr;
+    $('#navN').href = 'https://map.naver.com/p/search/' + q;
+    $('#navK').href = 'https://map.kakao.com/link/search/' + q;
+    $('#navT').href = 'tmap://search?name=' + q;
+    openSheet('#navSheet');
+  }
+
+  function newSite(){
+    var st = mkSite();
+    if(String(S.settings.rollPrice) !== '') st.quote.rollPrice = S.settings.rollPrice;
+    if(String(S.settings.laborUnit) !== '') st.quote.unit = S.settings.laborUnit;
+    if(String(S.settings.maruPrice) !== '') st.fquote.maru.price = S.settings.maruPrice;
+    if(String(S.settings.monoPrice) !== '') st.fquote.mono.price = S.settings.monoPrice;
+    S.sites.unshift(st);
+    S.active = st.id;
+    cur.room = null;
+    qOpen = moneyOf(st, compute(st)).any;
+    fqOpen = floorMoney(st, computeFloor(st)).any;
+    save();
+    closeSheet('#siteSheet');
+    renderAll();
+    toast('새 현장을 만들었어요');
+  }
+  function deleteSite(id){
+    if(S.sites.length < 2){ toast('현장은 하나는 남아 있어야 해요'); return; }
+    var st = S.sites.filter(function(x){ return x.id === id; })[0];
+    if(!st) return;
+    askConfirm('이 현장을 지울까요?', (st.addr || '주소 없는 현장') + ' · ' + fmt2(compute(st).total) + 'm 기록이 지워집니다. 되돌릴 수 없어요.', '지우기', function(){
+      S.sites = S.sites.filter(function(x){ return x.id !== id; });
+      if(S.active === id){ S.active = S.sites[0].id; cur.room = null; }
+      save();
+      closeSheet('#siteSheet');
+      renderAll();
+      toast('현장을 지웠어요');
+    });
+  }
+
+  /* ── 방 ── */
+  function nextRoomName(){
+    var st = site();
+    var n = st.rooms.length;
+    while(st.rooms.some(function(r){ return r.name === ('방' + n); })) n++;
+    return '방' + n;
+  }
+  function openRoom(mode){
+    var r = room();
+    roomMode = mode;
+    $('#roomSheetTitle').textContent = mode === 'add' ? '방 추가' : '방 이름 바꾸기';
+    $('#rName').value = mode === 'add' ? nextRoomName() : (r ? r.name : '');
+    $('#rDel').hidden = (mode === 'add');
+    paintChips();
+    openSheet('#roomSheet');
+    setTimeout(function(){ $('#rName').focus(); $('#rName').select(); }, 70);
+  }
+  function paintChips(){
+    var st = site(), me = room();
+    $('#roomChips').innerHTML = QUICK.map(function(n){
+      var used = st.rooms.some(function(r){ return r.name === n && !(roomMode === 'edit' && me && r.id === me.id); });
+      return '<button type="button" class="chip" data-name="' + esc(n) + '" data-used="' + (used ? '1' : '0') + '"' + (used ? ' disabled' : '') + '>' + esc(n) + '</button>';
+    }).join('');
+  }
+  function saveRoom(){
+    var st = site();
+    var name = $('#rName').value.trim();
+    if(!name){ toast('방 이름을 넣어 주세요'); $('#rName').focus(); return; }
+    var me = room();
+    var dup = st.rooms.some(function(r){ return r.name === name && !(roomMode === 'edit' && me && r.id === me.id); });
+    if(dup){ toast('같은 이름의 방이 이미 있어요'); $('#rName').focus(); return; }
+    if(roomMode === 'add'){
+      var nr = mkRoom(name);
+      st.rooms.push(nr);
+      cur.room = nr.id;
+      toast(name + ' 방을 만들었어요');
+    } else {
+      var r = room();
+      if(!r) return;
+      r.name = name;
+      toast('이름을 바꿨어요');
+    }
+    save(); closeSheet('#roomSheet'); renderAll();
+  }
+  function deleteRoom(){
+    var st = site(), r = room();
+    if(!r) return;
+    if(st.rooms.length < 2){ toast('방은 하나는 남아 있어야 해요'); return; }
+    askConfirm('이 방을 지울까요?', (r.name || '방') + '에 넣은 사이즈 ' + (r.items.length + (r.floor || []).length) + '개가 함께 지워집니다.', '지우기', function(){
+      st.rooms = st.rooms.filter(function(x){ return x.id !== r.id; });
+      cur.room = st.rooms[0].id;
+      save();
+      closeSheet('#roomSheet');
+      renderAll();
+      toast('방을 지웠어요');
+    });
+  }
+
+  /* ── 설정 ── */
+  function openSettings(){
+    $('#sSilk').value = trim(S.settings.silk);
+    $('#sWide').value = trim(S.settings.wide);
+    $('#sNarrow').value = trim(S.settings.narrow);
+    $('#sCustom').value = trim(S.settings.custom);
+    $('#sSilkW').value = trim(S.settings.silkW);
+    $('#sWideW').value = trim(S.settings.wideW);
+    $('#sNarrowW').value = trim(S.settings.narrowW);
+    $('#sCustomW').value = trim(S.settings.customW);
+    $('#sMargin').value = trim(S.settings.margin);
+    $('#sRoll').value = String(S.settings.rollPrice == null ? '' : S.settings.rollPrice);
+    $('#sLabor').value = String(S.settings.laborUnit == null ? '' : S.settings.laborUnit);
+    $('#sMaru').value = String(S.settings.maruPrice == null ? '' : S.settings.maruPrice);
+    $('#sMono').value = String(S.settings.monoPrice == null ? '' : S.settings.monoPrice);
+    openSheet('#setSheet');
+  }
+  function saveSettings(){
+    function lenVal(sel, fb){
+      var v = num($(sel).value);
+      return v > 0 ? v : fb;
+    }
+    function widVal(sel, fb){
+      var v = num($(sel).value);
+      return (v >= 10 && v <= 500) ? v : fb;
+    }
+    S.settings.silk = lenVal('#sSilk', PAPER.silk.len);
+    S.settings.wide = lenVal('#sWide', PAPER.wide.len);
+    S.settings.narrow = lenVal('#sNarrow', PAPER.narrow.len);
+    S.settings.custom = lenVal('#sCustom', PAPER.custom.len);
+    S.settings.silkW = widVal('#sSilkW', PAPER.silk.w);
+    S.settings.wideW = widVal('#sWideW', PAPER.wide.w);
+    S.settings.narrowW = widVal('#sNarrowW', PAPER.narrow.w);
+    S.settings.customW = widVal('#sCustomW', PAPER.custom.w);
+    var mg = num($('#sMargin').value);
+    S.settings.margin = Math.min(50, Math.max(0, mg));
+    S.settings.rollPrice = $('#sRoll').value.replace(/[^\d]/g,'');
+    S.settings.laborUnit = $('#sLabor').value.replace(/[^\d]/g,'');
+    S.settings.maruPrice = $('#sMaru').value.replace(/[^\d]/g,'');
+    S.settings.monoPrice = $('#sMono').value.replace(/[^\d]/g,'');
+    var st = site();
+    if(String(st.quote.rollPrice).trim() === '' && S.settings.rollPrice !== '') st.quote.rollPrice = S.settings.rollPrice;
+    if(String(st.quote.unit).trim() === '' && S.settings.laborUnit !== '') st.quote.unit = S.settings.laborUnit;
+    if(String(st.fquote.maru.price).trim() === '' && S.settings.maruPrice !== '') st.fquote.maru.price = S.settings.maruPrice;
+    if(String(st.fquote.mono.price).trim() === '' && S.settings.monoPrice !== '') st.fquote.mono.price = S.settings.monoPrice;
+    save();
+    closeSheet('#setSheet');
+    renderAll();
+    toast('설정을 저장했어요');
+  }
+
+  /* ── 복사 ── */
+  function quoteText(){
+    var st = site(), c = compute(st), m = moneyOf(st, c);
+    var fc = computeFloor(st), fm = floorMoney(st, fc);
+    var hasPaper = c.total > 0;
+    var hasFloor = fc.total > 0;
+    var L = [];
+    L.push('도배·바닥 견적');
+    L.push('현장: ' + (st.addr.trim() || '주소 미기재'));
+    L.push('날짜: ' + korDate(st.date));
+    if(hasPaper) L.push('벽지: ' + paperLabel(st) + ' (' + trim(c.rollLen) + 'm/롤)');
+    L.push('');
+    if(hasPaper && hasFloor) L.push('[도배]');
+    if(hasPaper){
+      c.rooms.forEach(function(x){
+        /* 아직 비어 있는 줄은 견적에 넣지 않는다. */
+        var filled = x.room.items.filter(function(it){
+          return it.kind === '천장' ? (num(it.across) > 0 && num(it.len) > 0) : num(it.len) > 0;
+        });
+        if(!filled.length) return;
+        L.push('[' + (x.room.name || '방') + ']');
+        filled.forEach(function(it){
+          var memo = it.memo ? ' (' + it.memo + ')' : '';
+          if(it.kind === '천장'){
+            L.push('· 천장 ' + sizeText(it) + ' (' + ceilFolds(it, st) + '폭 = ' + fmt2(itemM(it, st)) + 'm)' + memo);
+          } else {
+            L.push('· ' + it.kind + ' ' + sizeText(it) + ' = ' + fmt2(itemM(it, st)) + 'm' + memo);
+          }
+        });
+        L.push('소계 ' + fmt2(x.m) + 'm');
+        L.push('');
+      });
+      L.push('총 길이 ' + fmt2(c.total) + 'm');
+      L.push('필요 벽지 ' + c.rolls + '롤 (' + trim(c.rollLen) + 'm/롤, 여유 ' + trim(c.margin) + '%)');
+      var rows = [];
+      if(m.rp > 0) rows.push('벽지 ' + c.rolls + '롤 × ' + fmoney(m.rp) + '원 = ' + fmoney(m.paper) + '원');
+      if(m.qty > 0 && m.unit > 0) rows.push('인건비 ' + trim(m.qty) + '품 × ' + fmoney(m.unit) + '원 = ' + fmoney(m.labor) + '원');
+      if(m.mat > 0) rows.push('부자재 ' + fmoney(m.mat) + '원');
+      if(m.rem > 0) rows.push('철거비 ' + fmoney(m.rem) + '원');
+      if(m.any && rows.length){
+        L.push('');
+        L.push('견적 금액');
+        rows.forEach(function(r){ L.push(r); });
+        L.push('도배 합계 ' + fmoney(m.sum) + '원');
+      }
+      L.push('');
+    }
+    if(hasFloor){
+      L.push('[' + st.floorKind + ']');
+      fc.rooms.forEach(function(x){
+        var filled = (x.room.floor || []).filter(function(it){
+          return num(it.w) > 0 && num(it.h) > 0;
+        });
+        if(!filled.length) return;
+        L.push('[' + (x.room.name || '방') + ']');
+        filled.forEach(function(it){
+          L.push('· ' + floorSize(it) + ' = ' + fmt2(floorArea(it)) + '㎡ (' + fmt2(toPyeong(floorArea(it))) + '평)');
+        });
+        L.push('소계 ' + fmt2(x.m2) + '㎡ (' + fmt2(toPyeong(x.m2)) + '평)');
+        L.push('');
+      });
+      L.push('바닥 면적 ' + fmt2(fc.total) + '㎡ (' + fmt2(fc.pyeong) + '평)');
+      if(fm.price > 0){
+        L.push('평당 ' + fmoney(fm.price) + '원 × ' + fmt2(fm.bill) + '평' +
+               (fm.loss > 0 ? '(로스 ' + trim(fm.loss) + '%)' : '') + ' = ' + fmoney(fm.amount) + '원');
+      }
+      if(fm.mat > 0) L.push('부자재 ' + fmoney(fm.mat) + '원');
+      if(fm.rem > 0) L.push('철거비 ' + fmoney(fm.rem) + '원');
+      if(fm.any) L.push(st.floorKind + ' 합계 ' + fmoney(fm.sum) + '원');
+    }
+    if(hasPaper && hasFloor && m.any && fm.any){
+      L.push('');
+      L.push('총 합계 ' + fmoney(m.sum + fm.sum) + '원');
+    }
+    return L.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function copyText(t){
+    var p = (navigator.clipboard && window.isSecureContext)
+      ? navigator.clipboard.writeText(t).then(function(){ return true; }).catch(function(){ return false; })
+      : Promise.resolve(false);
+    return p.then(function(ok){
+      if(ok) return true;
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = t;
+        ta.setAttribute('readonly','');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, t.length);
+        var res = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return res;
+      } catch(e){ return false; }
+    });
+  }
+
+  /* ── 이벤트 ── */
+  on($('#siteBtn'), 'click', openSiteSheet);
+  on($('#gearBtn'), 'click', openSettings);
+  on($('#editSet'), 'click', openSettings);
+  on($('#roomBtn'), 'click', function(){ openRoom('edit'); });
+  on($('#navBtn'), 'click', function(){ openNav(site()); });
+
+  on($('#addr'), 'input', function(){ site().addr = $('#addr').value; saveSoon(); });
+  on($('#date'), 'change', function(){ site().date = $('#date').value || todayISO(); save(); });
+  on($('#time'), 'change', function(){ site().time = $('#time').value || ''; save(); });
+  on($('#paper'), 'change', function(){
+    var st = site();
+    st.paper = $('#paper').value;
+    if(st.paper === 'custom' && String(st.customLen).trim() === '') st.customLen = trim(S.settings.custom);
+    save();
+    renderSite(); renderRoom(); renderTotals(); renderQuote();
+  });
+  on($('#customLen'), 'input', function(){ site().customLen = $('#customLen').value; saveSoon(); renderTotals(); renderRoom(); renderQuote(); renderRollLine(); });
+
+  on($('#tradeTabs'), 'click', function(e){
+    var b = e.target.closest('[data-trade]');
+    if(!b || site().trade === b.dataset.trade) return;
+    site().trade = b.dataset.trade;
+    fqOpen = floorMoney(site(), computeFloor(site())).any;
+    save();
+    renderAll();
+  });
+  on($('#kindRow'), 'click', function(e){
+    var b = e.target.closest('[data-kind]');
+    if(!b || site().floorKind === b.dataset.kind) return;
+    site().floorKind = b.dataset.kind;
+    save();
+    renderTrade(); renderTotals(); renderFloorQuote();
+  });
+
+  on($('#tabs'), 'click', function(e){
+    var b = e.target.closest('button');
+    if(!b) return;
+    if(b.id === 'tabAdd' || b.classList.contains('add')){ openRoom('add'); return; }
+    if(b.dataset.room){ cur.room = b.dataset.room; renderTabs(); renderRoom(); }
+  });
+
+  on($('#tabs'), 'scroll', updateTabFade, { passive:true });
+  window.addEventListener('resize', updateTabFade);
+
+  on($('#items'), 'click', function(e){
+    var del = e.target.closest('[data-del-row]');
+    if(del){ deleteRow(del.dataset.delRow); return; }
+    var row = e.target.closest('.iline');
+    if(!row) return;
+    var it = findItem(row.dataset.id);
+    if(!it) return;
+    var u = e.target.closest('[data-unit]');
+    if(u){ setUnit(row, it, u.dataset.unit); return; }
+    var s = e.target.closest('[data-step]');
+    if(s){ stepFold(row, it, Number(s.dataset.step)); return; }
+  });
+  /* 세로를 치고 Enter 를 누르면 같은 줄 폭 칸으로 넘어간다. */
+  on($('#items'), 'input', function(e){
+    var el = e.target.closest('[data-f]'), row = el && el.closest('.iline');
+    if(!el || !row) return;
+    var it = findItem(row.dataset.id);
+    if(!it) return;
+    if(el.dataset.f === 'len' || el.dataset.f === 'across' || el.dataset.f === 'w' || el.dataset.f === 'h'){
+      var v = el.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+      if(v !== el.value) el.value = v;
+      it[el.dataset.f] = v;
+    } else {
+      var w = el.value.replace(/[^\d]/g, '').slice(0, 2);
+      if(+w > 60) w = '60';
+      if(+w > 0 && +w < 1) w = '1';
+      if(w !== el.value) el.value = w;
+      it.folds = (w === '' || +w <= 0) ? '' : String(Math.round(+w));
+    }
+    syncAfterEdit(it);
+  });
+  on($('#items'), 'blur', function(e){
+    var el = e.target.closest('[data-f]');
+    if(!el || el.dataset.f !== 'folds') return;
+    var row = el.closest('.iline'), it = row && findItem(row.dataset.id);
+    if(!it) return;
+    if(String(it.folds) !== el.value) el.value = it.folds;
+  }, true);
+  on($('#items'), 'keydown', function(e){
+    if(e.key !== 'Enter') return;
+    var el = e.target.closest('[data-f]');
+    if(!el) return;
+    e.preventDefault();
+    var row = el.closest('.iline');
+    if(el.dataset.f === 'w' || el.dataset.f === 'across'){
+      var n = row && row.querySelector('[data-f="' + (el.dataset.f === 'w' ? 'h' : 'len') + '"]');
+      if(n){ try { n.focus(); } catch(err){} }
+    } else if(el.dataset.f === 'len' && row && row.dataset.kind !== '천장'){
+      var f = row.querySelector('.il-fold');
+      if(f){ try { f.focus(); } catch(err){} }
+    } else {
+      try { el.blur(); } catch(err){}
+    }
+  });
+  on($('#kadd'), 'click', function(e){
+    var b = e.target.closest('[data-add]');
+    if(b) addRow(b.dataset.add);
+  });
+
+  on($('#qToggle'), 'click', function(){ qOpen = !qOpen; renderQuote(); });
+  on($('#qBody'), 'input', function(e){
+    var el = e.target;
+    if(!el || !el.dataset || !el.dataset.q) return;
+    var cleaned = el.value.replace(/[^\d]/g,'');
+    if(cleaned !== el.value) el.value = cleaned;
+    site().quote[el.dataset.q] = cleaned;
+    saveSoon();
+    renderQuote();
+  });
+
+  on($('#fqToggle'), 'click', function(){ fqOpen = !fqOpen; renderFloorQuote(); });
+  on($('#fqBody'), 'input', function(e){
+    var el = e.target;
+    if(!el || !el.dataset || !el.dataset.fq) return;
+    var k = el.dataset.fq;
+    var cleaned = k === 'loss' ? el.value.replace(/[^\d.]/g,'').replace(/(\..*)\./g, '$1') : el.value.replace(/[^\d]/g,'');
+    if(cleaned !== el.value) el.value = cleaned;
+    fqOf()[k] = cleaned;
+    saveSoon();
+    renderFloorQuote();
+    renderTotals();
+  });
+
+  on($('#rSave'), 'click', saveRoom);
+  on($('#roomChips'), 'click', function(e){
+    var b = e.target.closest('.chip');
+    if(b) $('#rName').value = b.dataset.name;
+  });
+  on($('#rDel'), 'click', deleteRoom);
+  on($('#rName'), 'keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); saveRoom(); } });
+
+  on($('#sSave'), 'click', saveSettings);
+
+  on($('#siteList'), 'click', function(e){
+    var del = e.target.closest('[data-del]');
+    if(del){ deleteSite(del.dataset.del); return; }
+    var nav = e.target.closest('[data-nav]');
+    if(nav){ openNav(findSite(nav.dataset.nav)); return; }
+    var go = e.target.closest('[data-site]');
+    if(go) switchSite(go.dataset.site);
+  });
+  on($('#calDay'), 'click', function(e){
+    var del = e.target.closest('[data-del]');
+    if(del){ deleteSite(del.dataset.del); return; }
+    var nav = e.target.closest('[data-nav]');
+    if(nav){ openNav(findSite(nav.dataset.nav)); return; }
+    var go = e.target.closest('[data-site]');
+    if(go) switchSite(go.dataset.site);
+  });
+  on($('#newSite'), 'click', newSite);
+
+  on($('#viewTabs'), 'click', function(e){
+    var b = e.target.closest('[data-view]');
+    if(!b || b.dataset.view === siteView) return;
+    siteView = b.dataset.view;
+    paintSiteTabs();
+    if(siteView === 'cal') renderCalendar();
+  });
+  on($('#listTabs'), 'click', function(e){
+    var b = e.target.closest('[data-filt]');
+    if(!b || b.dataset.filt === listFilter) return;
+    listFilter = b.dataset.filt;
+    renderSiteList();
+  });
+  on($('#calPrev'), 'click', function(){
+    cal.m--; if(cal.m < 0){ cal.m = 11; cal.y--; }
+    cal.sel = null;
+    renderCalendar();
+  });
+  on($('#calNext'), 'click', function(){
+    cal.m++; if(cal.m > 11){ cal.m = 0; cal.y++; }
+    cal.sel = null;
+    renderCalendar();
+  });
+  on($('#calToday'), 'click', function(){
+    var d = new Date();
+    cal.y = d.getFullYear(); cal.m = d.getMonth(); cal.sel = todayISO();
+    renderCalendar();
+  });
+  on($('#calGrid'), 'click', function(e){
+    var b = e.target.closest('[data-date]');
+    if(!b) return;
+    cal.sel = b.dataset.date;
+    renderCalendar();
+  });
+
+  on($('#copyBtn'), 'click', function(){
+    var c = compute(site()), f = computeFloor(site());
+    if(!(c.total > 0 || f.total > 0)){ toast('사이즈를 먼저 넣어 주세요'); return; }
+    var txt = quoteText();
+    copyText(txt).then(function(ok){
+      if(ok){ toast('복사했어요. 카톡에 붙여넣기 하세요'); }
+      else {
+        $('#copyArea').value = txt;
+        openSheet('#copySheet');
+        setTimeout(function(){ try { $('#copyArea').focus(); $('#copyArea').select(); } catch(e){} }, 80);
+      }
+    });
+  });
+  on($('#copyAgain'), 'click', function(){
+    copyText($('#copyArea').value).then(function(ok){
+      toast(ok ? '복사했어요' : '길게 눌러 복사해 주세요');
+    });
+  });
+
+  on($('#cfOk'), 'click', function(){
+    var cb = cfCb;
+    cfCb = null;
+    closeSheet('#confirmSheet');
+    if(cb) cb();
+  });
+
+  document.addEventListener('click', function(e){
+    var c = e.target.closest('[data-close]');
+    if(!c) return;
+    var sh = c.closest('.sheet');
+    if(sh) closeSheet('#' + sh.id);
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape') closeTop();
+  });
+
+  var topEl = $('#top');
+  window.addEventListener('scroll', function(){
+    topEl.classList.toggle('in', window.scrollY > 2);
+  }, { passive:true });
+
+  /* ── 시작 ── */
+  renderAll();
+  qOpen = moneyOf(site(), compute(site())).any;
+  fqOpen = floorMoney(site(), computeFloor(site())).any;
+  renderQuote();
+  renderFloorQuote();
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('./sw.js').catch(function(){});
+    });
+  }
+})();
+</script>
+</body>
+</html>

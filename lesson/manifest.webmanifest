@@ -1,0 +1,23 @@
+{
+  "id": "/lesson/",
+  "name": "탁구 레슨 체크",
+  "short_name": "레슨 체크",
+  "description": "레슨 다녀온 날을 눌러 세는 달력 — 이번 달 목표 횟수를 채워 보세요",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/lesson/",
+  "scope": "/lesson/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "theme_color": "#1f8a54",
+  "background_color": "#f3f6f2",
+  "categories": ["lifestyle", "sports"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "/theater-review/",
+  "name": "〈기억 세탁소〉 연극 감상",
+  "short_name": "연극 감상",
+  "description": "연극 감상문 쓰고, 메시지 짚고, 익명으로 서로 투표하는 교실 앱",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#2b3467",
+  "background_color": "#f5f3ee",
+  "categories": ["education"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

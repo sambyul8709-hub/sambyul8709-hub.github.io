@@ -1,0 +1,23 @@
+{
+  "id": "/coach-lesson/",
+  "name": "탁구 레슨 관리",
+  "short_name": "레슨 관리",
+  "description": "회원별 레슨 횟수를 달마다 세는 관장님용 관리 앱 — 오늘 온 순서와 남은 횟수를 한눈에",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/coach-lesson/",
+  "scope": "/coach-lesson/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "theme_color": "#1668b3",
+  "background_color": "#eef2f7",
+  "categories": ["sports", "productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
