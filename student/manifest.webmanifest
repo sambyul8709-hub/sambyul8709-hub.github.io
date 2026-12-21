@@ -1,0 +1,22 @@
+{
+  "id": "/student/",
+  "name": "학급 마켓",
+  "short_name": "학급 마켓",
+  "description": "해피로 물건을 신청하는 학생용 마켓 — 구글 시트와 맞춰 씁니다",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/student/",
+  "scope": "/student/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#7a58d4",
+  "background_color": "#f6f5f1",
+  "categories": ["education", "shopping"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

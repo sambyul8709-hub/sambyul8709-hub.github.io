@@ -43,10 +43,36 @@
   .goal-bar.done i { background: linear-gradient(90deg, #5cb97f, #2f8a58); }
   .goal-msg { margin-top: 8px; font-size: 13px; font-weight: 700; }
   .bank-tabs { max-width: 1180px; margin: 12px auto 0; padding: 0 16px;
-               display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+               display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .bank-tabs button { padding: 13px 8px; border-radius: 13px; font-size: 15px; font-weight: 900;
                       border: 1px solid var(--line); background: var(--panel); }
   .bank-tabs button.on { background: var(--purple); border-color: var(--purple); color: #fff; }
+  .bank-badge { display: inline-block; min-width: 19px; margin-left: 4px; padding: 1px 6px; border-radius: 999px;
+                background: var(--red); color: #fff; font-size: 11px; font-weight: 800; text-align: center; line-height: 1.5; vertical-align: middle; }
+  .req-list { display: flex; flex-direction: column; gap: 7px; }
+  .req-row { display: flex; align-items: center; gap: 9px; border: 1.5px solid color-mix(in srgb, var(--purple) 35%, var(--line));
+             background: var(--purple-soft); border-radius: 12px; padding: 9px 10px; }
+  .req-em { font-size: 26px; line-height: 1; flex: 0 0 auto; }
+  .req-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .req-main b { font-size: 15px; font-weight: 900; }
+  .req-main b small { font-weight: 700; color: var(--muted); font-size: 11.5px; }
+  .req-main span { font-size: 13px; font-weight: 700; color: var(--text); }
+  .req-when { color: var(--muted); font-weight: 700; font-size: 11.5px; margin-left: 3px; }
+  .req-acts { display: flex; gap: 6px; flex: 0 0 auto; }
+  .req-acts button { border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 800; border: 1px solid var(--line); background: var(--panel); }
+  .req-acts button.primary { background: var(--purple); border-color: var(--purple); color: #fff; }
+  .req-acts button.danger { background: var(--red); border-color: var(--red); color: #fff; }
+  .req-recent { margin-top: 10px; border-top: 1px solid var(--line-2); padding-top: 8px; }
+  .req-recent-head { font-size: 11.5px; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
+  .req-done { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted); padding: 3px 1px; }
+  .req-done.approved { color: var(--green); }
+  .req-done.rejected { color: var(--red); }
+  .req-done.canceled { color: var(--muted); text-decoration: line-through; }
+  .req-banner { width: 100%; margin-bottom: 10px; padding: 10px 12px; border-radius: 11px; border: 1.5px solid var(--purple);
+                background: var(--purple-soft); color: var(--purple); font-size: 13.5px; font-weight: 900; text-align: left; }
+  .mk-item .bedit { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 9px 10px; font-size: 14px; flex: 0 0 auto; }
+  .modal label.chk-line { display: flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--text); }
+  .modal label.chk-line input { width: 18px; height: 18px; flex: 0 0 auto; }
   .bank-main { max-width: 1180px; margin: 0 auto; padding: 12px 16px 40px; }
   body.bank-has-bar .bank-main { padding-bottom: 290px; }
   .bank-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
@@ -472,6 +498,7 @@
   .shop-stock.low { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, var(--line)); background: var(--red-soft); }
   .shop-stock.inf { color: var(--muted); background: transparent; }
   .market-note { font-size: 11.5px; font-weight: 700; color: var(--purple); background: var(--purple-soft); border-radius: 9px; padding: 6px 9px; margin-bottom: 9px; }
+  @media (max-width: 620px) { .bank-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
   /* ── 1인 1역 · 2주급 ── */
   .role-sum { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -1383,6 +1410,8 @@ function ensure(){
   if(typeof S.cj_training_fee_cap !== 'number') S.cj_training_fee_cap = 250000;
   if(!S.cj_bank_settings || typeof S.cj_bank_settings !== 'object')
     S.cj_bank_settings = { pin: '0505', usePin: true, maxTx: 500 };
+  if(!Array.isArray(S.cj_market_requests)) S.cj_market_requests = [];
+  if(!S.cj_student_pins || typeof S.cj_student_pins !== 'object' || Array.isArray(S.cj_student_pins)) S.cj_student_pins = {};
   ROSTER.forEach(function(s){ if(typeof S.cj_currency_balances[s.no] !== 'number') S.cj_currency_balances[s.no]=0; });
 }
 
@@ -1598,6 +1627,12 @@ function adoptCurrency(r){
   }
   if(r.donationBox && typeof r.donationBox === 'object'){
     S.cj_donation_box = r.donationBox; META.cj_donation_box = at; delete dirty.cj_donation_box;
+  }
+  if(Array.isArray(r.requests)){
+    S.cj_market_requests = r.requests; META.cj_market_requests = at; delete dirty.cj_market_requests;
+  }
+  if(r.pins && typeof r.pins === 'object'){
+    S.cj_student_pins = r.pins; META.cj_student_pins = at; delete dirty.cj_student_pins;
   }
   ensure();
   if(r.skipped && r.skipped.length && !DELTA.toldSkip){
@@ -3251,35 +3286,71 @@ function openSetBalance(){
     toast(nameOf(no) + ' 잔액을 ' + nf(v) + '해피로 했어요');
   };
 }
+function legacySaveShop(payload, isNew){
+  var it = isNew ? { id: uid() } : S.cj_shop_items.filter(function(x){ return String(x.id)===String(payload.id); })[0];
+  if(!it){ toast('물건을 찾지 못했어요', true); return; }
+  it.emoji = payload.emoji; it.name = payload.name; it.price = payload.price; it.stock = payload.stock; it.soldout = payload.soldout;
+  if(isNew) S.cj_shop_items.push(it);
+  touch('cj_shop_items'); sheetClose(); afterMarketChange(); toast('저장했어요 (예전 Code.gs)');
+}
+function legacyDeleteShop(id){
+  S.cj_shop_items = S.cj_shop_items.filter(function(x){ return String(x.id)!==String(id); });
+  touch('cj_shop_items'); sheetClose(); afterMarketChange(); toast('물건을 지웠어요 (예전 Code.gs)');
+}
 function editShop(id){
   var isNew = !id;
-  var it = isNew ? { id: uid(), emoji: '🎁', name: '', price: 100, stock: null }
+  var it = isNew ? { id: '', emoji: '🎁', name: '', price: 100, stock: null, soldout: false }
     : S.cj_shop_items.filter(function(x){ return String(x.id)===String(id); })[0];
   if(!it) return;
+  var unlim = (it.stock === null || it.stock === undefined || it.stock === '');
   sheetOpen('<h3>' + (isNew ? '물건 추가' : '물건 수정') + '</h3>' +
+    '<p class="modal-desc">저장하면 학생 태블릿과 은행원 화면에 바로 나타나요.</p>' +
     '<label for="sh-emoji">이모지</label><input id="sh-emoji" type="text" maxlength="4" value="' + esc(it.emoji||'🎁') + '">' +
     '<label for="sh-name">이름</label><input id="sh-name" type="text" value="' + esc(it.name||'') + '" placeholder="예: 트윅스">' +
-    '<label for="sh-price">가격 (해피)</label><input id="sh-price" type="number" inputmode="numeric" step="1" value="' + Number(it.price||0) + '">' +
-    '<label for="sh-stock">재고 (비우면 무제한)</label><input id="sh-stock" type="number" inputmode="numeric" step="1" value="' +
-      (it.stock===null||it.stock===undefined ? '' : Number(it.stock)) + '">' +
+    '<label for="sh-price">가격 (해피)</label><input id="sh-price" type="number" inputmode="numeric" step="1" min="0" value="' + Number(it.price||0) + '">' +
+    '<label for="sh-stock">남은 개수</label><input id="sh-stock" type="number" inputmode="numeric" step="1" min="0" value="' +
+      (unlim ? '' : Number(it.stock)) + '"' + (unlim ? ' disabled' : '') + ' placeholder="' + (unlim ? '무제한' : '0') + '">' +
+    '<label class="chk-line"><input type="checkbox" id="sh-unlim"' + (unlim ? ' checked' : '') + '> <span>무제한(충분) — 개수를 세지 않아요 (사탕처럼 많은 것)</span></label>' +
+    '<label class="chk-line"><input type="checkbox" id="sh-soldout"' + (it.soldout ? ' checked' : '') + '> <span>품절 — 남은 개수와 상관없이 학생 신청을 막아요</span></label>' +
     '<div class="modal-actions">' +
       (isNew ? '' : '<button type="button" class="danger" id="sh-del">삭제</button>') +
       '<button type="button" class="ghost" data-close>취소</button>' +
       '<button type="button" class="primary" id="sh-save">저장</button></div>');
+  var un = $('sh-unlim'), stk = $('sh-stock');
+  if(un && stk) un.onchange = function(){
+    stk.disabled = !!un.checked;
+    if(un.checked) stk.value = '';
+    else stk.focus();
+  };
   if(!isNew) $('sh-del').onclick = function(){
-    S.cj_shop_items = S.cj_shop_items.filter(function(x){ return String(x.id)!==String(id); });
-    touch('cj_shop_items'); sheetClose(); render(); toast('물건을 지웠어요');
+    askModal('이 물건을 지울까요?', String(it.name||'') + '\n지우면 학생 화면에서도 사라져요. 이미 들어온 신청은 그대로 처리할 수 있어요.', '지우기', true, function(){
+      if(!cfgReady()){ toast('시트 연결이 필요해요', true); return; }
+      apiPost('deleteMarketItem', { id: String(it.id) }).then(function(r){
+        if(r && r.ok){ adoptMarketServer(r); sheetClose(); afterMarketChange(); toast('물건을 지웠어요'); }
+        else if(/알 수 없는 요청/.test(String((r && r.error) || ''))){ legacyDeleteShop(it.id); }
+        else toast((r && r.error) || '지우지 못했어요', true);
+      }).catch(function(e){ toast('지우지 못했어요: ' + ((e && e.message) || e), true); });
+    });
   };
   $('sh-save').onclick = function(){
     var nm = ($('sh-name').value||'').trim();
     if(!nm){ toast('이름을 적어 주세요', true); return; }
+    var isUn = !!(un && un.checked);
     var stockRaw = ($('sh-stock').value||'').trim();
-    it.emoji = ($('sh-emoji').value||'🎁').trim() || '🎁';
-    it.name = nm;
-    it.price = Math.max(0, Math.floor(Number($('sh-price').value)||0));
-    it.stock = stockRaw === '' ? null : Math.max(0, Math.floor(Number(stockRaw)||0));
-    if(isNew) S.cj_shop_items.push(it);
-    touch('cj_shop_items'); sheetClose(); render(); toast('저장했어요');
+    var payload = {
+      id: isNew ? '' : String(it.id),
+      emoji: ($('sh-emoji').value||'🎁').trim() || '🎁',
+      name: nm,
+      price: Math.max(0, Math.floor(Number($('sh-price').value)||0)),
+      stock: isUn ? null : Math.max(0, Math.floor(Number(stockRaw)||0)),
+      soldout: !!($('sh-soldout') && $('sh-soldout').checked)
+    };
+    if(!cfgReady()){ toast('시트 연결이 필요해요', true); return; }
+    apiPost('upsertMarketItem', { item: payload }).then(function(r){
+      if(r && r.ok){ adoptMarketServer(r); sheetClose(); afterMarketChange(); toast('저장했어요'); }
+      else if(/알 수 없는 요청/.test(String((r && r.error) || ''))){ legacySaveShop(payload, isNew); }
+      else toast((r && r.error) || '저장하지 못했어요', true);
+    }).catch(function(e){ toast('저장하지 못했어요: ' + ((e && e.message) || e), true); });
   };
 }
 function editRole(id, isNew){
@@ -3502,12 +3573,80 @@ function bankUrl(){
   return base + (base.indexOf('?') > 0 ? '&' : '?') + 'mode=bank';
 }
 function shopStock(it){
+  if(it && it.soldout) return { txt: '품절', out: true, left: 0 };
   if(!it || it.stock === null || it.stock === undefined || it.stock === '')
-    return { txt: '무제한', out: false, left: Infinity };
+    return { txt: '여유(무제한)', out: false, left: Infinity };
   var n = Math.floor(Number(it.stock));
-  if(isNaN(n)) return { txt: '무제한', out: false, left: Infinity };
+  if(isNaN(n)) return { txt: '여유(무제한)', out: false, left: Infinity };
   if(n <= 0) return { txt: '품절', out: true, left: 0 };
   return { txt: n + '개', out: false, left: n };
+}
+
+/* ───────── 학생 마켓 구매 신청 (2026-12-21) ───────── */
+function pendingReqCount(){
+  var a = S.cj_market_requests || [], c = 0;
+  for(var i = 0; i < a.length; i++) if(String((a[i] || {}).status || 'pending') === 'pending') c++;
+  return c;
+}
+function pendingReqs(){
+  return (S.cj_market_requests || []).filter(function(r){ return String((r || {}).status || 'pending') === 'pending'; });
+}
+function findReq(id){
+  var a = S.cj_market_requests || [];
+  for(var i = 0; i < a.length; i++) if(String((a[i] || {}).id) === String(id)) return a[i];
+  return null;
+}
+function reqWhen(iso){
+  if(!iso) return '';
+  var d = new Date(iso);
+  if(isNaN(d)) return '';
+  try {
+    var ymd = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(d);
+    var hm = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hour12:false}).format(d);
+    if(ymd === todayISO()) return hm;
+    return Number(ymd.slice(5,7)) + '/' + Number(ymd.slice(8,10)) + ' ' + hm;
+  } catch(e){ return String(iso).slice(5,16).replace('T',' '); }
+}
+function adoptMarketServer(r){
+  if(!r || !r.ok) return;
+  var at = r.at || nowISO();
+  if(r.balances && typeof r.balances === 'object'){ S.cj_currency_balances = r.balances; META.cj_currency_balances = at; delete dirty.cj_currency_balances; }
+  if(Array.isArray(r.tx)){ S.cj_currency_tx = r.tx; META.cj_currency_tx = at; delete dirty.cj_currency_tx; }
+  if(Array.isArray(r.shopItems)){ S.cj_shop_items = r.shopItems; META.cj_shop_items = at; delete dirty.cj_shop_items; }
+  if(Array.isArray(r.requests)){ S.cj_market_requests = r.requests; META.cj_market_requests = at; delete dirty.cj_market_requests; }
+  if(r.pins && typeof r.pins === 'object'){ S.cj_student_pins = r.pins; META.cj_student_pins = at; delete dirty.cj_student_pins; }
+  ensure();
+}
+function afterMarketChange(){
+  if(MODE === 'bank'){
+    if(BANK.ready && $('bank-main')) renderBank();
+  } else render();
+}
+function resolveReq(id, action){
+  var r = findReq(id);
+  if(!r){ toast('신청을 찾지 못했어요', true); return; }
+  var body = nameOf(r.no) + ' (' + r.no + '번) · ' + (r.emoji || '🎁') + ' ' + r.itemName + ' · ' + nf(r.price) + '해피';
+  if(action === 'approve'){
+    askModal('물건을 줬나요? 승인할까요?', body + '\n승인하면 신청이 끝나고 해피는 그대로 차감돼요.', '승인', false, function(){ doResolve(id, 'approve'); });
+  } else {
+    askModal('거절하고 해피를 돌려줄까요?', body + '\n거절하면 ' + nf(r.price) + '해피와 재고가 자동으로 돌아와요.', '거절', true, function(){ doResolve(id, 'reject'); });
+  }
+}
+function doResolve(id, action){
+  var r = findReq(id);
+  var by = MODE === 'bank' ? '은행원' : '선생님';
+  if(!cfgReady()){ toast('시트 연결이 필요해요', true); return; }
+  apiPost('resolveMarketRequest', { id: id, decision: action, by: by }).then(function(res){
+    if(res && res.ok){
+      adoptMarketServer(res);
+      afterMarketChange();
+      toast(action === 'approve' ? ('승인했어요 · ' + (r ? r.itemName : '')) : ('거절했어요 · ' + nf(r ? r.price : 0) + '해피를 돌려줬어요'));
+      return;
+    }
+    var msg = String((res && res.error) || '');
+    if(/알 수 없는 요청/.test(msg)) toast('시트의 Code.gs 새 버전을 배포하면 승인 기능이 켜져요', true);
+    else toast(msg || '처리하지 못했어요', true);
+  }).catch(function(e){ toast('처리하지 못했어요: ' + ((e && e.message) || e), true); });
 }
 function bankSelNos(){
   return Object.keys(BANK.sel).filter(function(k){ return BANK.sel[k]; })
@@ -3626,6 +3765,10 @@ function lockBank(){
 function startBank(){
   BANK.ready = true;
   if(!bankUnlocked()){ mountPinGate(); return; }
+  if(!BANK.autoDone){
+    BANK.autoDone = true;
+    if(pendingReqCount() > 0) BANK.tab = 'req';   // 대기 중인 신청이 있으면 신청 탭부터
+  }
   mountBankShell();
   renderBank();
 }
@@ -3652,7 +3795,8 @@ function mountBankShell(){
     '<nav class="bank-tabs" id="bank-tabs">' +
       '<button type="button" data-btab="give">① 해피 주고 가져오기</button>' +
       '<button type="button" data-btab="market">② 마켓·기부함</button>' +
-      '<button type="button" data-btab="log">③ 오늘 내역</button>' +
+      '<button type="button" data-btab="req" id="bank-tab-req">③ 구매 신청</button>' +
+      '<button type="button" data-btab="log">④ 오늘 내역</button>' +
     '</nav>' +
     '<main class="bank-main" id="bank-main"></main>' +
     '<div class="bank-bar" id="bank-bar"></div>';
@@ -3674,11 +3818,15 @@ function mountBankShell(){
 function renderBank(){
   if(!BANK.ready || !$('bank-main')) return;
   renderGoal();
+  var pendN = pendingReqCount();
+  var tq = $('bank-tab-req');
+  if(tq) tq.innerHTML = '③ 구매 신청' + (pendN ? ' <span class="bank-badge">' + pendN + '</span>' : '');
   var btns = document.querySelectorAll('#bank-tabs button');
   for(var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', btns[i].getAttribute('data-btab') === BANK.tab);
   var main = $('bank-main');
   if(BANK.tab === 'give') main.innerHTML = bankGiveHtml();
   else if(BANK.tab === 'market') main.innerHTML = bankMarketHtml();
+  else if(BANK.tab === 'req') main.innerHTML = bankReqHtml();
   else main.innerHTML = bankLogHtml();
   renderBankBar();
 }
@@ -3743,16 +3891,15 @@ function bankGiveHtml(){
 function bankMarketHtml(){
   var n = bankSelNos().length;
   var d = donationStateWeb();
+  var pendN = pendingReqCount();
   var shop = S.cj_shop_items.map(function(it){
     var st = shopStock(it);
-    var stockTxt = '';
-    if(it.stock === null || it.stock === undefined || it.stock === '') stockTxt = '<span class="st">무제한</span>';
-    else if(st.out) stockTxt = '<span class="st low">품절</span>';
-    else stockTxt = '<span class="st' + (Number(it.stock) <= 3 ? ' low' : '') + '">' + Number(it.stock) + '개</span>';
+    var cls = st.out ? ' low' : ((isFinite(st.left) && st.left <= 3) ? ' low' : '');
     return '<div class="mk-item' + (st.out ? ' out' : '') + '">' +
       '<span class="em">' + esc(it.emoji || '🎁') + '</span>' +
-      '<div style="min-width:0"><div class="nm">' + esc(it.name) + '</div>' +
-        '<div class="pr">' + nf(it.price) + '해피 ' + stockTxt + '</div></div>' +
+      '<div style="min-width:0;flex:1"><div class="nm">' + esc(it.name) + '</div>' +
+        '<div class="pr">' + nf(it.price) + '해피 <span class="st' + cls + '">' + esc(st.txt) + '</span></div></div>' +
+      '<button type="button" class="bedit" data-bedit="' + esc(it.id) + '" aria-label="물건 고치기">✏️</button>' +
       '<button type="button" class="buy" data-bbuy="' + esc(it.id) + '"' + (st.out ? ' disabled' : '') + '>' + (st.out ? '품절' : '구매') + '</button>' +
     '</div>';
   }).join('');
@@ -3760,7 +3907,8 @@ function bankMarketHtml(){
     return '<div><span>' + esc(bankTime(h.at)) + ' · ' + Number(h.count || 0) + '명 · ' + esc(h.reason || '') + '</span>' +
       '<b>+' + nf(h.amount) + '</b></div>';
   }).join('');
-  return '<div class="bank-sec">' +
+  return (pendN ? '<button type="button" class="req-banner" data-bact="go-req">🛒 승인 대기 ' + pendN + '건 — 눌러서 처리하기</button>' : '') +
+    '<div class="bank-sec">' +
       '<div class="bank-sec-head"><h2>학생 고르기</h2><span class="chip">선택 ' + n + '/' + ROSTER.length + '명</span>' +
       '<span class="grow" style="flex:1"></span>' +
       '<button type="button" class="small ghost" data-bact="sel-all" id="bank-sel-all">' + bankSelToggleLabel() + '</button>' +
@@ -3769,8 +3917,11 @@ function bankMarketHtml(){
       '<div id="bank-grid-wrap">' + bankGridHtml(true) + '</div>' +
     '</div>' +
     '<div class="bank-sec"><div class="bank-sec-head"><h2>🏪 학급마켓</h2>' +
-      '<span class="hint">학생을 고른 뒤 물건의 구매를 누르세요</span></div>' +
-      (shop || '<p class="empty">등록된 물건이 없어요.</p>') + '</div>' +
+      '<span class="hint">학생을 고른 뒤 물건의 구매를 누르세요</span>' +
+      '<span class="grow" style="flex:1"></span>' +
+      '<button type="button" class="small primary" data-bact="add-item">+ 물건</button></div>' +
+      '<p class="hint" style="margin-bottom:8px">물건을 누르면 가격·재고(무제한 포함)·품절을 바로 고칠 수 있어요.</p>' +
+      (shop || '<p class="empty">등록된 물건이 없어요. 위의 <b>+ 물건</b>으로 지금 바로 추가해 보세요.</p>') + '</div>' +
     '<div class="bank-sec"><div class="bank-sec-head"><h2>🎁 교실 기부함</h2>' +
       '<span class="chip">' + nf(d.total) + ' / ' + (d.goalAmount > 0 ? nf(d.goalAmount) : '–') + '</span></div>' +
       '<div class="don-line"><b>' + esc(d.goalName || '교실 기부함') + '</b>' +
@@ -3778,6 +3929,40 @@ function bankMarketHtml(){
       '<p class="hint">아래 은행원 막대에서 학생과 금액을 골라 기부해요.</p>' +
       (hist ? '<div class="don-hist">' + hist + '</div>' : '') +
     '</div>';
+}
+
+function bankReqHtml(){
+  var all = S.cj_market_requests || [];
+  var pend = pendingReqs();
+  var recent = all.filter(function(r){ return String((r || {}).status || 'pending') !== 'pending'; }).slice(0, 20);
+  var html = '<div class="bank-sec"><div class="bank-sec-head"><h2>🛒 구매 신청</h2>' +
+      '<span class="chip' + (pend.length ? ' on' : '') + '">' + (pend.length ? '승인 대기 ' + pend.length + '건' : '대기 없음') + '</span>' +
+      '<span class="grow" style="flex:1"></span>' +
+      '<button type="button" class="small ghost" data-bact="reload-req">↻ 새로 읽기</button></div>' +
+    '<p class="hint" style="margin-bottom:8px">학생이 신청하면 해피와 재고가 먼저 차감돼요. 물건을 주면 <b>승인</b>, 없으면 <b>거절</b>을 누르면 해피·재고가 자동으로 돌아와요.</p>';
+  if(!pend.length){
+    html += '<p class="empty">대기 중인 구매 신청이 없어요.</p>';
+  } else {
+    html += '<div class="req-list">' + pend.map(function(r){
+      return '<div class="req-row" data-req="' + esc(r.id) + '">' +
+        '<span class="req-em">' + esc(r.emoji || '🎁') + '</span>' +
+        '<div class="req-main"><b>' + esc(nameOf(r.no)) + ' <small>' + r.no + '번</small></b>' +
+          '<span>' + esc(r.itemName) + ' · ' + nf(r.price) + '해피 <small class="req-when">' + esc(reqWhen(r.at)) + '</small></span></div>' +
+        '<div class="req-acts">' +
+          '<button type="button" class="primary" data-bact="req-approve" data-id="' + esc(r.id) + '">승인</button>' +
+          '<button type="button" class="danger" data-bact="req-reject" data-id="' + esc(r.id) + '">거절</button>' +
+        '</div></div>';
+    }).join('') + '</div>';
+  }
+  if(recent.length){
+    html += '<div class="req-recent"><div class="req-recent-head">최근 처리</div>' + recent.map(function(r){
+      var st = String(r.status || '');
+      var label = st === 'approved' ? '승인' : (st === 'rejected' ? '거절' : '취소');
+      return '<div class="req-done ' + esc(st) + '"><span>' + esc(nameOf(r.no)) + ' · ' + esc(r.itemName) + ' · ' + nf(r.price) + '해피</span>' +
+        '<span>' + label + (r.resolvedBy ? ' · ' + esc(r.resolvedBy) : '') + (r.resolvedAt ? ' · ' + esc(reqWhen(r.resolvedAt)) : '') + '</span></div>';
+    }).join('') + '</div>';
+  }
+  return html + '</div>';
 }
 
 function bankLogHtml(){
@@ -3815,7 +4000,7 @@ function bankLogHtml(){
 function renderBankBar(){
   var bar = $('bank-bar');
   if(!bar) return;
-  if(BANK.tab === 'log'){
+  if(BANK.tab === 'log' || BANK.tab === 'req'){
     bar.innerHTML = '';
     bar.style.display = 'none';
     document.body.classList.remove('bank-has-bar');
@@ -4079,7 +4264,7 @@ function bankBarRefresh(){
 
 document.addEventListener('click', function(e){
   if(MODE !== 'bank') return;
-  var el = e.target.closest ? e.target.closest('[data-bsel],[data-bamt],[data-bdon],[data-btag],[data-bact],[data-bbuy],[data-bundo],[data-bsign],[data-pin]') : null;
+  var el = e.target.closest ? e.target.closest('[data-bsel],[data-bamt],[data-bdon],[data-btag],[data-bact],[data-bbuy],[data-bundo],[data-bsign],[data-pin],[data-bedit]') : null;
   if(!el) return;
   var g = function(k){ return el.getAttribute(k); };
   if(g('data-pin') !== null){ e.preventDefault(); pinPress(g('data-pin')); return; }
@@ -4104,8 +4289,14 @@ document.addEventListener('click', function(e){
   }
   if(g('data-bbuy') !== null){ bankBuy(g('data-bbuy')); return; }
   if(g('data-bundo') !== null){ askUndo(g('data-bundo')); return; }
+  if(g('data-bedit') !== null){ editShop(g('data-bedit')); return; }
   var act = g('data-bact');
   if(act === 'apply'){ bankApply(); return; }
+  if(act === 'add-item'){ editShop(''); return; }
+  if(act === 'go-req'){ BANK.tab = 'req'; renderBank(); return; }
+  if(act === 'req-approve'){ resolveReq(g('data-id'), 'approve'); return; }
+  if(act === 'req-reject'){ resolveReq(g('data-id'), 'reject'); return; }
+  if(act === 'reload-req'){ refreshFromSheet(); return; }
   if(act === 'donate'){ bankDonate(); return; }
   if(act === 'sel-clear'){ BANK.sel = {}; renderBank(); return; }
   if(act === 'sel-all'){

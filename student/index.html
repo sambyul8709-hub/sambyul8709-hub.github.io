@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>학급 마켓</title>
+<meta name="theme-color" content="#7a58d4">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="해피로 물건을 신청하는 학생용 마켓">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="학급 마켓">
+<meta name="application-name" content="학급 마켓">
+<style>
+  :root {
+    --bg: #f6f5f1;
+    --panel: #ffffff;
+    --panel-2: #fbfaf7;
+    --text: #26251f;
+    --muted: #77726a;
+    --line: #e6e2d9;
+    --line-2: #efece4;
+    --orange: #cf7a24; --orange-soft: #fdf1e4;
+    --yellow: #b3861a; --yellow-soft: #fbf4d9;
+    --green: #3c8a5f; --green-soft: #e8f5ed;
+    --blue: #3c6fb5; --blue-soft: #e9f0fa;
+    --purple: #7a58d4; --purple-soft: #f1ecfd;
+    --red: #bf4a3c; --red-soft: #fbeceb;
+    --shadow: 0 1px 2px rgba(40, 33, 20, 0.04), 0 6px 18px rgba(40, 33, 20, 0.05);
+    --r: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14150f;
+      --panel: #1c1e17;
+      --panel-2: #22251c;
+      --text: #ecebe3;
+      --muted: #a09c91;
+      --line: #2e3128;
+      --line-2: #262920;
+      --orange: #e5a05e; --orange-soft: #33261a;
+      --yellow: #ddb85a; --yellow-soft: #322b19;
+      --green: #6cbb87; --green-soft: #1b3024;
+      --blue: #7fa8e6; --blue-soft: #1b2637;
+      --purple: #a98bf0; --purple-soft: #271f3c;
+      --red: #e58579; --red-soft: #38211e;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 16px; line-height: 1.5; -webkit-text-size-adjust: 100%; min-height: 100vh;
+  }
+  h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
+  p { margin: 0; }
+  button { font-family: inherit; font-size: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  input { font-family: inherit; color: var(--text); }
+  [hidden] { display: none !important; }
+  .grow { flex: 1; }
+
+  /* ── 공통: 로딩·토스트·모달 ── */
+  .load-wrap { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+               color: var(--muted); font-weight: 800; text-align: center; padding: 20px; }
+  .load-logo { font-size: 44px; line-height: 1; }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+           background: #2c2a24; color: #fff; padding: 11px 16px; border-radius: 12px; font-size: 14px; font-weight: 700;
+           max-width: 88vw; text-align: center; z-index: 90; transition: opacity .2s, transform .2s; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.err { background: #a8392e; }
+  .modal-root { position: fixed; inset: 0; z-index: 80; display: none; }
+  .modal-root.open { display: block; }
+  .modal-back { position: absolute; inset: 0; background: rgba(20, 16, 30, .45); display: flex; align-items: center; justify-content: center; padding: 18px; }
+  .modal { width: 100%; max-width: 420px; background: var(--panel); border-radius: 20px; padding: 20px 18px 16px;
+           box-shadow: 0 20px 50px rgba(0, 0, 0, .25); max-height: 88vh; overflow-y: auto; }
+  .modal h3 { font-size: 18px; font-weight: 900; margin-bottom: 6px; }
+  .modal .desc { font-size: 13.5px; color: var(--muted); font-weight: 600; line-height: 1.55; white-space: pre-wrap; }
+  .modal .item-hero { text-align: center; padding: 10px 0 8px; }
+  .modal .item-hero .em { font-size: 58px; line-height: 1.1; }
+  .modal .item-hero .nm { font-size: 20px; font-weight: 900; margin-top: 4px; }
+  .modal .item-hero .pr { font-size: 16px; font-weight: 900; color: var(--purple); margin-top: 2px; }
+  .modal .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid var(--line-2);
+                 padding: 9px 2px; font-size: 14px; font-weight: 700; }
+  .modal .line b { font-weight: 900; }
+  .modal .line .minus { color: var(--red); }
+  .modal .line .after { color: var(--purple); }
+  .modal .warn { margin-top: 8px; padding: 9px 11px; border-radius: 10px; background: var(--red-soft); color: var(--red);
+                 font-size: 13px; font-weight: 800; text-align: center; }
+  .modal .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+  .modal .acts button { border-radius: 12px; padding: 12px 18px; font-size: 15px; font-weight: 800;
+                        border: 1px solid var(--line); background: var(--panel-2); }
+  .modal .acts button.primary { background: var(--purple); border-color: var(--purple); color: #fff; flex: 1; }
+  .modal .acts button.danger { background: var(--red); border-color: var(--red); color: #fff; flex: 1; }
+  .modal .acts button:disabled { opacity: .45; }
+
+  /* ── 시트 연결 화면 ── */
+  .cfg-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+  .cfg-card { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--line);
+              border-radius: 20px; padding: 22px 20px; box-shadow: var(--shadow); }
+  .cfg-card h2 { font-size: 19px; font-weight: 900; margin: 8px 0 4px; }
+  .cfg-logo { font-size: 32px; line-height: 1; }
+  .cfg-card label { display: block; margin-top: 12px; font-size: 12.5px; font-weight: 800; color: var(--muted); }
+  .cfg-card .t { width: 100%; margin-top: 5px; font-size: 14px; padding: 11px 12px; border-radius: 12px;
+                 border: 1px solid var(--line); background: var(--bg); }
+  .cfg-card .t:focus { outline: none; border-color: var(--purple); background: var(--panel); }
+  .cfg-msg { min-height: 18px; margin-top: 10px; font-size: 12.5px; color: var(--muted); font-weight: 700; }
+  .cfg-msg.err { color: var(--red); }
+  .cfg-btn { width: 100%; margin-top: 6px; border: 0; border-radius: 12px; padding: 13px; background: var(--purple); color: #fff; font-size: 15px; font-weight: 900; }
+  .cfg-btn:disabled { opacity: .6; }
+  .hint { font-size: 12.5px; color: var(--muted); font-weight: 600; line-height: 1.5; }
+
+  /* ── 번호 고르기 ── */
+  .pk-wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 40px; }
+  .pk-head { text-align: center; margin-bottom: 14px; }
+  .pk-logo { font-size: 46px; line-height: 1.1; }
+  .pk-head h1 { font-size: 24px; font-weight: 900; margin-top: 6px; }
+  .pk-head p { font-size: 14px; color: var(--muted); font-weight: 700; margin-top: 3px; }
+  .pk-search { width: 100%; padding: 13px 15px; font-size: 16px; border-radius: 13px; border: 1.5px solid var(--line);
+               background: var(--panel); margin-bottom: 12px; }
+  .pk-search:focus { outline: none; border-color: var(--purple); }
+  .pk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(106px, 1fr)); gap: 8px; }
+  .pk-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+            min-height: 74px; padding: 8px 6px; border-radius: 14px; border: 1.5px solid var(--line);
+            background: var(--panel); box-shadow: var(--shadow); text-align: center; }
+  .pk-btn b { font-size: 12px; font-weight: 800; color: var(--muted); }
+  .pk-btn span { font-size: 15px; font-weight: 900; line-height: 1.25; word-break: keep-all; }
+  .pk-btn:active { border-color: var(--purple); background: var(--purple-soft); }
+  .pk-foot { margin-top: 16px; text-align: center; font-size: 12px; color: var(--muted); font-weight: 600; }
+
+  /* ── PIN ── */
+  .pin-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px 16px; }
+  .pin-card { width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px;
+              padding: 22px 20px 18px; box-shadow: var(--shadow); text-align: center; }
+  .pin-card.shake { animation: shake .32s; }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+  .pin-logo { font-size: 40px; line-height: 1; }
+  .pin-card h2 { font-size: 21px; font-weight: 900; margin-top: 6px; }
+  .pin-card .who { font-size: 14.5px; font-weight: 800; color: var(--text); margin-top: 4px; }
+  .pin-card .who b { color: var(--purple); }
+  .pin-card .sub { font-size: 13px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+  .pin-notice { margin-top: 9px; padding: 8px 10px; border-radius: 10px; background: var(--yellow-soft); color: var(--yellow);
+                font-size: 12.5px; font-weight: 800; }
+  .pin-dots { display: flex; justify-content: center; gap: 12px; margin: 16px 0 6px; }
+  .pin-dots i { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--line); background: var(--bg); }
+  .pin-dots i.on { background: var(--purple); border-color: var(--purple); }
+  .pin-err { min-height: 20px; font-size: 13px; font-weight: 800; color: var(--red); margin-top: 2px; }
+  .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 8px; }
+  .pin-pad button { height: 62px; border-radius: 15px; border: 1.5px solid var(--line); background: var(--panel-2);
+                    font-size: 24px; font-weight: 900; }
+  .pin-pad button:active { background: var(--purple-soft); border-color: var(--purple); }
+  .pin-pad button.blank { visibility: hidden; }
+  .pin-pad button.del { font-size: 14px; font-weight: 800; color: var(--muted); }
+  .pin-back { margin-top: 12px; border: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 800; text-decoration: underline; }
+
+  /* ── 마켓 화면 ── */
+  .st-top { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+            padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .st-top .logo { font-size: 27px; line-height: 1; }
+  .st-top h1 { font-size: 18px; font-weight: 900; }
+  .st-top .sub { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .st-top .sync { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+  .st-top .sync.ok { color: var(--green); }
+  .st-top .sync.busy { color: var(--blue); }
+  .st-top .sync.err { color: var(--red); }
+  .st-btn { border-radius: 11px; padding: 9px 12px; font-weight: 800; font-size: 13.5px;
+            border: 1px solid var(--line); background: var(--panel); white-space: nowrap; }
+  .st-btn.ghost { color: var(--muted); }
+  .st-main { max-width: 860px; margin: 0 auto; padding: 14px 16px 46px; }
+  .bal-card { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line);
+              border-radius: 18px; padding: 15px 17px; box-shadow: var(--shadow);
+              background-image: radial-gradient(120% 90% at 100% 0%, var(--purple-soft) 0%, transparent 62%); }
+  .bal-card .lab { font-size: 12.5px; color: var(--muted); font-weight: 800; }
+  .bal-card .amt { font-size: 36px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--purple); }
+  .bal-card .amt em { font-style: normal; font-size: 15px; font-weight: 800; color: var(--muted); margin-left: 3px; }
+  .bal-card .amt.neg { color: var(--red); }
+  .bal-card .note { margin-left: auto; text-align: right; font-size: 12.5px; font-weight: 800; color: var(--muted); line-height: 1.45; }
+  .bal-card .note b { color: var(--purple); }
+  .sec { margin-top: 18px; }
+  .sec-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 9px; }
+  .sec-head h2 { font-size: 17px; font-weight: 900; }
+  .sec-head .hint { margin-left: auto; }
+  .pend-box { background: var(--panel); border: 1.5px solid var(--purple); border-radius: 16px; padding: 12px 13px; box-shadow: var(--shadow); }
+  .pend-row { display: flex; align-items: center; gap: 9px; padding: 7px 1px; }
+  .pend-row + .pend-row { border-top: 1px solid var(--line-2); }
+  .pend-em { font-size: 25px; line-height: 1; }
+  .pend-main { flex: 1; min-width: 0; }
+  .pend-main b { font-size: 14.5px; font-weight: 900; }
+  .pend-main span { display: block; font-size: 12px; color: var(--muted); font-weight: 700; }
+  .pend-row button { border: 1px solid var(--line); background: var(--panel-2); border-radius: 9px; padding: 7px 10px; font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+  .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 9px; }
+  @media (min-width: 700px) { .items { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 11px; } }
+  .item { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 13px 13px 12px; border-radius: 16px;
+          border: 1.5px solid var(--line); background: var(--panel); box-shadow: var(--shadow); text-align: left; min-height: 128px; }
+  .item:not(:disabled):active { border-color: var(--purple); background: var(--purple-soft); }
+  .item .em { font-size: 34px; line-height: 1.1; }
+  .item .nm { font-size: 15px; font-weight: 900; line-height: 1.3; word-break: keep-all; }
+  .item .pr { font-size: 14.5px; font-weight: 900; color: var(--purple); margin-top: auto; font-variant-numeric: tabular-nums; }
+  .item .st { font-size: 11px; font-weight: 800; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+  .item .st.low { color: var(--red); border-color: var(--red); background: var(--red-soft); }
+  .item .st.inf { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, var(--line)); background: var(--green-soft); }
+  .item .st.out { color: var(--muted); }
+  .item .short { font-size: 11px; font-weight: 800; color: var(--red); }
+  .item:disabled { opacity: .52; }
+  .tx-list { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 4px 13px; box-shadow: var(--shadow); }
+  .tx-row { display: flex; align-items: center; gap: 9px; padding: 9px 1px; font-size: 13.5px; }
+  .tx-row + .tx-row { border-top: 1px solid var(--line-2); }
+  .tx-when { font-size: 11.5px; color: var(--muted); font-weight: 700; white-space: nowrap; width: 74px; flex: 0 0 auto; }
+  .tx-main { flex: 1; min-width: 0; font-weight: 700; }
+  .tx-main small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+  .tx-delta { font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tx-delta.plus { color: var(--green); }
+  .tx-delta.minus { color: var(--red); }
+  .tx-row.undone { opacity: .5; }
+  .tx-row.undone .tx-main, .tx-row.undone .tx-delta { text-decoration: line-through; }
+  .empty { text-align: center; padding: 18px 10px; color: var(--muted); font-weight: 700; font-size: 13.5px; }
+  .info-line { margin-top: 14px; padding: 10px 12px; border-radius: 12px; background: var(--purple-soft); color: var(--purple);
+               font-size: 12.5px; font-weight: 700; line-height: 1.5; }
+  @media (max-width: 420px) {
+    .st-top h1 { font-size: 16.5px; }
+    .st-top .sync { display: none; }
+    .bal-card .amt { font-size: 31px; }
+    .items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<div id="app"><div class="load-wrap"><div class="load-logo">🛍️</div><div>불러오는 중…</div></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="modal-root" class="modal-root"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════════
+   학생 마켓 — 학생 태블릿용 설치형 웹앱(PWA)
+   · 자료는 구글 시트(Apps Script)에서만 불러오고, 연결 키는 이 기기의 localStorage 에만 저장합니다.
+   · 이 파일에는 학생 이름·시트 주소·연결 키가 들어 있지 않습니다.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+var CFG_KEY = 'cjst_api_cfg_v1';
+var LOGIN_KEY = 'cjst_login_v1';
+var CFG = null;
+try { CFG = JSON.parse(localStorage.getItem(CFG_KEY) || 'null'); } catch(e){ CFG = null; }
+
+var ROSTER = [];
+var ME = null;
+var LOGIN = null;
+var DATA = null;
+var VIEW = 'loading';
+var ERR = '';
+var PIN = { mode: 'login', no: 0, name: '', buf: '', first: '', err: '', tries: 0, lock: false, notice: '' };
+var LIVE = { timer: null, ms: 8000, busy: false, lastAt: 0 };
+var MODAL_BUY = null;
+
+/* ───────── 도우미 ───────── */
+function $(id){ return document.getElementById(id); }
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function nf(n){ return (Number(n)||0).toLocaleString('ko-KR'); }
+function nowClock(){
+  try { return new Date().toLocaleTimeString('ko-KR', { hour:'2-digit', minute:'2-digit' }); } catch(e){ return ''; }
+}
+function hhmm(iso){
+  if(!iso) return '';
+  var d = new Date(iso);
+  if(isNaN(d)) return '';
+  try {
+    var ymd = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(d);
+    var hm = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hour12:false}).format(d);
+    var today = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(new Date());
+    if(ymd === today) return hm;
+    return Number(ymd.slice(5,7)) + '/' + Number(ymd.slice(8,10)) + ' ' + hm;
+  } catch(e){ return String(iso).slice(5,16).replace('T',' '); }
+}
+function toast(msg, err){
+  var t = $('toast'); if(!t) return;
+  t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function(){ t.className = 'toast'; }, 2600);
+}
+
+/* ───────── 연결 설정 · API ───────── */
+function cfgSave(url, token){
+  CFG = { url: String(url||'').trim(), token: String(token||'').trim() };
+  try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch(e){}
+}
+function cfgClear(){ CFG = null; try { localStorage.removeItem(CFG_KEY); } catch(e){} }
+function cfgReady(){ return !!(CFG && CFG.url && CFG.token); }
+function saveLogin(o){ LOGIN = o; try { localStorage.setItem(LOGIN_KEY, JSON.stringify(o)); } catch(e){} }
+function loadLogin(){ try { return JSON.parse(localStorage.getItem(LOGIN_KEY) || 'null'); } catch(e){ return null; } }
+function clearLogin(){ LOGIN = null; try { localStorage.removeItem(LOGIN_KEY); } catch(e){} }
+
+function cfgFromQuery(){
+  var p;
+  try { p = new URLSearchParams(location.search || ''); } catch(e){ return false; }
+  var url = p.get('api') || p.get('url') || '';
+  var tok = p.get('key') || p.get('token') || '';
+  if(!url || !tok) return false;
+  cfgSave(url, tok);
+  try {
+    var u = new URL(location.href);
+    ['api','url','key','token'].forEach(function(k){ u.searchParams.delete(k); });
+    var q = u.searchParams.toString();
+    history.replaceState(null, '', u.pathname + (q ? '?' + q : '') + u.hash);
+  } catch(e){}
+  return true;
+}
+
+function apiFetch(url, opt){
+  opt = opt || {};
+  var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ try { ctrl.abort(); } catch(e){} }, 25000) : null;
+  if(ctrl) opt.signal = ctrl.signal;
+  opt.redirect = 'follow';
+  opt.cache = 'no-store';
+  return fetch(url, opt).then(function(r){
+    return r.text().then(function(t){
+      if(timer) clearTimeout(timer);
+      var d = null;
+      try { d = JSON.parse(t); } catch(e){ d = null; }
+      if(!d) throw new Error('시트 응답을 읽지 못했어요' + (r.ok ? '' : ' (HTTP ' + r.status + ')'));
+      if(d.ok === false && d.error === 'unauthorized') throw new Error('연결 키가 맞지 않아요');
+      return d;
+    });
+  }, function(err){
+    if(timer) clearTimeout(timer);
+    throw new Error(err && err.name === 'AbortError' ? '시간이 너무 오래 걸려요. 잠시 뒤 다시 해 주세요' : '시트에 연결하지 못했어요');
+  });
+}
+function apiGet(action){
+  if(!cfgReady()) return Promise.reject(new Error('연결이 아직 없어요'));
+  var q = 'token=' + encodeURIComponent(CFG.token) + '&action=' + encodeURIComponent(action);
+  var url = CFG.url + (CFG.url.indexOf('?') >= 0 ? '&' : '?') + q;
+  return apiFetch(url, { method: 'GET' });
+}
+function apiPost(action, payload){
+  if(!cfgReady()) return Promise.reject(new Error('연결이 아직 없어요'));
+  var body = { token: CFG.token, action: action };
+  if(payload) for(var k in payload) body[k] = payload[k];
+  return apiFetch(CFG.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(body)
+  });
+}
+
+/* ───────── 연결 화면 ───────── */
+function viewConnect(msg){
+  return '<div class="cfg-wrap"><div class="cfg-card">' +
+      '<div class="cfg-logo">🛍️</div>' +
+      '<h2>학급 마켓 연결하기</h2>' +
+      '<p class="hint">선생님께 받은 주소와 연결 키를 한 번만 넣으면 이 기기에 기억해 둡니다.</p>' +
+      '<label for="cfg-url">웹앱 주소</label>' +
+      '<input id="cfg-url" class="t" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc((CFG && CFG.url) || '') + '">' +
+      '<label for="cfg-key">연결 키</label>' +
+      '<input id="cfg-key" class="t" type="text" autocomplete="off" spellcheck="false" placeholder="연결 키" value="' + esc((CFG && CFG.token) || '') + '">' +
+      '<div class="cfg-msg" id="cfg-msg">' + esc(msg || '') + '</div>' +
+      '<button class="cfg-btn" type="button" id="cfg-save">연결하기</button>' +
+      '<p class="hint" style="margin-top:10px">받은 연결 링크(주소에 api·key 가 들어 있는 링크)를 열면 자동으로 연결돼요.</p>' +
+    '</div></div>';
+}
+function bindConnect(){
+  var btn = $('cfg-save');
+  if(!btn) return;
+  btn.addEventListener('click', function(){
+    var url = ($('cfg-url').value || '').trim();
+    var tok = ($('cfg-key').value || '').trim();
+    var msg = $('cfg-msg');
+    if(!url || !tok){ if(msg){ msg.textContent = '주소와 연결 키를 둘 다 넣어 주세요.'; msg.className = 'cfg-msg err'; } return; }
+    if(!/^https?:\/\//i.test(url)){ if(msg){ msg.textContent = '주소는 http:// 또는 https:// 로 시작해야 해요.'; msg.className = 'cfg-msg err'; } return; }
+    btn.disabled = true; btn.textContent = '확인하는 중…';
+    if(msg){ msg.textContent = ''; msg.className = 'cfg-msg'; }
+    cfgSave(url.replace(/\s+/g, ''), tok.replace(/\s+/g, ''));
+    apiGet('studentBootstrap').then(function(d){
+      if(d && d.ok){ toast('연결했어요'); boot(); }
+      else throw new Error((d && d.error) || '연결하지 못했어요');
+    }).catch(function(err){
+      cfgClear();
+      btn.disabled = false; btn.textContent = '연결하기';
+      if(msg){ msg.textContent = (err && err.message) || '연결하지 못했어요'; msg.className = 'cfg-msg err'; }
+    });
+  });
+}
+
+/* ───────── 시작 · 번호 고르기 ───────── */
+function boot(){
+  ERR = '';
+  if(!cfgReady()){ VIEW = 'connect'; render(); return; }
+  VIEW = 'loading'; render();
+  apiGet('studentBootstrap').then(function(d){
+    if(!d || !d.ok){ ERR = (d && d.error) || '시트를 읽지 못했어요'; VIEW = 'loaderr'; render(); return; }
+    ROSTER = d.roster || [];
+    var saved = loadLogin();
+    if(saved && saved.no){
+      apiPost('studentLogin', { no: saved.no, pin: saved.pin }).then(function(r){
+        if(r && r.ok && !r.needPin){ PIN.no = Number(saved.no); enterMarket(r, saved.pin); return; }
+        if(r && r.ok && r.needPin){
+          clearLogin();
+          PIN = { mode: 'set', no: Number(saved.no), name: (r.student && r.student.name) || '', buf: '', first: '', err: '', tries: 0, lock: false, notice: '선생님이 PIN을 초기화했어요. 새 4자리 PIN을 정해 주세요.' };
+          VIEW = 'pin'; renderPin();
+          return;
+        }
+        clearLogin(); goPick();
+      }).catch(function(){ clearLogin(); goPick(); });
+      return;
+    }
+    goPick();
+  }).catch(function(e){
+    ERR = (e && e.message) || '시트에 연결하지 못했어요';
+    VIEW = 'loaderr'; render();
+  });
+}
+function stopLive(){ if(LIVE.timer){ clearInterval(LIVE.timer); LIVE.timer = null; } }
+function goPick(){
+  stopLive();
+  clearLogin();
+  DATA = null; ME = null;
+  VIEW = 'pick'; render();
+  setTimeout(function(){ var q = $('pk-q'); if(q) q.focus(); }, 60);
+}
+function findRoster(no){ for(var i=0;i<ROSTER.length;i++) if(Number(ROSTER[i].no)===Number(no)) return ROSTER[i]; return null; }
+function chooseStudent(no){
+  var s = findRoster(no);
+  if(!s) return;
+  apiPost('studentLogin', { no: s.no, pin: '' }).then(function(d){
+    if(d && d.ok && d.needPin){
+      PIN = { mode: 'set', no: s.no, name: s.name, buf: '', first: '', err: '', tries: 0, lock: false, notice: '' };
+      VIEW = 'pin'; renderPin(); return;
+    }
+    if(d && d.ok === false && d.code === 'wrong-pin'){
+      PIN = { mode: 'login', no: s.no, name: s.name, buf: '', first: '', err: '', tries: 0, lock: false, notice: '' };
+      VIEW = 'pin'; renderPin(); return;
+    }
+    if(d && d.ok){ PIN.no = s.no; PIN.name = s.name; enterMarket(d, ''); return; }
+    toast((d && d.error) || '들어가지 못했어요', true);
+  }).catch(function(e){ toast('시트에 연결하지 못했어요: ' + ((e && e.message) || e), true); });
+}
+
+function viewPick(){
+  return '<div class="pk-wrap">' +
+    '<div class="pk-head"><div class="pk-logo">🛍️</div><h1>학급 마켓</h1><p>내 번호를 눌러 주세요</p></div>' +
+    '<input id="pk-q" class="pk-search" type="search" placeholder="이름이나 번호로 찾기" autocomplete="off">' +
+    '<div class="pk-grid" id="pk-grid">' + pickGridHtml('') + '</div>' +
+    '<p class="pk-foot">처음이면 4자리 PIN을 새로 정하고, 다음부터는 그 PIN으로 들어와요.</p>' +
+  '</div>';
+}
+function pickGridHtml(q){
+  q = String(q || '').trim().toLowerCase();
+  var list = ROSTER.filter(function(s){
+    if(!q) return true;
+    return String(s.no).indexOf(q) === 0 || String(s.name).toLowerCase().indexOf(q) >= 0;
+  });
+  if(!list.length) return '<p class="empty" style="grid-column:1/-1">찾는 학생이 없어요.</p>';
+  return list.map(function(s){
+    return '<button type="button" class="pk-btn" data-pick="' + s.no + '"><b>' + s.no + '번</b><span>' + esc(s.name) + '</span></button>';
+  }).join('');
+}
+
+/* ───────── PIN ───────── */
+function viewPin(){
+  var head = '', sub = '';
+  if(PIN.mode === 'login'){ head = 'PIN 4자리'; sub = 'PIN을 눌러 주세요'; }
+  else if(PIN.mode === 'set'){ head = 'PIN 정하기'; sub = '쓸 4자리 PIN을 정해 주세요'; }
+  else { head = 'PIN 확인'; sub = '한 번 더 눌러 주세요'; }
+  var keys = '';
+  for(var i = 1; i <= 9; i++) keys += '<button type="button" data-key="' + i + '">' + i + '</button>';
+  keys += '<button type="button" class="del" data-key="del">지움</button>' +
+          '<button type="button" data-key="0">0</button>' +
+          '<button type="button" class="blank" tabindex="-1"></button>';
+  return '<div class="pin-wrap"><div class="pin-card" id="pin-card">' +
+      '<div class="pin-logo">' + (PIN.mode === 'login' ? '🔐' : '✨') + '</div>' +
+      '<h2>' + head + '</h2>' +
+      '<div class="who"><b>' + PIN.no + '번 ' + esc(PIN.name) + '</b> 학생</div>' +
+      '<div class="sub">' + sub + '</div>' +
+      (PIN.notice ? '<div class="pin-notice">' + esc(PIN.notice) + '</div>' : '') +
+      '<div class="pin-dots" id="pin-dots"><i></i><i></i><i></i><i></i></div>' +
+      '<div class="pin-err" id="pin-err">' + esc(PIN.err || '') + '</div>' +
+      '<div class="pin-pad" id="pin-pad">' + keys + '</div>' +
+      '<button type="button" class="pin-back" data-back-pick>← 다른 학생 고르기</button>' +
+    '</div></div>';
+}
+function renderPin(){
+  var app = $('app');
+  app.innerHTML = viewPin();
+  paintPin();
+  if(PIN.lock){
+    var pad = $('pin-pad');
+    if(pad){ pad.style.pointerEvents = 'none'; pad.style.opacity = '.45'; }
+  }
+}
+function paintPin(){
+  var dots = document.querySelectorAll('#pin-dots i');
+  for(var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i < PIN.buf.length);
+  var err = $('pin-err'); if(err) err.textContent = PIN.err || '';
+}
+function shakePin(){
+  var card = $('pin-card');
+  if(card){ card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+}
+function pinPress(k){
+  if(PIN.lock) return;
+  if(k === 'del'){ PIN.buf = PIN.buf.slice(0, -1); paintPin(); return; }
+  if(!/^\d$/.test(String(k))) return;
+  if(PIN.buf.length >= 4) return;
+  PIN.buf += String(k);
+  paintPin();
+  if(PIN.buf.length === 4) setTimeout(pinComplete, 140);
+}
+function pinCooldown(sec){
+  var pad = $('pin-pad');
+  PIN.lock = true;
+  var n = sec;
+  if(pad){ pad.style.pointerEvents = 'none'; pad.style.opacity = '.45'; }
+  var t = setInterval(function(){
+    if(n <= 0){
+      clearInterval(t); PIN.lock = false; PIN.tries = 0; PIN.err = '';
+      var p2 = $('pin-pad'); if(p2){ p2.style.pointerEvents = ''; p2.style.opacity = ''; }
+      paintPin();
+      return;
+    }
+    PIN.err = '잠시 뒤 다시 해 주세요 (' + n + '초)';
+    paintPin();
+    n--;
+  }, 1000);
+}
+function pinComplete(){
+  if(PIN.lock) return;
+  var code = PIN.buf;
+  if(PIN.mode === 'set'){
+    PIN.first = code; PIN.buf = ''; PIN.mode = 'confirm'; PIN.err = ''; renderPin(); return;
+  }
+  if(PIN.mode === 'confirm'){
+    if(code !== PIN.first){
+      PIN.mode = 'set'; PIN.first = ''; PIN.buf = ''; PIN.err = '두 번이 달라요. 처음부터 다시 정해 주세요.';
+      renderPin(); shakePin(); return;
+    }
+    PIN.lock = true;
+    apiPost('studentSetPin', { no: PIN.no, pin: code }).then(function(d){
+      PIN.lock = false;
+      if(d && d.ok){ saveLogin({ no: PIN.no, pin: code }); enterMarket(d, code); return; }
+      PIN.buf = ''; PIN.first = '';
+      PIN.err = (d && d.error) || 'PIN을 정하지 못했어요';
+      if(d && d.code === 'already-set') PIN.mode = 'login';
+      else PIN.mode = 'set';
+      renderPin();
+    }).catch(function(e){
+      PIN.lock = false; PIN.buf = ''; PIN.first = '';
+      PIN.err = '연결하지 못했어요. 잠시 뒤 다시 해 주세요';
+      renderPin();
+    });
+    return;
+  }
+  /* login */
+  PIN.lock = true;
+  apiPost('studentLogin', { no: PIN.no, pin: code }).then(function(d){
+    PIN.lock = false;
+    if(d && d.ok && !d.needPin){ saveLogin({ no: PIN.no, pin: code }); enterMarket(d, code); return; }
+    if(d && d.ok && d.needPin){
+      PIN.mode = 'set'; PIN.buf = ''; PIN.first = ''; PIN.err = ''; renderPin(); return;
+    }
+    PIN.tries++; PIN.buf = '';
+    PIN.err = 'PIN이 맞지 않아요' + (PIN.tries >= 3 ? ' (' + PIN.tries + '번)' : '');
+    renderPin(); shakePin();
+    if(PIN.tries >= 5) pinCooldown(15);
+  }).catch(function(e){
+    PIN.lock = false; PIN.buf = '';
+    PIN.err = '연결하지 못했어요. 잠시 뒤 다시 해 주세요';
+    renderPin();
+  });
+}
+
+/* ───────── 마켓 ───────── */
+function enterMarket(d, pin){
+  LOGIN = { no: Number((d.student && d.student.no) || PIN.no), pin: pin };
+  saveLogin(LOGIN);
+  DATA = d; ME = d.student;
+  MODAL_BUY = null; closeModal();
+  VIEW = 'market';
+  render();
+  liveStart();
+}
+function stockInfo(it){
+  if(!it) return { txt: '품절', cls: 'out', out: true, left: 0 };
+  if(it.soldout) return { txt: '품절', cls: 'out', out: true, left: 0 };
+  if(it.stock === null || it.stock === undefined || it.stock === '') return { txt: '여유(무제한)', cls: 'inf', out: false, left: Infinity };
+  var n = Math.floor(Number(it.stock));
+  if(isNaN(n)) return { txt: '여유(무제한)', cls: 'inf', out: false, left: Infinity };
+  if(n <= 0) return { txt: '품절', cls: 'out', out: true, left: 0 };
+  return { txt: n + '개 남음', cls: n <= 3 ? 'low' : '', out: false, left: n };
+}
+function findItem(id){
+  var a = (DATA && DATA.items) || [];
+  for(var i = 0; i < a.length; i++) if(String(a[i].id) === String(id)) return a[i];
+  return null;
+}
+function myPending(){
+  return ((DATA && DATA.requests) || []).filter(function(r){ return String(r.status || 'pending') === 'pending'; });
+}
+function statusLabel(st){
+  return st === 'approved' ? '승인 · 받았어요' : (st === 'rejected' ? '거절 · 해피 돌아옴' : (st === 'canceled' ? '취소됨' : '승인 기다리는 중'));
+}
+function viewMarket(){
+  var d = DATA || { student: ME || {}, balance: 0, items: [], requests: [], tx: [] };
+  var bal = Number(d.balance || 0);
+  var pend = myPending();
+  var items = d.items || [];
+  var tx = d.tx || [];
+  var html = '<header class="st-top">' +
+      '<span class="logo">🛍️</span>' +
+      '<div><h1>학급 마켓</h1><div class="sub">' + esc((ME && ME.no) || '') + '번 ' + esc((ME && ME.name) || '') + '</div></div>' +
+      '<span class="grow"></span>' +
+      '<span class="sync ok" id="st-sync">맞추는 중…</span>' +
+      '<button type="button" class="st-btn ghost" data-refresh title="새로고침">↻ 새로고침</button>' +
+      '<button type="button" class="st-btn ghost" data-logout>다른 학생</button>' +
+    '</header>' +
+    '<main class="st-main">' +
+      '<section class="bal-card">' +
+        '<div><div class="lab">내 해피</div><div class="amt' + (bal < 0 ? ' neg' : '') + '">' + nf(bal) + '<em>해피</em></div></div>' +
+        '<div class="note">' + (pend.length ? ('승인 기다리는 신청 <b>' + pend.length + '건</b>') : '승인 기다리는 신청 없음') + '</div>' +
+      '</section>';
+
+  if(pend.length){
+    html += '<section class="sec"><div class="sec-head"><h2>⏳ 승인 기다리는 중</h2><span class="hint">물건을 받으면 승인돼요</span></div>' +
+      '<div class="pend-box">' + pend.map(function(r){
+        return '<div class="pend-row" data-req="' + esc(r.id) + '">' +
+          '<span class="pend-em">' + esc(r.emoji || '🎁') + '</span>' +
+          '<div class="pend-main"><b>' + esc(r.itemName) + '</b><span>' + nf(r.price) + '해피 차감됨 · ' + esc(hhmm(r.at)) + '</span></div>' +
+          '<button type="button" data-cancel="' + esc(r.id) + '">신청 취소</button>' +
+        '</div>';
+      }).join('') + '</div></section>';
+  }
+
+  html += '<section class="sec"><div class="sec-head"><h2>🛒 마켓 물건</h2><span class="hint">' + items.length + '개</span></div>';
+  if(!items.length){
+    html += '<p class="empty">지금은 올라온 물건이 없어요. 잠시 뒤 다시 확인해 보세요.</p>';
+  } else {
+    html += '<div class="items">' + items.map(function(it){
+      var st = stockInfo(it);
+      var price = Number(it.price || 0);
+      var short = !st.out && bal < price;
+      return '<button type="button" class="item" data-item="' + esc(it.id) + '"' + (st.out ? ' disabled' : '') + '>' +
+        '<span class="em">' + esc(it.emoji || '🎁') + '</span>' +
+        '<span class="nm">' + esc(it.name) + '</span>' +
+        '<span class="pr">' + nf(price) + '해피</span>' +
+        '<span class="st ' + st.cls + '">' + esc(st.txt) + '</span>' +
+        (short ? '<span class="short">해피가 ' + nf(price - bal) + ' 부족해요</span>' : '') +
+      '</button>';
+    }).join('') + '</div>';
+  }
+  html += '<div class="info-line">물건을 누르면 신청할 수 있어요. 신청하면 해피와 재고가 바로 차감되고, 선생님이 물건을 주면 <b>승인</b>돼요. 거절되면 해피와 재고가 돌아와요.</div></section>';
+
+  html += '<section class="sec"><div class="sec-head"><h2>🧾 내 최근 내역</h2><span class="hint">최근 15건</span></div>';
+  if(!tx.length){
+    html += '<p class="empty">아직 내역이 없어요.</p>';
+  } else {
+    html += '<div class="tx-list">' + tx.map(function(t){
+      var dl = Number(t.delta || 0);
+      return '<div class="tx-row' + (t.undone ? ' undone' : '') + '">' +
+        '<span class="tx-when">' + esc(hhmm(t.at)) + '</span>' +
+        '<span class="tx-main">' + esc(t.reason || '학급 화폐') + '<small>' + esc(t.kind || (dl > 0 ? '지급' : '차감')) + (t.undone ? ' · 취소됨' : '') + '</small></span>' +
+        '<span class="tx-delta ' + (dl >= 0 ? 'plus' : 'minus') + '">' + (dl > 0 ? '+' : '') + nf(dl) + '</span>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+  html += '</section>' +
+      '<section class="sec"><div class="sec-head"><h2>🕒 승인·거절된 신청</h2></div>' +
+      ((d.requests || []).filter(function(r){ return String(r.status || 'pending') !== 'pending'; }).length
+        ? '<div class="tx-list">' + (d.requests || []).filter(function(r){ return String(r.status || 'pending') !== 'pending'; }).slice(0, 8).map(function(r){
+            return '<div class="tx-row"><span class="tx-when">' + esc(hhmm(r.resolvedAt || r.at)) + '</span>' +
+              '<span class="tx-main">' + esc(r.emoji || '🎁') + ' ' + esc(r.itemName) + '<small>' + nf(r.price) + '해피</small></span>' +
+              '<span class="tx-delta" style="font-size:12px;color:' + (r.status === 'approved' ? 'var(--green)' : (r.status === 'rejected' ? 'var(--red)' : 'var(--muted)')) + '">' + esc(statusLabel(r.status)) + '</span></div>';
+          }).join('') + '</div>'
+        : '<p class="empty">아직 처리된 신청이 없어요.</p>') +
+      '</section>' +
+    '</main>';
+  return html;
+}
+function setSync(text, cls){
+  var el = $('st-sync');
+  if(!el) return;
+  el.textContent = text;
+  el.className = 'sync' + (cls ? ' ' + cls : '');
+}
+
+function render(){
+  var app = $('app');
+  if(!app) return;
+  if(VIEW === 'connect'){ app.innerHTML = viewConnect(); bindConnect(); return; }
+  if(VIEW === 'loading'){
+    app.innerHTML = '<div class="load-wrap"><div class="load-logo">🛍️</div><div>불러오는 중…</div></div>';
+    return;
+  }
+  if(VIEW === 'loaderr'){
+    app.innerHTML = '<div class="load-wrap"><div class="load-logo">😥</div><div>' + esc(ERR || '불러오지 못했어요') + '</div>' +
+      '<button type="button" class="st-btn" id="retry-boot" style="margin-top:8px">↻ 다시 해 보기</button>' +
+      '<button type="button" class="st-btn ghost" id="reset-cfg" style="margin-top:4px">연결 다시 설정</button></div>';
+    var rb = $('retry-boot'); if(rb) rb.onclick = function(){ boot(); };
+    var rc = $('reset-cfg'); if(rc) rc.onclick = function(){ cfgClear(); clearLogin(); VIEW = 'connect'; render(); };
+    return;
+  }
+  if(VIEW === 'pick'){ app.innerHTML = viewPick(); return; }
+  if(VIEW === 'pin'){ renderPin(); return; }
+  if(VIEW === 'market'){
+    var y = window.scrollY || 0;
+    app.innerHTML = viewMarket();
+    setSync('방금 맞췄어요', 'ok');
+    try { window.scrollTo(0, y); } catch(e){}
+    if(MODAL_BUY) reopenBuyModal();
+    return;
+  }
+}
+
+/* ───────── 새로고침 · 자동 맞추기 ───────── */
+function liveStart(){
+  if(LIVE.timer) return;
+  LIVE.timer = setInterval(function(){ refresh(false); }, LIVE.ms);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') refresh(true); });
+  window.addEventListener('focus', function(){ refresh(true); });
+  window.addEventListener('online', function(){ refresh(true); });
+}
+function refresh(manual){
+  if(VIEW !== 'market' || !LOGIN || !cfgReady()) return;
+  if(LIVE.busy) return;
+  if(document.visibilityState === 'hidden' && !manual) return;
+  LIVE.busy = true;
+  setSync('맞추는 중…', 'busy');
+  apiPost('studentState', { no: LOGIN.no, pin: LOGIN.pin }).then(function(d){
+    LIVE.busy = false;
+    LIVE.lastAt = Date.now();
+    if(d && d.ok){
+      var before = JSON.stringify(DATA);
+      DATA = d; ME = d.student;
+      if(manual){ render(); toast('시트에서 다시 읽었어요'); }
+      else if(JSON.stringify(DATA) !== before){ render(); }
+      else setSync('방금 맞췄어요', 'ok');
+      return;
+    }
+    if(d && (d.code === 'need-pin' || d.code === 'wrong-pin')){
+      handlePinReset(d.code);
+      return;
+    }
+    setSync(d && d.error ? String(d.error) : '연결이 흔들려요', 'err');
+    if(manual) toast((d && d.error) || '다시 읽지 못했어요', true);
+  }).catch(function(e){
+    LIVE.busy = false;
+    setSync('연결이 흔들려요', 'err');
+    if(manual) toast('시트에 연결하지 못했어요: ' + ((e && e.message) || e), true);
+  });
+}
+function handlePinReset(code){
+  stopLive();
+  var no = LOGIN ? LOGIN.no : PIN.no;
+  var name = (ME && ME.name) || PIN.name || '';
+  clearLogin();
+  DATA = null; ME = null;
+  if(code === 'need-pin'){
+    PIN = { mode: 'set', no: no, name: name, buf: '', first: '', err: '', tries: 0, lock: false, notice: '선생님이 PIN을 초기화했어요. 새 4자리 PIN을 정해 주세요.' };
+  } else {
+    PIN = { mode: 'login', no: no, name: name, buf: '', first: '', err: 'PIN이 바뀌었어요. 다시 눌러 주세요.', tries: 0, lock: false, notice: '' };
+  }
+  VIEW = 'pin'; renderPin();
+}
+
+/* ───────── 사기 · 취소 ───────── */
+function openBuyModal(itemId){
+  var it = findItem(itemId);
+  if(!it) return;
+  MODAL_BUY = String(it.id);
+  paintBuyModal(it);
+}
+function closeModal(){
+  var r = $('modal-root');
+  if(r){ r.className = 'modal-root'; r.innerHTML = ''; }
+  MODAL_BUY = null;
+}
+function reopenBuyModal(){
+  var it = findItem(MODAL_BUY);
+  if(it) paintBuyModal(it); else closeModal();
+}
+function paintBuyModal(it){
+  var bal = Number((DATA && DATA.balance) || 0);
+  var price = Number(it.price || 0);
+  var st = stockInfo(it);
+  var after = bal - price;
+  var can = !st.out && bal >= price;
+  var why = '';
+  if(st.out) why = '지금은 품절이에요.';
+  else if(bal < price) why = '해피가 모자라요. (필요 ' + nf(price) + '해피 · 지금 ' + nf(bal) + '해피)';
+  var r = $('modal-root');
+  r.className = 'modal-root open';
+  r.innerHTML = '<div class="modal-back" id="buy-back"><div class="modal" role="dialog" aria-modal="true">' +
+      '<div class="item-hero"><div class="em">' + esc(it.emoji || '🎁') + '</div>' +
+        '<div class="nm">' + esc(it.name) + '</div><div class="pr">' + nf(price) + '해피</div>' +
+        '<div style="margin-top:5px"><span class="st ' + st.cls + '" style="font-size:12px;font-weight:800;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--muted)">' + esc(st.txt) + '</span></div></div>' +
+      '<div class="line"><span>지금 내 해피</span><b>' + nf(bal) + '해피</b></div>' +
+      '<div class="line"><span>신청하면 차감</span><b class="minus">−' + nf(price) + '해피</b></div>' +
+      '<div class="line"><span>신청 후 해피</span><b class="after">' + nf(after) + '해피</b></div>' +
+      '<p class="desc" style="margin-top:6px">신청하면 해피와 재고가 바로 차감돼요.\n선생님이 물건을 주면 승인되고, 거절하면 해피와 재고가 돌아와요.' + (st.left !== Infinity && !st.out ? '\n(남은 재고 ' + st.left + '개)' : '') + '</p>' +
+      (why ? '<div class="warn">' + esc(why) + '</div>' : '') +
+      '<div class="acts"><button type="button" id="buy-no">닫기</button>' +
+        '<button type="button" class="primary" id="buy-yes"' + (can ? '' : ' disabled') + '>' + (can ? '신청하기' : '신청할 수 없어요') + '</button></div>' +
+    '</div></div>';
+  var no = $('buy-no'); if(no) no.onclick = closeModal;
+  var back = $('buy-back');
+  if(back) back.addEventListener('click', function(e){ if(e.target === back) closeModal(); });
+  var yes = $('buy-yes');
+  if(yes) yes.onclick = function(){ if(!can) return; sendRequest(it, yes); };
+}
+function sendRequest(it, btn){
+  if(btn){ btn.disabled = true; btn.textContent = '신청하는 중…'; }
+  var reqId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  apiPost('requestMarketPurchase', { no: LOGIN.no, pin: LOGIN.pin, itemId: it.id, requestId: reqId }).then(function(d){
+    if(d && d.ok){
+      DATA = d; ME = d.student || ME;
+      closeModal();
+      render();
+      toast('신청 완료! ' + it.name + ' · 승인되면 물건을 받아요');
+      return;
+    }
+    if(d && (d.code === 'need-pin' || d.code === 'wrong-pin')){ handlePinReset(d.code); return; }
+    if(btn){ btn.disabled = false; btn.textContent = '신청하기'; }
+    var msg = (d && d.error) || '신청하지 못했어요';
+    if(btn){
+      var warn = document.querySelector('#modal-root .warn');
+      if(warn){ warn.textContent = msg; }
+      else {
+        var box = document.createElement('div'); box.className = 'warn'; box.textContent = msg;
+        var acts = document.querySelector('#modal-root .acts');
+        if(acts && acts.parentNode) acts.parentNode.insertBefore(box, acts);
+      }
+    }
+    toast(msg, true);
+  }).catch(function(e){
+    if(btn){ btn.disabled = false; btn.textContent = '신청하기'; }
+    toast('신청하지 못했어요: ' + ((e && e.message) || e), true);
+  });
+}
+function askCancelReq(id){
+  var d = DATA || {};
+  var req = null;
+  (d.requests || []).forEach(function(r){ if(String(r.id) === String(id)) req = r; });
+  if(!req) return;
+  var r = $('modal-root');
+  r.className = 'modal-root open';
+  r.innerHTML = '<div class="modal-back" id="can-back"><div class="modal" role="dialog" aria-modal="true">' +
+      '<h3>신청을 취소할까요?</h3>' +
+      '<p class="desc">' + esc((req.emoji || '🎁') + ' ' + req.itemName) + ' · ' + nf(req.price) + '해피\n취소하면 해피와 재고가 바로 돌아와요.</p>' +
+      '<div class="acts"><button type="button" id="can-no">닫기</button>' +
+        '<button type="button" class="danger" id="can-yes">신청 취소</button></div>' +
+    '</div></div>';
+  var no = $('can-no'); if(no) no.onclick = closeModal;
+  var back = $('can-back'); if(back) back.addEventListener('click', function(e){ if(e.target === back) closeModal(); });
+  var yes = $('can-yes');
+  if(yes) yes.onclick = function(){
+    yes.disabled = true; yes.textContent = '취소하는 중…';
+    apiPost('cancelMarketRequest', { no: LOGIN.no, pin: LOGIN.pin, id: id }).then(function(res){
+      if(res && res.ok){
+        DATA = res; ME = res.student || ME;
+        closeModal(); render();
+        toast('신청을 취소했어요 · ' + nf(req.price) + '해피가 돌아왔어요');
+        return;
+      }
+      if(res && (res.code === 'need-pin' || res.code === 'wrong-pin')){ handlePinReset(res.code); return; }
+      yes.disabled = false; yes.textContent = '신청 취소';
+      toast((res && res.error) || '취소하지 못했어요', true);
+    }).catch(function(e){
+      yes.disabled = false; yes.textContent = '신청 취소';
+      toast('취소하지 못했어요: ' + ((e && e.message) || e), true);
+    });
+  };
+}
+function logout(){
+  stopLive();
+  clearLogin();
+  DATA = null; ME = null;
+  closeModal();
+  goPick();
+}
+
+/* ───────── 클릭·입력 ───────── */
+document.addEventListener('click', function(e){
+  var el = e.target && e.target.closest ? e.target.closest('[data-pick],[data-key],[data-back-pick],[data-logout],[data-refresh],[data-item],[data-cancel]') : null;
+  if(!el) return;
+  var g = function(k){ return el.getAttribute(k); };
+  if(g('data-pick') !== null){ e.preventDefault(); chooseStudent(Number(g('data-pick'))); return; }
+  if(g('data-key') !== null){ e.preventDefault(); pinPress(g('data-key')); return; }
+  if(g('data-back-pick') !== null){ e.preventDefault(); goPick(); return; }
+  if(g('data-logout') !== null){ e.preventDefault(); logout(); return; }
+  if(g('data-refresh') !== null){ e.preventDefault(); refresh(true); return; }
+  if(g('data-item') !== null){ e.preventDefault(); openBuyModal(g('data-item')); return; }
+  if(g('data-cancel') !== null){ e.preventDefault(); askCancelReq(g('data-cancel')); return; }
+});
+document.addEventListener('input', function(e){
+  var el = e.target;
+  if(el && el.id === 'pk-q'){
+    var box = $('pk-grid');
+    if(box) box.innerHTML = pickGridHtml(el.value);
+  }
+});
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape') closeModal();
+});
+
+/* ───────── 시작 ───────── */
+try { cfgFromQuery(); } catch(e){}
+if('serviceWorker' in navigator){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
+boot();
+</script>
+</body>
+</html>
