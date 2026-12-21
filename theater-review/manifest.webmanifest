@@ -2,7 +2,7 @@
   "id": "/theater-review/",
   "name": "〈기억 세탁소〉 연극 감상",
   "short_name": "연극 감상",
-  "description": "연극 감상문 쓰고, 메시지 짚고, 익명으로 서로 투표하는 교실 앱",
+  "description": "연극 감상문 쓰고, 메시지 짚고, 익명으로 서로 투표하고, 인상 깊은 표현을 보드에 모으는 교실 앱",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",

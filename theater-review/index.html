@@ -245,6 +245,61 @@
   .modal .acts{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap}
   .muted{color:var(--muted)}
   .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
+
+  /* ───── 인상 깊은 표현 보드 ───── */
+  .srcwrap{display:grid; gap:12px; margin-top:12px; max-height:480px; overflow:auto; padding:3px; -webkit-overflow-scrolling:touch}
+  @media (min-width:820px){ .srcwrap{grid-template-columns:1fr 1fr} }
+  .srccard{
+    background:var(--card); border:2px solid var(--line); border-radius:18px; padding:14px;
+    display:flex; flex-direction:column; gap:9px; transition:border-color .15s ease;
+  }
+  .srccard.sel{border-color:var(--sun); box-shadow:0 0 0 3px rgba(242,183,5,.22)}
+  .srccard .whead{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
+  .srccard .wno{font-size:13px; font-weight:900; color:#fff; background:var(--brand); border-radius:999px; padding:4px 11px}
+  .srccard.sel .wno{background:var(--sun); color:#3d2c00}
+  .srccard .pick{
+    border:1.5px solid var(--line); background:var(--paper); color:var(--ink); border-radius:11px;
+    padding:8px 12px; font-size:13px; font-weight:900; cursor:pointer; font-family:inherit;
+  }
+  .srccard.sel .pick{background:var(--sun); border-color:transparent; color:#3d2c00}
+  .srccard .quote .qt{font-size:15px; line-height:1.62}
+  .srccard .block{font-size:13.5px; line-height:1.66}
+  .picked{
+    border:2px solid rgba(242,183,5,.65); background:linear-gradient(180deg, rgba(242,183,5,.09), transparent 72%);
+    border-radius:18px; padding:15px 16px; margin-top:12px;
+  }
+  .picked .pk-head{display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; font-weight:900}
+  .picked .pk-wno{font-size:13px; font-weight:900; color:#fff; background:var(--brand); border-radius:999px; padding:4px 11px}
+  .picked .pf{margin-top:10px}
+  .picked .pf .pl{font-size:11.5px; font-weight:900; color:var(--muted); display:block; margin-bottom:3px; letter-spacing:.02em}
+  .picked .ptext{font-size:15.5px; line-height:1.9; font-weight:600; white-space:normal; word-break:break-word}
+  .picked .sent{cursor:pointer; border-radius:6px; padding:2px 1px; transition:background .1s ease}
+  .picked .sent:hover{background:rgba(242,183,5,.30)}
+  .picked .sent:active{background:rgba(46,196,182,.38)}
+  .picked .take-row{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px}
+
+  .boardgrid{columns:3 250px; column-gap:14px; margin-top:14px}
+  .bcard{
+    break-inside:avoid; -webkit-column-break-inside:avoid; page-break-inside:avoid; display:inline-block;
+    width:100%; margin:0 0 14px; border-radius:18px; padding:16px 16px 13px; vertical-align:top;
+    color:#1f2340; box-shadow:0 8px 20px rgba(31,35,64,.12); border:1px solid rgba(31,35,64,.08);
+  }
+  .bcard.new{animation:bpop .5s ease}
+  @keyframes bpop{from{transform:scale(.92); opacity:0} to{transform:scale(1); opacity:1}}
+  .bcard .blab{font-size:11px; font-weight:900; letter-spacing:.03em; color:rgba(31,35,64,.58); display:block; margin-bottom:2px}
+  .bcard .bquote{font-size:19.5px; font-weight:900; line-height:1.55; letter-spacing:-.01em; white-space:pre-wrap; word-break:break-word}
+  .bcard .bquote::before{content:'“'; font-size:26px; line-height:0; vertical-align:-6px; opacity:.38; margin-right:2px}
+  .bcard .bwhy{margin-top:11px; font-size:15px; line-height:1.64; white-space:pre-wrap; word-break:break-word}
+  .bcard .bmeta{
+    margin-top:12px; padding-top:9px; border-top:1px dashed rgba(31,35,64,.24);
+    font-size:12.5px; font-weight:800; color:rgba(31,35,64,.72); display:flex; gap:6px; flex-wrap:wrap; align-items:center;
+  }
+  .bcard .bmeta .tag{background:rgba(255,255,255,.55); border-radius:999px; padding:3px 9px}
+  @media (min-width:900px){
+    .bcard .bquote{font-size:22px}
+    .bcard .bwhy{font-size:16.5px}
+    .bcard .bmeta{font-size:13px}
+  }
 </style>
 </head>
 <body>
@@ -253,7 +308,7 @@
     <div class="logo">🫧</div>
     <div class="titles">
       <h1>〈기억 세탁소〉 연극 감상</h1>
-      <p>우리 반 연극 · 6학년 연극을 읽고, 메시지를 짚고, 서로 투표하는 교실 앱</p>
+      <p>우리 반 연극 · 6학년 연극을 읽고, 메시지를 짚고, 서로 투표하고, 표현을 모으는 교실 앱</p>
     </div>
     <button class="chip-conn" id="conn-chip" type="button" title="시트 연결 상태">
       <span class="dot"></span><span id="conn-text">연결 확인 중</span>
@@ -263,6 +318,7 @@
   <div class="tabs" id="tabs">
     <button class="tab on" type="button" data-view="write">✏️ 글 쓰기</button>
     <button class="tab" type="button" data-view="vote">🗳️ 읽고 투표하기</button>
+    <button class="tab" type="button" data-view="board">💬 표현 보드</button>
     <button class="tab" type="button" data-view="teacher">👩‍🏫 선생님</button>
   </div>
 
@@ -284,12 +340,34 @@ var DEMO = /[?&]demo=1/.test(location.search);
 var CFG_KEY = 'tr_api_cfg_v1';
 var ME_KEY = 'tr_my_no_v1';
 var DRAFT = 'tr_draft_v1';
+var BDRAFT_KEY = 'tr_board_draft_v1';
 var VIEW = 'write';
+(function(){
+  try {
+    var m = /[?&](?:tab|view)=([^&#]+)/.exec(location.search||'');
+    if(m){
+      var t = decodeURIComponent(m[1]).toLowerCase();
+      if(t==='board' || t==='표현보드' || t==='표현-보드' || t==='expression') VIEW='board';
+      else if(t==='vote' || t==='투표') VIEW='vote';
+      else if(t==='teacher' || t==='선생님') VIEW='teacher';
+      else if(t==='write' || t==='글쓰기') VIEW='write';
+    }
+  } catch(e){}
+})();
 var TSUB = 'msg';
 
 var ROSTER = [];
 var CFG = null;
 var REVEAL = false;
+var BOARD_REVEAL = false;
+var BNO = 0;            // 표현 보드에서 고른 내 번호
+var BSEL = 0;           // 표현을 고른 친구 소감의 작품 번호
+var BWORKS = null;      // 친구 소감 목록(expression board)
+var BOARD = null;       // 보드에 올라온 카드들
+var BOARD_SIG = '';     // 직전에 그린 카드 id 목록(바뀜 감지)
+var BOARD_SHOWN = null; // 처음 그렸는지 구분용
+var BOARD_TIMER = null;
+var BDRAFT_TIMER = null;
 var MYNO = 0;              // 글 쓰기에서 고른 번호
 var VOTENO = 0;            // 투표하는 사람 번호
 var WORKS = null;          // 익명 작품 목록
@@ -432,7 +510,8 @@ function demoInit(){
   var names=['가온','나래','다온','라온','마루','보라','새봄','여울'];
   DEMO_DB = {
     roster: names.map(function(n,i){ return { no:i+1, name:n }; }),
-    entries: {}, votes: {}, work: {}, reveal:false
+    entries: {}, votes: {}, work: {}, reveal:false,
+    board: [], boardReveal:false
   };
   var msgPool=[
     '아픈 기억도 지우지 말고 함께 안고 가야 한다는 메시지라고 느꼈다.',
@@ -467,6 +546,12 @@ function demoInit(){
   });
   DEMO_DB.votes[2] = { voterNo:2, picks:[1,3] };
   DEMO_DB.votes[7] = { voterNo:7, picks:[1,6] };
+  DEMO_DB.board = [
+    { id:'d1', at:'12월 21일', no:2, srcWorkNo:5, expr:'기억은 지워도 마음은 남는다는 것을 말하고 싶은 것 같았다.',
+      why:'지운 기억이 다시 돌아오는 결말을 보고, 기억은 없어지는 게 아니라 마음에 남는다는 생각이 들었기 때문이다.' },
+    { id:'d2', at:'12월 21일', no:4, srcWorkNo:1, expr:'무대 조명이 켜질 때 심장이 크게 뛰었다.',
+      why:'나도 무대에 섰을 때의 떨림이 떠올랐고, 그 떨림 속에서 끝까지 해내는 모습이 멋있었기 때문이다.' }
+  ];
 }
 function demoApi(action, p, method){
   return new Promise(function(resolve, reject){
@@ -474,7 +559,7 @@ function demoApi(action, p, method){
       try {
         if(!DEMO_DB) demoInit();
         var db=DEMO_DB;
-        if(action==='init') return resolve({ ok:true, roster:db.roster, count:db.roster.length, reveal:db.reveal, demo:true });
+        if(action==='init') return resolve({ ok:true, roster:db.roster, count:db.roster.length, reveal:db.reveal, boardReveal:!!db.boardReveal, demo:true });
         if(action==='entries'){
           var voter=Number(p.voterNo)||0, out=[];
           for(var k in db.entries){
@@ -525,12 +610,54 @@ function demoApi(action, p, method){
           return resolve({ ok:true, reveal:db.reveal, students:students, ranking:rank,
             missingEntry:students.filter(function(s){return !s.submitted;}).map(function(s){return {no:s.no,name:s.name};}),
             missingVote:students.filter(function(s){return !s.voted;}).map(function(s){return {no:s.no,name:s.name};}),
+            board: db.board.slice().reverse().map(function(c){
+              var an=(db.roster.filter(function(s){ return s.no===c.no; })[0]||{}).name||'';
+              var sn=(db.roster.filter(function(s){ return Number(db.work[s.no])===Number(c.srcWorkNo); })[0]||{}).name||'';
+              return { id:c.id, at:c.at||'', no:c.no, name:an, authorWorkNo:Number(db.work[c.no])||0,
+                       srcNo:0, srcName:sn, srcWorkNo:Number(c.srcWorkNo), expr:c.expr, why:c.why };
+            }),
+            boardReveal: !!db.boardReveal,
             stats:{ roster:students.length, submitted:students.filter(function(s){return s.submitted;}).length,
-                    voted:students.filter(function(s){return s.voted;}).length,
+                    voted:students.filter(function(s){return s.voted;}).length, board:db.board.length,
                     totalVotes:Object.keys(db.votes).reduce(function(a,k){ return a+db.votes[k].picks.length; },0) },
             demo:true });
         }
         if(action==='setReveal'){ db.reveal=!!p.reveal; return resolve({ ok:true, reveal:db.reveal }); }
+        if(action==='board'){
+          var bre=!!db.boardReveal;
+          var bl=db.board.slice().reverse().map(function(c){
+            var o={ id:c.id, at:c.at, expr:c.expr, why:c.why, srcWorkNo:Number(c.srcWorkNo), authorWorkNo:Number(db.work[c.no])||0 };
+            if(bre){
+              o.authorNo=c.no; o.authorName=(db.roster.filter(function(s){return s.no===c.no;})[0]||{}).name||'';
+              o.srcNo=0; o.srcName=(db.roster.filter(function(s){return Number(db.work[s.no])===Number(c.srcWorkNo);})[0]||{}).name||'';
+            }
+            return o;
+          });
+          return resolve({ ok:true, board:bl, count:bl.length, reveal:bre, demo:true });
+        }
+        if(action==='submitBoard'){
+          var bno=Number(p.no)||0, bx=String(p.expr||'').trim(), bw=String(p.why||'').trim(), sw=Number(p.srcWorkNo)||0;
+          if(!bno) return resolve({ ok:false, error:'번호를 골라 주세요.' });
+          if(!bx) return resolve({ ok:false, error:'인상 깊은 표현을 적어 주세요.' });
+          if(!bw) return resolve({ ok:false, error:'그렇게 생각한 까닭을 적어 주세요.' });
+          if(!sw) return resolve({ ok:false, error:'어떤 친구 소감에서 골랐는지 먼저 골라 주세요.' });
+          if(Number(db.work[bno])===sw) return resolve({ ok:false, error:'친구 소감에서 표현을 골라 주세요. (내 소감은 고를 수 없어요)' });
+          var hasSrc=false; for(var bk in db.work) if(Number(db.work[bk])===sw) hasSrc=true;
+          if(!hasSrc) return resolve({ ok:false, error:'고른 친구 소감을 찾지 못했어요. 새로고침한 뒤 다시 골라 주세요.' });
+          var nid='d'+Date.now().toString(36)+Math.floor(Math.random()*1000);
+          db.board.push({ id:nid, at:'방금', no:bno, srcWorkNo:sw, expr:bx.slice(0,500), why:bw.slice(0,800) });
+          return resolve({ ok:true, id:nid, at:'방금', card:{ id:nid, expr:bx, why:bw, srcWorkNo:sw, authorWorkNo:Number(db.work[bno])||0 }, demo:true });
+        }
+        if(action==='deleteBoard'){
+          if(String(p.pin||'').length!==4) return resolve({ ok:false, error:'PIN 이 맞지 않아요.' });
+          for(var bi=db.board.length-1; bi>=0; bi--) if(db.board[bi].id===p.id){ db.board.splice(bi,1); return resolve({ ok:true, deleted:p.id, demo:true }); }
+          return resolve({ ok:false, error:'이미 지워졌거나 없는 카드예요.' });
+        }
+        if(action==='setBoardReveal'){
+          if(String(p.pin||'').length!==4) return resolve({ ok:false, error:'PIN 이 맞지 않아요.' });
+          db.boardReveal=!!p.boardReveal;
+          return resolve({ ok:true, boardReveal:db.boardReveal, demo:true });
+        }
         if(action==='results'){
           var counts2={}; for(var k4 in db.entries) counts2[k4]=0;
           for(var v4 in db.votes) db.votes[v4].picks.forEach(function(n){ counts2[n]=(counts2[n]||0)+1; });
@@ -553,6 +680,7 @@ function loadInit(){
     if(!d || !d.ok) throw new Error((d&&d.error)||'자료를 받지 못했어요');
     ROSTER = d.roster || [];
     REVEAL = !!d.reveal;
+    BOARD_REVEAL = !!d.boardReveal;
     setConn(d.demo?'연습 모드':'시트 연결됨', false);
     return d;
   }).catch(function(err){
@@ -588,9 +716,13 @@ function renderTabs(){
 }
 function go(view){
   VIEW=view; renderTabs();
-  if(view==='write') renderWrite();
-  else if(view==='vote') renderVote();
-  else renderTeacher();
+  if(view==='board'){ renderBoard(); }
+  else {
+    stopBoardTimer();
+    if(view==='write') renderWrite();
+    else if(view==='vote') renderVote();
+    else renderTeacher();
+  }
   window.scrollTo({ top:0, behavior:'smooth' });
 }
 $('tabs').addEventListener('click', function(e){
@@ -960,6 +1092,359 @@ function drawResults(){
   }).catch(function(){});
 }
 
+/* ═══════════════════ 💬 인상 깊은 표현 보드 ═══════════════════ */
+var BC_COLORS = ['#fff2a8','#c9f2e4','#d9e8ff','#ffd9e1','#e7dcff','#ffe0bf','#d7f4c4'];
+
+function boardDraftGet(){ try{ return JSON.parse(localStorage.getItem(BDRAFT_KEY)||'null'); }catch(e){ return null; } }
+function boardDraftSave(){
+  try{
+    var d={ no:BNO, src:BSEL, expr:($('b-expr')||{}).value||'', why:($('b-why')||{}).value||'' };
+    if(!d.expr.trim() && !d.why.trim() && !d.src){ localStorage.removeItem(BDRAFT_KEY); return; }
+    localStorage.setItem(BDRAFT_KEY, JSON.stringify(d));
+    var st=$('b-savestate'); if(st) st.textContent='이 기기에 임시 저장됨 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){}
+}
+function boardDraftClear(){ try{ localStorage.removeItem(BDRAFT_KEY); }catch(e){} }
+
+function startBoardTimer(){
+  stopBoardTimer();
+  BOARD_TIMER=setInterval(function(){
+    if(VIEW!=='board') return;
+    if(document.hidden) return;
+    refreshBoard(true, false);
+  }, 13000);
+}
+function stopBoardTimer(){ if(BOARD_TIMER){ clearInterval(BOARD_TIMER); BOARD_TIMER=null; } }
+
+function renderBoard(){
+  if(!cfgReady()) return showConnect('');
+  loadInit().then(function(){
+    var lastNo=0; try{ lastNo=Number(localStorage.getItem(ME_KEY)||0)||0; }catch(e){}
+    if(!byNo(lastNo)) lastNo=0;
+    BNO=lastNo; BSEL=0; BWORKS=null;
+    BOARD=null; BOARD_SIG=''; BOARD_SHOWN=null;
+    var opts='<option value="">— 내 번호 —</option>'+ROSTER.map(function(s){
+      return '<option value="'+s.no+'">'+s.no+'번 '+esc(s.name)+'</option>';
+    }).join('');
+    var html=
+      demoBanner() +
+      '<div class="card">' +
+        '<div class="sec-title"><span class="bar"></span>💬 인상 깊은 표현 보드</div>' +
+        '<p class="hint">친구 소감에서 <b>인상 깊은 표현</b>을 골라, <b>왜 그렇게 느꼈는지(까닭)</b>와 함께 보드에 올려 보세요.<br>올린 카드는 모두에게 보이고, 교실 TV나 다른 태블릿에서도 13초마다 새 글이 자동으로 나타나요.</p>' +
+        '<div class="pickrow" style="margin-top:12px">' +
+          '<select class="el" id="b-no">'+opts+'</select>' +
+          '<span class="who" id="b-who"></span>' +
+          '<span class="grow"></span>' +
+          '<button class="btn" type="button" id="b-refresh">↻ 새로고침</button>' +
+        '</div>' +
+        '<p class="mini-hint" id="b-sync" style="margin:8px 0 0">보드를 불러오는 중…</p>' +
+      '</div>' +
+      '<div id="b-sources"></div>' +
+      '<div class="card" id="b-board-card">' +
+        '<div class="sec-title"><span class="bar" style="background:var(--sun)"></span>친구들의 표현 보드 <span class="pill" id="b-count" style="margin-left:2px">0장</span></div>' +
+        '<p class="hint">카드를 누르지 않아도 그냥 보이기만 해요. 새 글이 올라오면 저절로 나타나요.</p>' +
+        '<div id="b-grid"><p class="hint">불러오는 중…</p></div>' +
+      '</div>';
+    $('view').innerHTML=html;
+    document.body.style.paddingBottom='40px';
+    $('b-no').value = lastNo ? String(lastNo) : '';
+    $('b-no').addEventListener('change', function(){
+      var no=Number(this.value)||0;
+      if(no){ try{ localStorage.setItem(ME_KEY,String(no)); }catch(e){} }
+      BNO=no; BSEL=0; BWORKS=null;
+      renderBoardSources();
+    });
+    $('b-refresh').addEventListener('click', function(){ refreshBoard(true, true); });
+    renderBoardSources();
+    refreshBoard(false, false);
+    startBoardTimer();
+  }).catch(function(err){ showConnect(err.message||''); });
+}
+
+function renderBoardSources(){
+  var host=$('b-sources'); if(!host) return;
+  var who=$('b-who'); if(who) who.textContent = BNO ? (nameOf(BNO)+' ('+BNO+'번)') : '';
+  if(!BNO){
+    host.innerHTML = '<div class="card"><div class="sec-title"><span class="bar" style="background:var(--our-line)"></span>① 친구 소감에서 표현 고르기</div>' +
+      '<p class="hint">내 번호를 고르면 친구들의 소감이 여기에 나타나요. 고른 번호는 이 기기에 기억해 두요.</p></div>';
+    return;
+  }
+  host.innerHTML = '<div class="card"><p class="hint">친구 소감을 불러오는 중…</p></div>';
+  var myNo=BNO;
+  apiGet('entries', { voterNo: myNo }).then(function(d){
+    if(VIEW!=='board' || BNO!==myNo) return;
+    BWORKS = d.works || [];
+    var draft = boardDraftGet();
+    BSEL = 0;
+    if(draft && draft.no===BNO){
+      var s=Number(draft.src)||0;
+      if(s && BWORKS.some(function(w){ return w.workNo===s; })) BSEL=s;
+    }
+    drawBoardSources();
+  }).catch(function(err){
+    host.innerHTML='<div class="banner err">'+esc(err.message||'')+'</div>';
+  });
+}
+
+/* 소감 글을 문장 단위로 나눠 탭해서 고를 수 있게 */
+function splitSentences(text){
+  var s=String(text||'').replace(/\r\n/g,'\n').replace(/\s+/g,' ').trim();
+  if(!s) return [];
+  var out=[], buf='';
+  for(var i=0;i<s.length;i++){
+    var ch=s.charAt(i);
+    buf+=ch;
+    if(ch==='.'||ch==='!'||ch==='?'||ch==='~'||ch==='…'){
+      if(i===s.length-1 || s.charAt(i+1)===' '){ var t=buf.trim(); if(t) out.push(t); buf=''; }
+    }
+  }
+  var rest=buf.trim(); if(rest) out.push(rest);
+  var merged=[];
+  for(var k=0;k<out.length;k++){
+    if(out[k].length<2 && merged.length) merged[merged.length-1]+=' '+out[k];
+    else merged.push(out[k]);
+  }
+  return merged;
+}
+
+function drawPickedHtml(workNo){
+  var w=null; for(var i=0;i<BWORKS.length;i++) if(BWORKS[i].workNo===workNo) w=BWORKS[i];
+  if(!w) return '';
+  var fields=[ ['msg','우리 반 연극이 전하고 싶은 메시지'], ['diff','6학년 연극과 다른 점 · 메시지'], ['feel','우리 반 공연 소감'], ['feelSix','6학년 연극 감상 소감'], ['story','줄거리'] ];
+  var body='';
+  fields.forEach(function(f){
+    var sents=splitSentences(w[f[0]]);
+    if(!sents.length) return;
+    body += '<div class="pf"><span class="pl">'+esc(f[1])+'</span><div class="ptext">'+
+      sents.map(function(s){ return '<span class="sent" role="button" tabindex="0" data-sent="'+esc(s)+'">'+esc(s)+'</span> '; }).join('')+
+      '</div></div>';
+  });
+  return '<div class="picked" id="b-picked">' +
+    '<div class="pk-head"><span class="pk-wno">작품 '+w.workNo+'</span> 친구 소감에서 고르는 중' +
+      '<span class="grow"></span><button class="btn" type="button" id="b-unpick" style="padding:6px 11px;font-size:12.5px">다른 소감 고르기</button></div>' +
+    '<p class="hint" style="margin-top:6px">소감의 <b>문장을 탭</b>하면 「인상 깊은 표현」 칸에 들어가요. 여러 문장을 이어 붙일 수도 있어요.</p>' +
+    body +
+    '<div class="take-row"><span class="mini-hint">문장을 드래그해서 골랐다면</span>' +
+      '<button class="btn" type="button" id="b-take-sel" style="padding:7px 12px;font-size:12.5px">선택한 문장 표현 칸에 넣기</button></div>' +
+  '</div>';
+}
+
+function drawBoardSources(){
+  var host=$('b-sources'); if(!host || !BWORKS) return;
+  var srcHtml;
+  if(!BWORKS.length){
+    srcHtml = '<p class="hint" style="margin-top:10px">아직 친구들이 올린 소감이 없어요. 친구들이 글을 내면 여기에 나타나요.</p>';
+  } else {
+    srcHtml = '<div class="srcwrap" id="b-src-list">' + BWORKS.map(function(w){
+      var sel = BSEL===w.workNo;
+      return '<div class="srccard'+(sel?' sel':'')+'" data-w="'+w.workNo+'">' +
+        '<div class="whead"><span class="wno">작품 '+w.workNo+'</span>' +
+          '<button class="pick" type="button" data-src="'+w.workNo+'">'+(sel?'✓ 골랐어요':'이 소감에서 표현 고르기')+'</button></div>' +
+        '<div class="quote"><span class="ql">우리 반 연극이 전하고 싶은 메시지</span><div class="qt">'+esc(w.msg||'(비어 있어요)')+'</div></div>' +
+        '<div class="quote six"><span class="ql">6학년 연극과 다른 점 · 메시지</span><div class="qt">'+esc(w.diff||'(비어 있어요)')+'</div></div>' +
+        '<div class="block"><span class="bl">우리 반 공연 소감</span>'+esc(w.feel||'')+'</div>' +
+        '<div class="block"><span class="bl">6학년 연극 감상 소감</span>'+esc(w.feelSix||'')+'</div>' +
+        '<details class="more" style="border-top:1px dashed var(--line);padding-top:8px"><summary class="mini-hint" style="cursor:pointer">▾ 줄거리 보기</summary>' +
+          '<div class="block" style="margin-top:6px"><span class="bl">줄거리</span>'+esc(w.story||'')+'</div></details>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  var draft = boardDraftGet();
+  var dExpr = (draft && draft.no===BNO && draft.expr) || '';
+  var dWhy = (draft && draft.no===BNO && draft.why) || '';
+  var picked = BSEL ? drawPickedHtml(BSEL) : '<div class="banner warn" style="margin-top:12px"><div>위에서 <b>친구 소감</b>을 먼저 골라 주세요. 고르면 그 소감의 문장이 여기에 나타나고, 문장을 탭해서 표현 칸에 넣을 수 있어요.</div></div>';
+
+  host.innerHTML =
+    '<div class="card">' +
+      '<div class="sec-title"><span class="bar" style="background:var(--our-line)"></span>① 친구 소감에서 표현 고르기</div>' +
+      '<p class="hint">친구 소감을 넘겨 읽고, 인상 깊은 표현이 있는 소감의 <b>「이 소감에서 표현 고르기</b>」를 눌러요.</p>' +
+      srcHtml +
+    '</div>' +
+    '<div class="card" id="b-compose">' +
+      '<div class="sec-title"><span class="bar" style="background:var(--sun)"></span>② 인상 깊은 표현과 까닭 쓰기</div>' +
+      '<div id="b-picked-slot">'+picked+'</div>' +
+      '<div class="field star" style="margin-top:14px">' +
+        '<div class="top-line"><span class="num">1</span><span class="ttl">인상 깊은 표현</span></div>' +
+        '<p class="q">친구 소감에서 마음에 남은 표현(문장이나 구절)을 그대로 옮겨 적어 보세요. 짧게 골라도 좋아요.</p>' +
+        '<textarea id="b-expr" maxlength="500" placeholder="예: 기억은 지워도 마음은 남는다는 것을 말하고 싶은 것 같았다."></textarea>' +
+        '<div class="foot-line"><span class="count" id="b-expr-count">0자</span><span class="mini-hint">500자까지 · 고른 소감의 문장을 탭하면 채워져요</span></div>' +
+      '</div>' +
+      '<div class="field" style="margin-top:12px">' +
+        '<div class="top-line"><span class="num">2</span><span class="ttl">그렇게 생각한 까닭</span></div>' +
+        '<p class="q">왜 이 표현이 인상 깊었나요? 떠오른 장면이나 내 생각과 이어서 써 보세요.</p>' +
+        '<textarea id="b-why" maxlength="800" placeholder="예: 지운 기억이 다시 돌아오는 결말을 보고, 기억은 없어지는 게 아니라 마음에 남는다고 느꼈기 때문이다."></textarea>' +
+        '<div class="foot-line"><span class="count" id="b-why-count">0자</span><span class="mini-hint">800자까지</span></div>' +
+      '</div>' +
+      '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:14px">' +
+        '<span class="mini-hint" id="b-savestate">치는 동안 이 기기에 임시 저장돼요</span>' +
+        '<span class="grow"></span>' +
+        '<button class="btn primary" type="button" id="b-submit">보드에 올리기</button>' +
+      '</div>' +
+    '</div>';
+
+  var btns=host.querySelectorAll('[data-src]');
+  for(var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click', function(){
+      selectSource(Number(this.getAttribute('data-src'))||0);
+    });
+  }
+  var ta1=$('b-expr'), ta2=$('b-why');
+  if(ta1){ ta1.value=dExpr; autoGrow(ta1); }
+  if(ta2){ ta2.value=dWhy; autoGrow(ta2); }
+  [ta1,ta2].forEach(function(el){
+    if(!el) return;
+    el.addEventListener('input', function(){
+      autoGrow(el); updateBoardCounts();
+      var st=$('b-savestate'); if(st) st.textContent='저장하는 중…';
+      clearTimeout(BDRAFT_TIMER); BDRAFT_TIMER=setTimeout(boardDraftSave, 600);
+    });
+  });
+  updateBoardCounts();
+  bindPicked();
+  var sb=$('b-submit'); if(sb) sb.addEventListener('click', submitBoard);
+}
+
+function selectSource(wn){
+  BSEL=Number(wn)||0;
+  var list=document.querySelectorAll('#b-src-list .srccard');
+  for(var i=0;i<list.length;i++){
+    var on=Number(list[i].getAttribute('data-w'))===BSEL;
+    list[i].classList.toggle('sel', on);
+    var b=list[i].querySelector('[data-src]');
+    if(b) b.textContent = on ? '✓ 골랐어요' : '이 소감에서 표현 고르기';
+  }
+  var slot=$('b-picked-slot');
+  if(slot){
+    slot.innerHTML = BSEL ? drawPickedHtml(BSEL) : '<div class="banner warn" style="margin-top:12px"><div>위에서 <b>친구 소감</b>을 먼저 골라 주세요. 고르면 그 소감의 문장이 여기에 나타나고, 문장을 탭해서 표현 칸에 넣을 수 있어요.</div></div>';
+    bindPicked();
+  }
+  boardDraftSave();
+  if(BSEL){
+    var pk=$('b-picked');
+    if(pk){ try{ pk.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){} }
+    toast('「작품 '+BSEL+'」 소감을 골랐어요. 문장을 탭해 보세요');
+  }
+}
+
+function bindPicked(){
+  var picked=$('b-picked'); if(!picked) return;
+  var sents=picked.querySelectorAll('[data-sent]');
+  for(var i=0;i<sents.length;i++){
+    sents[i].addEventListener('click', function(){ insertExpr(this.getAttribute('data-sent')||''); });
+    sents[i].addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); insertExpr(this.getAttribute('data-sent')||''); } });
+  }
+  var take=$('b-take-sel');
+  if(take) take.addEventListener('click', function(){
+    var sel=''; try{ sel=String(window.getSelection?window.getSelection().toString():'').trim(); }catch(e){}
+    if(!sel){ toast('먼저 소감에서 문장을 드래그해 주세요', true); return; }
+    insertExpr(sel.replace(/\s+/g,' '));
+  });
+  var un=$('b-unpick');
+  if(un) un.addEventListener('click', function(){ selectSource(0); });
+}
+
+function insertExpr(text){
+  var t=String(text||'').trim(); if(!t) return;
+  var ta=$('b-expr'); if(!ta) return;
+  var cur=ta.value;
+  if(cur.indexOf(t)>=0){ toast('이미 표현 칸에 들어 있어요'); return; }
+  if(!cur.trim()) ta.value=t;
+  else ta.value=cur.replace(/\s+$/,'')+'\n'+t;
+  autoGrow(ta); updateBoardCounts(); boardDraftSave();
+  toast('표현 칸에 넣었어요');
+}
+
+function updateBoardCounts(){
+  var ex=$('b-expr'), wh=$('b-why');
+  var ec=$('b-expr-count'), wc=$('b-why-count');
+  if(ex && ec){ var n=ex.value.trim().length; ec.textContent=n+'자'; ec.className='count'+(n>=10?' ok':(n>0?'':' low')); }
+  if(wh && wc){ var n2=wh.value.trim().length; wc.textContent=n2+'자'; wc.className='count'+(n2>=10?' ok':(n2>0?'':' low')); }
+}
+
+function submitBoard(){
+  if(!BNO){ toast('먼저 내 번호를 골라 주세요', true); return; }
+  if(!BSEL){ toast('표현을 고를 친구 소감을 먼저 골라 주세요', true); return; }
+  var ex=$('b-expr'), wh=$('b-why');
+  var expr=(ex.value||'').trim(), why=(wh.value||'').trim();
+  if(!expr){ toast('인상 깊은 표현을 적어 주세요', true); ex.focus(); return; }
+  if(!why){ toast('그렇게 생각한 까닭을 적어 주세요', true); wh.focus(); return; }
+  var btn=$('b-submit'); btn.disabled=true; btn.textContent='올리는 중…';
+  apiPost('submitBoard', { no:BNO, srcWorkNo:BSEL, expr:expr, why:why }).then(function(d){
+    btn.disabled=false; btn.textContent='보드에 올리기';
+    if(!d || !d.ok){ toast((d&&d.error)||'올리지 못했어요', true); return; }
+    boardDraftClear();
+    ex.value=''; wh.value='';
+    autoGrow(ex); autoGrow(wh); updateBoardCounts();
+    var st=$('b-savestate'); if(st) st.textContent='치는 동안 이 기기에 임시 저장돼요';
+    toast('보드에 올렸어요! 🎉');
+    selectSource(0);
+    refreshBoard(false, true).then(function(){
+      var card=$('b-board-card'); if(card){ try{ card.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){} }
+    });
+  }).catch(function(err){
+    btn.disabled=false; btn.textContent='보드에 올리기';
+    toast(err.message||'올리지 못했어요', true);
+  });
+}
+
+function refreshBoard(silent, manual){
+  if(VIEW!=='board') return Promise.resolve();
+  return apiGet('board').then(function(d){
+    if(!d || !d.ok) throw new Error((d&&d.error)||'보드를 불러오지 못했어요');
+    BOARD_REVEAL = !!d.reveal;
+    var list = d.board || [];
+    var ids = list.map(function(c){ return c.id; });
+    var sig = ids.join(',');
+    var isFirst = (BOARD_SHOWN===null);
+    var newIds = {}, newCount = 0;
+    if(!isFirst && sig !== BOARD_SIG){
+      var seen = {}; (BOARD_SHOWN||[]).forEach(function(id){ seen[id]=true; });
+      ids.forEach(function(id){ if(!seen[id]){ newIds[id]=true; newCount++; } });
+    }
+    var changed = (sig !== BOARD_SIG) || isFirst;
+    BOARD = list; BOARD_SIG = sig; BOARD_SHOWN = ids;
+    if(changed) drawBoardGrid(newIds);
+    var sync=$('b-sync');
+    if(sync){
+      var t=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+      sync.textContent = (newCount>0 ? '새 글이 '+newCount+'장 올라왔어요! · ' : '') + '마지막 확인 '+t+' · 13초마다 자동 새로고침' + (manual?' (직접 새로고침)':'');
+    }
+    if(newCount>0) toast('새 표현 카드 '+newCount+'장이 올라왔어요');
+  }).catch(function(err){
+    var sync=$('b-sync'); if(sync) sync.textContent='보드를 다시 불러오지 못했어요 — 잠시 뒤 다시 시도할게요';
+    if(manual) toast((err.message||'보드를 불러오지 못했어요'), true);
+  });
+}
+
+function drawBoardGrid(newIds){
+  var wrap=$('b-grid'); if(!wrap) return;
+  var cnt=$('b-count'); if(cnt) cnt.textContent = (BOARD?BOARD.length:0)+'장';
+  if(!BOARD || !BOARD.length){
+    wrap.innerHTML='<p class="hint" style="margin-top:10px">아직 올라온 표현 카드가 없어요. 첫 카드를 올려 보세요!</p>';
+    return;
+  }
+  var html='<div class="boardgrid">';
+  for(var i=0;i<BOARD.length;i++){
+    var c=BOARD[i];
+    var bg=BC_COLORS[i%BC_COLORS.length];
+    var src = c.srcWorkNo
+      ? (BOARD_REVEAL && c.srcName ? ('📖 '+esc(c.srcName)+'의 소감에서 (작품 '+c.srcWorkNo+')') : ('📖 작품 '+c.srcWorkNo+'의 소감에서'))
+      : '📖 친구 소감에서';
+    var who = (BOARD_REVEAL && c.authorName)
+      ? ('✍️ '+esc(c.authorName)+(c.authorNo?' ('+c.authorNo+'번)':''))
+      : ('✍️ 작품 '+(c.authorWorkNo||'?')+' 친구');
+    html += '<div class="bcard'+(newIds && newIds[c.id]?' new':'')+'" style="background:'+bg+'">' +
+      '<span class="blab">인상 깊은 표현</span>' +
+      '<div class="bquote">'+esc(c.expr)+'</div>' +
+      '<div class="bwhy"><span class="blab">이렇게 생각한 까닭</span>'+esc(c.why)+'</div>' +
+      '<div class="bmeta"><span class="tag">'+src+'</span><span class="tag">'+who+'</span></div>' +
+    '</div>';
+  }
+  html+='</div>';
+  wrap.innerHTML=html;
+}
+
 /* ═══════════════════ 👩‍🏫 선생님 화면 ═══════════════════ */
 function renderTeacher(){
   if(!cfgReady()) return showConnect('');
@@ -1022,6 +1507,7 @@ function drawTeacher(){
     '<div class="subtabs">'+
       '<button class="subtab'+(TSUB==='msg'?' on':'')+'" data-tsub="msg" type="button">💡 메시지 모아보기</button>'+
       '<button class="subtab'+(TSUB==='rank'?' on':'')+'" data-tsub="rank" type="button">🏆 득표 순위</button>'+
+      '<button class="subtab'+(TSUB==='board'?' on':'')+'" data-tsub="board" type="button">💬 표현 보드</button>'+
       '<button class="subtab'+(TSUB==='status'?' on':'')+'" data-tsub="status" type="button">📋 제출·투표 현황</button>'+
       '<button class="subtab" data-refresh="1" type="button">↻ 새로고침</button>'+
     '</div>'+
@@ -1035,7 +1521,68 @@ function drawTeacher(){
   if(rf) rf.addEventListener('click', function(){ loadTeacher(TPIN); });
   if(TSUB==='msg') drawMsgBoard();
   else if(TSUB==='rank') drawRank();
+  else if(TSUB==='board') drawBoardAdmin();
   else drawStatus();
+}
+
+/* 선생님 — 표현 보드 관리(모아보기·카드 삭제·이름 공개 설정) */
+function drawBoardAdmin(){
+  var d=TEACHER;
+  var rows=d.board||[];
+  var html='<div class="card">'+
+    '<div class="sec-title"><span class="bar" style="background:var(--sun)"></span>표현 보드에 올라온 글 ('+rows.length+'장)</div>'+
+    '<p class="hint">아이들이 친구 소감에서 고른 <b>인상 깊은 표현</b>과 <b>까닭</b>을 모아 봐요. 잘못 올린 카드는 여기서 한 장씩 지울 수 있어요.</p>'+
+    '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'+
+      '<button class="btn" type="button" id="tb-breveal">'+(d.boardReveal?'이름 가리기':'이름 공개 켜기')+'</button>'+
+      '<span class="pill" style="font-weight:700">'+(d.boardReveal?'지금 학생 화면에 작성자 이름이 보여요':'지금은 학생 화면에 작품 번호만 보여요')+'</span>'+
+    '</div>'+
+  '</div>'+
+  '<div id="tb-brows" style="margin-top:12px;display:grid;gap:10px">'+
+    (rows.length? rows.map(function(c){
+      return '<div class="card" style="padding:14px 16px">'+
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
+          '<span class="pill" style="font-weight:900">'+c.no+'번 '+esc(c.name)+'</span>'+
+          '<span class="pill">작품 '+(c.authorWorkNo||'?')+'</span>'+
+          '<span class="muted" style="font-size:12px">'+esc(c.at||'')+'</span>'+
+          '<span class="grow"></span>'+
+          '<button class="btn" type="button" data-del="'+esc(c.id)+'" style="padding:7px 12px;font-size:12.5px">🗑 카드 지우기</button>'+
+        '</div>'+
+        '<div class="quote" style="margin-top:9px"><span class="ql">인상 깊은 표현</span><div class="qt" style="font-size:16px">'+esc(c.expr)+'</div></div>'+
+        '<div class="block" style="margin-top:8px"><span class="bl">그렇게 생각한 까닭</span>'+esc(c.why)+'</div>'+
+        '<div class="mini-hint" style="margin-top:8px">출처: '+(c.srcWorkNo?('작품 '+c.srcWorkNo):'—')+(c.srcName?(' · '+esc(c.srcName)+' 소감'):'')+'</div>'+
+      '</div>';
+    }).join('') : '<div class="card"><p class="hint">아직 올라온 표현 카드가 없어요.</p></div>')+
+  '</div>';
+  $('t-body').innerHTML=html;
+
+  $('tb-breveal').addEventListener('click', function(){
+    var next=!d.boardReveal;
+    apiPost('setBoardReveal',{ pin:TPIN, boardReveal:next }).then(function(r){
+      if(!r.ok){ toast(r.error||'바꾸지 못했어요', true); return; }
+      d.boardReveal=!!r.boardReveal; BOARD_REVEAL=d.boardReveal;
+      toast(d.boardReveal?'학생 화면에 작성자 이름을 보여 줘요':'학생 화면에서 작성자 이름을 가렸어요');
+      drawTeacher();
+    }).catch(function(err){ toast(err.message||'', true); });
+  });
+
+  var delBtns=document.querySelectorAll('#tb-brows [data-del]');
+  for(var i=0;i<delBtns.length;i++){
+    delBtns[i].addEventListener('click', function(){
+      var id=this.getAttribute('data-del');
+      var card=null; for(var k=0;k<rows.length;k++) if(rows[k].id===id) card=rows[k];
+      var preview = card ? esc(card.expr.length>70?card.expr.slice(0,70)+'…':card.expr) : '';
+      modal('<h3>이 카드를 지울까요?</h3><p><b>'+preview+'</b><br>지우면 보드에서 사라지고 되돌릴 수 없어요.</p>'+
+        '<div class="acts"><button class="btn" data-act="no" type="button">취소</button>'+
+        '<button class="btn primary" data-act="yes" type="button">지우기</button></div>', function(act){
+          if(act!=='yes') return;
+          apiPost('deleteBoard',{ pin:TPIN, id:id }).then(function(r){
+            if(!r.ok){ toast(r.error||'지우지 못했어요', true); return; }
+            toast('카드를 지웠어요');
+            loadTeacher(TPIN);
+          }).catch(function(err){ toast(err.message||'', true); });
+        });
+    });
+  }
 }
 
 function drawMsgBoard(){
