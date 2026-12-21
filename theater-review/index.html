@@ -1379,7 +1379,7 @@ function submitBoard(){
     var st=$('b-savestate'); if(st) st.textContent='치는 동안 이 기기에 임시 저장돼요';
     toast('보드에 올렸어요! 🎉');
     selectSource(0);
-    refreshBoard(false, true).then(function(){
+    refreshBoard(true, true).then(function(){
       var card=$('b-board-card'); if(card){ try{ card.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){} }
     });
   }).catch(function(err){
@@ -1410,7 +1410,7 @@ function refreshBoard(silent, manual){
       var t=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
       sync.textContent = (newCount>0 ? '새 글이 '+newCount+'장 올라왔어요! · ' : '') + '마지막 확인 '+t+' · 13초마다 자동 새로고침' + (manual?' (직접 새로고침)':'');
     }
-    if(newCount>0) toast('새 표현 카드 '+newCount+'장이 올라왔어요');
+    if(newCount>0 && !silent) toast('새 표현 카드 '+newCount+'장이 올라왔어요');
   }).catch(function(err){
     var sync=$('b-sync'); if(sync) sync.textContent='보드를 다시 불러오지 못했어요 — 잠시 뒤 다시 시도할게요';
     if(manual) toast((err.message||'보드를 불러오지 못했어요'), true);
