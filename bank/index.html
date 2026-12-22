@@ -68,6 +68,25 @@
   .req-done.approved { color: var(--green); }
   .req-done.rejected { color: var(--red); }
   .req-done.canceled { color: var(--muted); text-decoration: line-through; }
+  /* 학생별 묶음 (2026-12-22) */
+  .req-groups { gap: 10px; }
+  .req-group { border: 1.5px solid color-mix(in srgb, var(--purple) 40%, var(--line)); background: var(--purple-soft);
+               border-radius: 14px; padding: 9px 10px 10px; min-width: 0; }
+  .req-ghead { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; padding: 1px 2px 8px; }
+  .req-gwho { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .req-gwho b { font-size: 16px; font-weight: 900; overflow-wrap: anywhere; }
+  .req-gwho b small { font-weight: 700; color: var(--muted); font-size: 12px; margin-left: 2px; }
+  .req-gsum { font-size: 12.5px; font-weight: 800; color: var(--purple); }
+  .req-gall { flex: 0 0 auto; border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 900;
+              border: 1px solid var(--purple); background: var(--purple); color: #fff; white-space: nowrap; }
+  .req-gall:disabled { opacity: .6; }
+  .req-gitems { display: flex; flex-direction: column; gap: 6px; }
+  .req-gitems .req-row { background: var(--panel); border: 1px solid var(--line-2); border-radius: 11px; padding: 8px 9px; flex-wrap: wrap; }
+  .req-gitems .req-em { font-size: 22px; }
+  .req-gitems .req-main b { font-size: 14px; overflow-wrap: anywhere; }
+  .req-gitems .req-main span { font-size: 12.5px; }
+  .req-gitems .req-acts { margin-left: auto; }
+  .req-acts button:disabled { opacity: .55; }
   .req-banner { width: 100%; margin-bottom: 10px; padding: 10px 12px; border-radius: 11px; border: 1.5px solid var(--purple);
                 background: var(--purple-soft); color: var(--purple); font-size: 13.5px; font-weight: 900; text-align: left; }
   .mk-item .bedit { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 9px 10px; font-size: 14px; flex: 0 0 auto; }
@@ -3622,9 +3641,92 @@ function afterMarketChange(){
     if(BANK.ready && $('bank-main')) renderBank();
   } else render();
 }
+function reqTimeOf(iso){ var t = iso ? Date.parse(iso) : NaN; return isNaN(t) ? Infinity : t; }
+function groupPendingReqs(list){
+  var groups = [], map = {};
+  (list || []).forEach(function(r, i){
+    var key = String((r || {}).no);
+    var g = map[key];
+    if(!g){ g = map[key] = { no: key, name: nameOf(r.no), items: [], t: Infinity, firstIdx: i }; groups.push(g); }
+    var t = reqTimeOf(r.at);
+    g.items.push({ r: r, t: t, i: i });
+    if(t < g.t) g.t = t;
+  });
+  groups.forEach(function(g){
+    g.items.sort(function(a, b){
+      if(a.t === b.t) return a.i - b.i;
+      if(a.t === Infinity) return 1;
+      if(b.t === Infinity) return -1;
+      return a.t - b.t;
+    });
+    g.total = g.items.reduce(function(s, it){ return s + (Number(it.r.price) || 0); }, 0);
+  });
+  groups.sort(function(a, b){
+    if(a.t === b.t) return a.firstIdx - b.firstIdx;
+    if(a.t === Infinity) return 1;
+    if(b.t === Infinity) return -1;
+    return a.t - b.t;
+  });
+  return groups;
+}
+var REQ_BUSY = {};
+function resolveReqApi(id, action){
+  var by = (typeof MODE !== 'undefined' && MODE === 'bank') ? '은행원' : '선생님';
+  return apiPost('resolveMarketRequest', { id: id, decision: action, by: by });
+}
+function reqGroupBusyPaint(no, busy){
+  var nodes = document.querySelectorAll('[data-reqgrp]');
+  for(var i = 0; i < nodes.length; i++){
+    if(nodes[i].getAttribute('data-reqgrp') !== String(no)) continue;
+    var bs = nodes[i].querySelectorAll('button');
+    for(var j = 0; j < bs.length; j++) bs[j].disabled = !!busy;
+    var allBtn = nodes[i].querySelector('[data-bact="req-approve-all"]');
+    if(allBtn && busy) allBtn.textContent = '승인 중…';
+  }
+}
+function reqApproveAll(no){
+  var key = String(no);
+  if(REQ_BUSY[key]) return;
+  var groups = groupPendingReqs(pendingReqs()), list = [];
+  for(var i = 0; i < groups.length; i++) if(groups[i].no === key) list = groups[i].items.map(function(it){ return it.r; });
+  if(list.length < 2) return;
+  var lines = list.map(function(r){ return (r.emoji || '🎁') + ' ' + r.itemName + ' · ' + nf(r.price) + '해피'; }).join('\n');
+  askModal(nameOf(no) + ' 님 신청 ' + list.length + '건을 모두 승인할까요?',
+    lines + '\n\n한 건씩 차례로 처리하고, 끝나면 결과를 알려 드릴게요.', '전체 승인', false,
+    function(){ runApproveAll(key, list.map(function(r){ return r.id; })); });
+}
+function runApproveAll(no, ids){
+  var key = String(no);
+  if(REQ_BUSY[key]) return;
+  if(!cfgReady()){ toast('시트 연결이 필요해요', true); return; }
+  REQ_BUSY[key] = true;
+  reqGroupBusyPaint(key, true);
+  var done = 0, failed = 0, lastErr = '';
+  var chain = Promise.resolve();
+  ids.forEach(function(id){
+    chain = chain.then(function(){
+      var cur = findReq(id);
+      if(!cur || String(cur.status || 'pending') !== 'pending') return null;
+      return resolveReqApi(id, 'approve').then(function(res){
+        if(res && res.ok){ done++; adoptMarketServer(res); }
+        else { failed++; lastErr = String((res && res.error) || ''); }
+      }).catch(function(e){ failed++; lastErr = (e && e.message) || String(e || ''); });
+    });
+  });
+  chain.then(function(){
+    delete REQ_BUSY[key];
+    afterMarketChange();
+    if(!failed){ toast(nameOf(no) + ' 신청 ' + done + '건을 모두 승인했어요'); return; }
+    var msg = lastErr;
+    if(/알 수 없는 요청/.test(msg)) msg = '시트의 Code.gs 새 버전을 배포하면 승인 기능이 켜져요';
+    if(done) toast(nameOf(no) + ' ' + done + '건 승인 · ' + failed + '건 실패' + (msg ? ' (' + msg + ')' : ''), true);
+    else toast(msg || ('승인하지 못했어요 (' + failed + '건)'), true);
+  });
+}
 function resolveReq(id, action){
   var r = findReq(id);
   if(!r){ toast('신청을 찾지 못했어요', true); return; }
+  if(REQ_BUSY[String(r.no)]){ toast('전체 승인 처리 중이에요. 끝나면 다시 눌러 주세요', true); return; }
   var body = nameOf(r.no) + ' (' + r.no + '번) · ' + (r.emoji || '🎁') + ' ' + r.itemName + ' · ' + nf(r.price) + '해피';
   if(action === 'approve'){
     askModal('물건을 줬나요? 승인할까요?', body + '\n승인하면 신청이 끝나고 해피는 그대로 차감돼요.', '승인', false, function(){ doResolve(id, 'approve'); });
@@ -3634,9 +3736,8 @@ function resolveReq(id, action){
 }
 function doResolve(id, action){
   var r = findReq(id);
-  var by = MODE === 'bank' ? '은행원' : '선생님';
   if(!cfgReady()){ toast('시트 연결이 필요해요', true); return; }
-  apiPost('resolveMarketRequest', { id: id, decision: action, by: by }).then(function(res){
+  resolveReqApi(id, action).then(function(res){
     if(res && res.ok){
       adoptMarketServer(res);
       afterMarketChange();
@@ -3934,24 +4035,36 @@ function bankMarketHtml(){
 function bankReqHtml(){
   var all = S.cj_market_requests || [];
   var pend = pendingReqs();
+  var groups = groupPendingReqs(pend);
   var recent = all.filter(function(r){ return String((r || {}).status || 'pending') !== 'pending'; }).slice(0, 20);
   var html = '<div class="bank-sec"><div class="bank-sec-head"><h2>🛒 구매 신청</h2>' +
-      '<span class="chip' + (pend.length ? ' on' : '') + '">' + (pend.length ? '승인 대기 ' + pend.length + '건' : '대기 없음') + '</span>' +
+      '<span class="chip' + (pend.length ? ' on' : '') + '">' + (pend.length ? '승인 대기 ' + groups.length + '명 · ' + pend.length + '건' : '대기 없음') + '</span>' +
       '<span class="grow" style="flex:1"></span>' +
       '<button type="button" class="small ghost" data-bact="reload-req">↻ 새로 읽기</button></div>' +
     '<p class="hint" style="margin-bottom:8px">학생이 신청하면 해피와 재고가 먼저 차감돼요. 물건을 주면 <b>승인</b>, 없으면 <b>거절</b>을 누르면 해피·재고가 자동으로 돌아와요.</p>';
   if(!pend.length){
     html += '<p class="empty">대기 중인 구매 신청이 없어요.</p>';
   } else {
-    html += '<div class="req-list">' + pend.map(function(r){
-      return '<div class="req-row" data-req="' + esc(r.id) + '">' +
-        '<span class="req-em">' + esc(r.emoji || '🎁') + '</span>' +
-        '<div class="req-main"><b>' + esc(nameOf(r.no)) + ' <small>' + r.no + '번</small></b>' +
-          '<span>' + esc(r.itemName) + ' · ' + nf(r.price) + '해피 <small class="req-when">' + esc(reqWhen(r.at)) + '</small></span></div>' +
-        '<div class="req-acts">' +
-          '<button type="button" class="primary" data-bact="req-approve" data-id="' + esc(r.id) + '">승인</button>' +
-          '<button type="button" class="danger" data-bact="req-reject" data-id="' + esc(r.id) + '">거절</button>' +
-        '</div></div>';
+    html += '<div class="req-list req-groups">' + groups.map(function(g){
+      var busy = !!REQ_BUSY[g.no];
+      var many = g.items.length >= 2;
+      return '<div class="req-group" data-reqgrp="' + esc(g.no) + '">' +
+        '<div class="req-ghead">' +
+          '<div class="req-gwho"><b>' + esc(g.name) + ' <small>' + esc(g.no) + '번</small></b>' +
+            '<span class="req-gsum">' + g.items.length + '건 · 총 ' + nf(g.total) + '해피</span></div>' +
+          (many ? '<button type="button" class="primary req-gall" data-bact="req-approve-all" data-no="' + esc(g.no) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '승인 중…' : '전체 승인') + '</button>' : '') +
+        '</div>' +
+        '<div class="req-gitems">' + g.items.map(function(it){
+          var r = it.r;
+          return '<div class="req-row" data-req="' + esc(r.id) + '">' +
+            '<span class="req-em">' + esc(r.emoji || '🎁') + '</span>' +
+            '<div class="req-main"><b>' + esc(r.itemName) + '</b>' +
+              '<span>' + nf(r.price) + '해피 <small class="req-when">' + esc(reqWhen(r.at)) + '</small></span></div>' +
+            '<div class="req-acts">' +
+              '<button type="button" class="primary" data-bact="req-approve" data-id="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + '>승인</button>' +
+              '<button type="button" class="danger" data-bact="req-reject" data-id="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + '>거절</button>' +
+            '</div></div>';
+        }).join('') + '</div></div>';
     }).join('') + '</div>';
   }
   if(recent.length){
@@ -4296,6 +4409,7 @@ document.addEventListener('click', function(e){
   if(act === 'go-req'){ BANK.tab = 'req'; renderBank(); return; }
   if(act === 'req-approve'){ resolveReq(g('data-id'), 'approve'); return; }
   if(act === 'req-reject'){ resolveReq(g('data-id'), 'reject'); return; }
+  if(act === 'req-approve-all'){ reqApproveAll(g('data-no')); return; }
   if(act === 'reload-req'){ refreshFromSheet(); return; }
   if(act === 'donate'){ bankDonate(); return; }
   if(act === 'sel-clear'){ BANK.sel = {}; renderBank(); return; }
