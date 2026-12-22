@@ -656,6 +656,125 @@
     return { rows: rows, okRows: okRows, dups: dups, invalids: invalids, empties: empties };
   }
 
+  /* ── 성적 붙여넣기 파서 · 매칭 ── */
+  var SCORE_TOKEN_RE = /^(\d+(?:\.\d+)?|\.\d+)\s*(?:점|%)?$/;
+  function scoreNumEq(a, b) {
+    var sa = String(a == null ? '' : a).trim(), sb = String(b == null ? '' : b).trim();
+    if (sa === '' || sb === '') return false;
+    if (/^\d+$/.test(sa) && /^\d+$/.test(sb)) return parseInt(sa, 10) === parseInt(sb, 10);
+    return sa === sb;
+  }
+  function parseScoreLine(raw) {
+    var line = String(raw == null ? '' : raw).replace(/\u00a0/g, ' ').trim();
+    if (!line) return null;
+    var tokens = line.replace(/[,\uFF0C\t]+/g, ' ').split(/\s+/).filter(Boolean);
+    var nums = [], bad = [], nameParts = [], numLabel = null, gender = '';
+    for (var i = 0; i < tokens.length; i++) {
+      var tok = tokens[i].trim();
+      if (!tok) continue;
+      var m = tok.match(/^(\d{1,3})\s*번$/);
+      if (m) { if (numLabel == null) numLabel = String(parseInt(m[1], 10)); continue; }
+      if (GENDER_MAP[tok.toLowerCase()]) { if (!gender) gender = GENDER_MAP[tok.toLowerCase()]; continue; }
+      if (SCORE_TOKEN_RE.test(tok)) {
+        var mv = tok.match(SCORE_TOKEN_RE);
+        nums.push({ raw: tok, val: Number(mv[1]), decimal: mv[1].indexOf('.') >= 0, unit: /점\s*$/.test(tok) ? '점' : /%\s*$/.test(tok) ? '%' : '' });
+        continue;
+      }
+      if (/\d/.test(tok)) { bad.push(tok); continue; }
+      nameParts.push(tok);
+    }
+    var name = nameParts.join(' ').trim();
+    var base = { line: line, name: name, gender: gender };
+    if (bad.length) return Object.assign(base, { error: '점수 형식 오류 (' + bad[0] + ')' });
+    if (!nums.length) {
+      if (name || numLabel != null) return Object.assign(base, { error: '점수 없음' });
+      return Object.assign(base, { error: '이름·번호·점수가 없어요' });
+    }
+    if (numLabel != null) {
+      if (nums.length > 1) return Object.assign(base, { error: '숫자가 너무 많아요' });
+      return Object.assign(base, { number: numLabel, score: nums[0].val });
+    }
+    if (nums.length === 1) {
+      if (!name) return Object.assign(base, { error: '이름·번호가 없어요' });
+      return Object.assign(base, { number: null, score: nums[0].val });
+    }
+    if (nums.length === 2) {
+      if (nums[0].decimal || nums[0].unit) return Object.assign(base, { error: '번호 형식 오류 (' + nums[0].raw + ')' });
+      return Object.assign(base, { number: String(Math.round(nums[0].val)), score: nums[1].val });
+    }
+    return Object.assign(base, { error: '숫자가 너무 많아요' });
+  }
+  function scoreClassList() {
+    var seen = {}, out = [];
+    S.students.forEach(function (s) {
+      var n = parseInt(s.fromClass, 10); var c = isFinite(n) ? String(n) : String(s.fromClass || '');
+      if (c !== '' && !seen[c]) { seen[c] = true; out.push(c); }
+    });
+    out.sort(function (a, b) { return (Number(a) || 0) - (Number(b) || 0); });
+    return out;
+  }
+  function defaultScoreClass() {
+    var list = scoreClassList();
+    var f = S.ui.filter;
+    if (f !== 'all' && list.indexOf(String(f)) >= 0) return String(f);
+    var ac = S.ui.addClass;
+    if (ac != null && list.indexOf(String(ac)) >= 0) return String(ac);
+    return 'all';
+  }
+  function addScoreMatch(stu, p, rawLine, lineNo, out, bySid) {
+    var ex = bySid[stu.id];
+    if (ex) {
+      ex.dupLines = (ex.dupLines || 1) + 1;
+      if (!ex.prevScores) ex.prevScores = [ex.score];
+      ex.prevScores.push(p.score);
+      ex.score = p.score; ex.line = rawLine; ex.lineNo = lineNo;
+      if (!ex.inDups) { ex.inDups = true; out.duplicates.push(ex); }
+      return;
+    }
+    var m = { student: stu, score: p.score, line: rawLine, lineNo: lineNo, dupLines: 1, prevScores: null };
+    bySid[stu.id] = m;
+    out.matched.push(m);
+  }
+  function parseScoreText(text, clsSel) {
+    var lines = String(text || '').replace(/\r/g, '').split('\n');
+    var pool = S.students.filter(function (s) { return clsSel === 'all' || String(s.fromClass) === String(clsSel); });
+    var out = { total: 0, matched: [], notFound: [], ambiguous: [], badScore: [], duplicates: [] };
+    var bySid = {};
+    lines.forEach(function (ln, idx) {
+      var p = parseScoreLine(ln);
+      if (!p) return;
+      out.total++;
+      var lineNo = idx + 1;
+      if (p.error) { out.badScore.push({ line: p.line, lineNo: lineNo, why: p.error }); return; }
+      var nk = normNameKey(p.name), num = p.number != null ? String(p.number) : '';
+      var hits;
+      if (nk) {
+        hits = pool.filter(function (s) { return normNameKey(s.name) === nk; });
+        if (hits.length > 1 && num !== '') {
+          var narrowed = hits.filter(function (s) { return scoreNumEq(s.num, num); });
+          if (narrowed.length === 1) hits = narrowed;
+        }
+        if (hits.length === 0) { out.notFound.push({ line: p.line, lineNo: lineNo, why: '이름 「' + p.name + '」 학생을 찾지 못했어요' }); return; }
+        if (hits.length > 1) { out.ambiguous.push({ line: p.line, lineNo: lineNo, why: '같은 이름 「' + p.name + '」이 ' + hits.length + '명이에요' }); return; }
+        if (num !== '' && !scoreNumEq(hits[0].num, num)) {
+          out.notFound.push({ line: p.line, lineNo: lineNo, why: '번호·이름 불일치 — ' + studentLabel(hits[0]) + ' (붙여넣기 번호 ' + num + ')' });
+          return;
+        }
+        addScoreMatch(hits[0], p, ln, lineNo, out, bySid);
+        return;
+      }
+      if (num !== '') {
+        hits = pool.filter(function (s) { return scoreNumEq(s.num, num); });
+        if (hits.length === 1) { addScoreMatch(hits[0], p, ln, lineNo, out, bySid); return; }
+        if (hits.length === 0) { out.notFound.push({ line: p.line, lineNo: lineNo, why: (clsSel === 'all' ? '' : clsSel + '반에 ') + num + '번 학생이 없어요' }); return; }
+        out.ambiguous.push({ line: p.line, lineNo: lineNo, why: num + '번이 ' + hits.length + '명이에요 — 기준 반을 골라 주세요' });
+        return;
+      }
+      out.notFound.push({ line: p.line, lineNo: lineNo, why: '이름도 번호도 없어요' });
+    });
+    return out;
+  }
+
   /* ── 일괄 사진 파일 이름 매칭 ── */
   function extractClassNum(stem) {
     var m = stem.match(/(\d{1,2})\s*반\s*(\d{1,3})\s*번?/);
@@ -2524,6 +2643,92 @@
     toast('학생 ' + rows.length + '명을 넣었어요' + (res.dups.length ? ' (중복 ' + res.dups.length + '줄 건너뜀)' : ''), 'ok');
   }
 
+  /* ── 📊 성적 붙여넣기 모달 ── */
+  function fmtScoreVal(v) { return (v === null || v === undefined || v === '') ? '—' : String(v); }
+  function openScorePasteModal() {
+    if (!S.students.length) { toast('먼저 ① 학생 모으기에서 학생을 추가해 주세요', 'err'); return; }
+    closeTraitPop();
+    modalState = { type: 'scorePaste', text: '', cls: defaultScoreClass() };
+    renderModal();
+  }
+  function scoreBodyHtml() {
+    var sel = modalState.cls || 'all';
+    var list = scoreClassList();
+    var opts = '<option value="all"' + (sel === 'all' ? ' selected' : '') + '>전체(이름 우선)</option>' +
+      list.map(function (c) { return '<option value="' + esc(c) + '"' + (String(sel) === String(c) ? ' selected' : '') + '>' + esc(c) + '반</option>'; }).join('');
+    return '<div class="ta-note">한 줄에 한 명씩 붙여넣어요.<br>• <b>번호 점수</b> — <b>1 85</b>, <b>1번 92.5</b><br>• <b>이름 점수</b> — <b>김서준 85</b>, <b>이하은 91.0</b><br>• <b>번호 이름 점수</b> — <b>1 김서준 85</b>, <b>1 김서준 남 85</b><br>쉼표(,)·탭·공백 모두 되고 <b>85점</b>·<b>93.3%</b>처럼 붙어도 숫자만 읽어요. <b>이미 있는 학생의 성적만</b> 바꾸고 사진·특성·비고·전출·관계 규칙·반 배치는 그대로 둬요.</div>' +
+      '<label class="fld">기준 반 <select id="scoreClass" class="score-class-sel" aria-label="성적을 붙여넣을 기준 반">' + opts + '</select></label>' +
+      '<textarea id="scoreText" placeholder="1 85&#10;2 이하은 91.0&#10;3, 박시우, 남, 93.3%" aria-label="성적 붙여넣기">' + esc(modalState.text || '') + '</textarea>' +
+      '<div id="scoreInfo"></div><div id="scorePrev" class="parse-prev score-prev" hidden></div>';
+  }
+  function updateScorePreview() {
+    if (!modalState || modalState.type !== 'scorePaste') return;
+    var res = parseScoreText(modalState.text || '', modalState.cls || 'all');
+    var info = $('#scoreInfo'), prev = $('#scorePrev'), btn = $('#scoreConfirm');
+    if (!info || !prev || !btn) return;
+    var parts = [];
+    if (res.total === 0) {
+      parts.push('<span class="hint">성적을 붙여넣으면 여기에 바로 미리보기가 나와요.</span>');
+    } else {
+      parts.push('<div class="score-stats">' +
+        '<span class="parse-ok">✅ 성적 반영 대상 ' + res.matched.length + '명</span>' +
+        '<span class="score-stat">찾지 못함 <b>' + res.notFound.length + '</b></span>' +
+        '<span class="score-stat">같은 이름·번호 겹침 <b>' + res.ambiguous.length + '</b></span>' +
+        '<span class="score-stat">점수 형식 오류 <b>' + res.badScore.length + '</b></span>' +
+        '</div>');
+      var bads = [];
+      res.notFound.slice(0, 4).forEach(function (x) { bads.push('찾지 못함 — ' + esc(x.line) + ' (' + esc(x.why) + ')'); });
+      res.ambiguous.slice(0, 4).forEach(function (x) { bads.push('겹침 — ' + esc(x.line) + ' (' + esc(x.why) + ')'); });
+      res.badScore.slice(0, 4).forEach(function (x) { bads.push('형식 오류 — ' + esc(x.line) + ' (' + esc(x.why) + ')'); });
+      var badTotal = res.notFound.length + res.ambiguous.length + res.badScore.length;
+      if (badTotal) parts.push('<div class="parse-warn">⚠️ 반영하지 않는 줄 ' + badTotal + '개<br>' + bads.join('<br>') + (badTotal > bads.length ? '<br>…' : '') + '</div>');
+      if (res.duplicates.length) {
+        parts.push('<div class="parse-warn">⚠️ 같은 학생이 여러 줄 — 마지막 값으로 반영해요 (' + res.duplicates.length + '명): ' +
+          res.duplicates.map(function (m) { return esc(studentLabel(m.student)) + ' (' + m.prevScores.map(fmtScoreVal).join(' → ') + ')'; }).join(', ') + '</div>');
+      }
+    }
+    info.innerHTML = parts.join('');
+    if (res.matched.length) {
+      prev.hidden = false;
+      var show = res.matched.slice(0, 40);
+      prev.innerHTML = '<div class="sp-row sp-head"><span>학생</span><span>기존 점수</span><span></span><span>새 점수</span></div>' +
+        show.map(function (m) {
+          return '<div class="sp-row" data-sid="' + esc(m.student.id) + '"><span class="sp-who">' + esc(studentLabel(m.student)) + (m.dupLines > 1 ? ' <span class="sp-dup">중복 ' + m.dupLines + '줄</span>' : '') + '</span>' +
+            '<span class="sp-old">' + esc(fmtScoreVal(m.student.score)) + '</span><span class="sp-arrow" aria-hidden="true">→</span>' +
+            '<span class="sp-new">' + esc(m.score) + '</span></div>';
+        }).join('') +
+        (res.matched.length > show.length ? '<div class="sp-row"><span class="sp-who">… 외 ' + (res.matched.length - show.length) + '명</span><span></span><span></span><span></span></div>' : '');
+    } else prev.hidden = true;
+    btn.disabled = res.matched.length === 0;
+    btn.textContent = '성적 반영 (' + res.matched.length + '명)';
+  }
+  var lastScoreUndo = null;
+  function scorePasteConfirm() {
+    if (!modalState || modalState.type !== 'scorePaste') return;
+    var res = parseScoreText(modalState.text || '', modalState.cls || 'all');
+    if (!res.matched.length) { toast('반영할 성적이 없어요', 'err'); return; }
+    var snap = {
+      before: res.matched.map(function (m) { return { id: m.student.id, score: m.student.score }; }),
+      candidates: S.candidates ? JSON.parse(JSON.stringify(S.candidates)) : null,
+      chosenCandidate: S.chosenCandidate
+    };
+    res.matched.forEach(function (m) { m.student.score = Number(m.score); });
+    // 성적이 바뀌면 예전 성적으로 만든 후보 비교는 의미가 없어 비워요. 반 배치(placement)는 그대로 둬요.
+    if (S.candidates) { S.candidates = null; S.chosenCandidate = -1; }
+    lastScoreUndo = snap;
+    closeModal();
+    saveNow(); renderRoster(); updateTabBadges();
+    toast('성적 ' + res.matched.length + '명을 반영했어요', 'ok', { actionLabel: '되돌리기', onAction: undoScorePaste, ms: 8000 });
+  }
+  function undoScorePaste() {
+    var snap = lastScoreUndo; if (!snap) return;
+    lastScoreUndo = null;
+    snap.before.forEach(function (b) { var s = byId(b.id); if (s) s.score = b.score; });
+    S.candidates = snap.candidates; S.chosenCandidate = snap.chosenCandidate;
+    saveNow(); refreshCurrentTab(); updateTabBadges();
+    toast('되돌렸어요 — 성적 ' + snap.before.length + '명을 이전 값으로 돌렸어요', 'ok');
+  }
+
   function bulkSummary() {
     var items = modalState.items || [];
     var assigned = {};
@@ -2621,6 +2826,8 @@
     var html = '';
     if (modalState.type === 'paste') {
       html = modalShellHtml('📋 명단 붙여넣기', pasteBodyHtml(), '<button class="btn" data-modal-close>취소</button><button class="btn primary" id="pasteConfirm" data-act="paste-confirm" disabled>명단 넣기</button>', 'wide');
+    } else if (modalState.type === 'scorePaste') {
+      html = modalShellHtml('📊 성적 붙여넣기', scoreBodyHtml(), '<button class="btn" data-modal-close>취소</button><button class="btn primary" id="scoreConfirm" data-act="score-confirm" disabled>성적 반영 (0명)</button>', 'wide');
     } else if (modalState.type === 'bulkPhoto') {
       html = modalShellHtml('🖼 일괄 사진 올리기', bulkBodyHtml(), bulkFootHtml(), 'wide');
     } else if (modalState.type === 'confirm') {
@@ -2644,6 +2851,9 @@
     if (modalState.type === 'paste') {
       updatePastePreview();
       var ta = $('#pasteText'); if (ta) { try { ta.focus(); } catch (e) {} }
+    } else if (modalState.type === 'scorePaste') {
+      updateScorePreview();
+      var sta = $('#scoreText'); if (sta) { try { sta.focus(); } catch (e) {} }
     }
     if (preserveScroll) { var b = root.querySelector('.modal-body'); if (b) b.scrollTop = st; }
   }
@@ -2686,6 +2896,7 @@
       case 'set-filter': S.ui.filter = el.dataset.filter || 'all'; saveSoon(); renderRoster(); break;
       case 'add-one': addOne(); break;
       case 'open-paste': modalState = { type: 'paste', text: '', cls: clamp(parseInt($('#addClass').value, 10) || 5, 1, 15) }; renderModal(); break;
+      case 'open-score-paste': openScorePasteModal(); break;
       case 'open-bulk-photo': $('#bulkPhotoInput').value = ''; $('#bulkPhotoInput').click(); break;
       case 'download-template': downloadTemplate(); break;
       case 'upload-template': $('#templateInput').value = ''; $('#templateInput').click(); break;
@@ -2783,6 +2994,7 @@
       case 'merge-confirm': applyMergeFromPreview(); break;
       case 'open-print': doPrint(); break;
       case 'paste-confirm': pasteConfirm(); break;
+      case 'score-confirm': scorePasteConfirm(); break;
       case 'bulk-confirm': bulkConfirm(); break;
       case 'confirm-ok': {
         var fn = modalState && modalState.onConfirm;
@@ -3008,6 +3220,8 @@
       if (modalState.type === 'paste') {
         if (t.id === 'pasteText') { modalState.text = t.value; updatePastePreview(); }
         else if (t.id === 'pasteClass') { modalState.cls = clamp(parseInt(t.value, 10) || 1, 1, 15); updatePastePreview(); }
+      } else if (modalState.type === 'scorePaste') {
+        if (t.id === 'scoreText') { modalState.text = t.value; updateScorePreview(); }
       } else if (modalState.type === 'quickEdit') {
         var s = byId(modalState.studentId); if (!s) return;
         if (t.id === 'qmZoom') {
@@ -3037,6 +3251,10 @@
     modalRoot.addEventListener('change', function (e) {
       if (!modalState) return;
       var t = e.target;
+      if (modalState.type === 'scorePaste') {
+        if (t.id === 'scoreClass') { modalState.cls = t.value; updateScorePreview(); }
+        return;
+      }
       if (modalState.type === 'bulkPhoto') {
         if (t.classList && t.classList.contains('bulk-select')) {
           var idx = Number(t.dataset.idx), it = modalState.items[idx];
