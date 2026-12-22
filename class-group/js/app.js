@@ -55,7 +55,7 @@
   function defaultState() {
     return {
       v: APP_VERSION,
-      meta: { lifeGradesV3: true },
+      meta: { lifeGradesV3: true, girlFirstV5: true },
       settings: {
         grade: 5, classCount: 5, targetGrade: 6, targetClassCount: 5,
         classNames: ['1반', '2반', '3반', '4반', '5반'],
@@ -68,8 +68,8 @@
       chosenCandidate: -1,
       applied: null,
       ui: {
-        tab: 0, filter: 'all', addClass: 5, order: 'num', perRow: 'auto', showPhotos: true,
-        method: 'balanced', exportOrder: 'num', printPerRow: 'auto', printPhotos: true
+        tab: 0, filter: 'all', addClass: 5, order: 'girl', perRow: 'auto', showPhotos: true,
+        method: 'balanced', exportOrder: 'girl', printPerRow: 'auto', printPhotos: true
       }
     };
   }
@@ -177,8 +177,14 @@
     out.ui = Object.assign(d.ui, st.ui || {});
     out.ui.tab = clamp(parseInt(out.ui.tab, 10) || 0, 0, 3);
     out.ui.perRow = out.ui.perRow || 'auto';
-    out.ui.order = out.ui.order || 'num';
-    out.ui.exportOrder = out.ui.exportOrder || 'num';
+    out.ui.order = out.ui.order || 'girl';
+    out.ui.exportOrder = out.ui.exportOrder || 'girl';
+    // 여학생 앞번호(가나다순) 기본 — 예전 저장 상태는 이번에 한 번만 '여자 먼저'로 맞추고, 이후 사용자가 바꾸면 그대로 존중해요.
+    if (!out.meta.girlFirstV5) {
+      out.ui.order = 'girl';
+      out.ui.exportOrder = 'girl';
+      out.meta.girlFirstV5 = true;
+    }
     out.ui.printPerRow = out.ui.printPerRow || 'auto';
     out.ui.method = out.ui.method === 'snake' ? 'snake' : 'balanced';
     out.chosenCandidate = typeof out.chosenCandidate === 'number' ? out.chosenCandidate : -1;
@@ -291,6 +297,8 @@
       if (order === 'girl' || order === 'boy') {
         var g = genderRank(a.gender, order) - genderRank(b.gender, order);
         if (g) return g;
+        var nr = String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+        if (nr) return nr;
         return byNumCmp(a, b);
       }
       return byNumCmp(a, b);
@@ -3374,7 +3382,9 @@
       db = d;
       return Promise.all([idbGet('kv', 'state'), loadAllPhotos()]);
     }).then(function (res) {
-      S = normalizeState(res[0]);
+      var rawState = res[0];
+      S = normalizeState(rawState);
+      if (rawState && (!rawState.meta || !rawState.meta.girlFirstV5)) saveNow();
       photos = res[1] || {};
       Object.keys(photos).forEach(function (id) {
         var p = photos[id];
