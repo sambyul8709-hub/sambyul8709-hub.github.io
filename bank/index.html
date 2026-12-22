@@ -3662,10 +3662,11 @@ function groupPendingReqs(list){
     g.total = g.items.reduce(function(s, it){ return s + (Number(it.r.price) || 0); }, 0);
   });
   groups.sort(function(a, b){
-    if(a.t === b.t) return a.firstIdx - b.firstIdx;
-    if(a.t === Infinity) return 1;
-    if(b.t === Infinity) return -1;
-    return a.t - b.t;
+    var d = Number(a.no) - Number(b.no);
+    if(!isNaN(d) && d !== 0) return d;
+    var sa = String(a.no), sb = String(b.no);
+    if(sa !== sb) return sa < sb ? -1 : 1;
+    return a.firstIdx - b.firstIdx;
   });
   return groups;
 }
