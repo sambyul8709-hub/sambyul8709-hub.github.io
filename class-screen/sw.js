@@ -1,10 +1,11 @@
 /* 교실 화면 — 서비스 워커(/class-screen/ 전용)
    앱 껍데기(HTML·아이콘·매니페스트)만 캐시합니다. 설정은 파일로 저장/불러오기 합니다. */
-var CACHE = 'class-screen-pwa-v2';
+var CACHE = 'class-screen-pwa-v3';
 var SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './jsqr.js',
 ];
 
 self.addEventListener('install', function(e){

@@ -15,6 +15,8 @@
 <title>교실 화면</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<!-- QR 읽기: 이 폴더에 함께 둔 jsQR(1.4.0)로 인터넷이 없어도 이 화면 안에서만 QR을 읽어요 -->
+<script src="jsqr.js"></script>
 <style>
 *{box-sizing:border-box}
 :root{
@@ -215,6 +217,28 @@ body.ink-on #inkCanvas{pointer-events:auto;cursor:crosshair}
 #qrBigCode img{width:min(92vw,76dvh);height:min(92vw,76dvh);padding:18px;background:#fff;border:1.5px solid var(--line);border-radius:16px}
 #qrBigUrl{font-size:clamp(18px,3vw,30px);font-weight:700;word-break:break-all;text-align:center;max-width:94vw;line-height:1.35}
 #qrBigClose{position:absolute;top:16px;right:16px;min-height:48px;padding:0 20px;font-size:17px}
+/* ---------- QR 읽기: 사진·붙여넣기·웹캠으로 QR을 읽어 주소로 바꿔요 ---------- */
+.qrscan-win{min-width:320px;min-height:400px}
+.qrscan-win .win-body{display:flex;flex-direction:column;gap:10px}
+.qrscan-win [hidden]{display:none!important}
+.qs-drop{position:relative;flex:1 1 auto;min-height:180px;border:2px dashed #b7c6d8;border-radius:15px;background:#f8fbff;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;overflow:hidden;transition:border-color .15s,background .15s}
+.qs-drop.pick{cursor:pointer}
+.qs-drop.drag{border-color:#0284c7;background:#e0f2fe}
+.qs-drop.cam{border-style:solid;border-color:#0284c7;background:#0f172a;padding:0}
+.qs-placeholder{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--muted);font-size:13.5px;line-height:1.55;pointer-events:none}
+.qs-placeholder svg{width:46px;height:46px;color:#0284c7}
+.qs-placeholder b{color:var(--ink);font-size:15px}
+.qs-shot{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:0}
+.qs-shot img{max-width:100%;max-height:220px;display:block;object-fit:contain;background:#fff;border-radius:10px;box-shadow:0 1px 6px rgba(15,40,80,.12)}
+#qsVideo{width:100%;max-height:260px;display:block;background:#000;object-fit:contain;border-radius:12px}
+.qs-msg{background:#fff7ed;border:1.5px solid #fed7aa;color:#9a3412;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;line-height:1.5;margin:0}
+.qs-result{flex:0 0 auto;border:1.5px solid #bfdbfe;border-radius:14px;padding:12px;background:#f8fbff}
+.qs-label{font-size:12.5px;font-weight:800;color:var(--muted);margin-bottom:6px}
+.qs-text{font-size:16px;font-weight:700;line-height:1.5;word-break:break-all;white-space:pre-wrap;user-select:text;-webkit-user-select:text;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:120px;overflow:auto;cursor:text}
+.qs-actions{gap:8px;margin-top:10px}
+.qs-actions .btn{min-height:42px;text-decoration:none}
+.qs-actions .btn.primary{color:#fff}
+.qs-privacy{flex:0 0 auto;font-size:12.5px;margin:0;text-align:center}
 /* 전에 올린 QR·사진 기록: 평소에는 접어 두고, 필요할 때 펼쳐서 불러와요 */
 .history{flex:0 0 auto}
 .history summary{font-size:15px;color:var(--accent)}
@@ -343,6 +367,7 @@ body.ink-on #toast{top:auto;bottom:calc(84px + max(env(safe-area-inset-bottom,0p
   .win-size{display:none}
   .big-num{font-size:52px}#pickedName{font-size:44px}
   .qr-win{min-width:0;min-height:0}
+  .qrscan-win{min-width:0;min-height:0}
   .qr-out.has-qr{aspect-ratio:1/1;flex:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -804,6 +829,36 @@ body.ink-on #toast{top:auto;bottom:calc(84px + max(env(safe-area-inset-bottom,0p
     </div>
   </section>
 
+  <section class="win qrscan-win" id="win-qrscan" data-title="QR 읽기" data-min-w="320" data-min-h="400" style="left:420px;top:22px;width:460px;height:min(680px,calc(100dvh - 175px))">
+    <div class="win-body">
+      <div class="qs-drop pick" id="qsDrop" role="button" tabindex="0" aria-label="QR 코드 사진 고르기 — 사진을 여기에 끌어다 놓거나 Ctrl+V로 붙여 넣어도 돼요">
+        <div class="qs-placeholder" id="qsPlaceholder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="3" height="3" rx=".5"/><rect x="13" y="8" width="3" height="3" rx=".5"/><rect x="8" y="13" width="3" height="3" rx=".5"/><path d="M13 13h1.5v1.5H13zM16 16h1.5v1.5H16zM13 16h.01M16 13h.01"/></svg>
+          <b>QR 코드가 든 사진을 올려 주세요</b>
+          <span>사진 고르기 · 여기로 끌어다 놓기 · Ctrl+V 붙여넣기</span>
+        </div>
+        <div class="qs-shot" id="qsShot" hidden><img id="qsPreview" alt="QR을 읽은 사진"></div>
+        <video id="qsVideo" playsinline muted hidden aria-label="웹캠 미리보기"></video>
+      </div>
+      <div class="row qs-controls">
+        <button class="btn primary" id="qsPick">QR 사진 고르기</button>
+        <button class="btn" id="qsCam">웹캠으로 찍기</button>
+        <button class="btn" id="qsClear">지우기</button>
+        <input type="file" id="qsFile" accept="image/*" hidden>
+      </div>
+      <div class="qs-msg" id="qsMsg" role="status" hidden></div>
+      <div class="qs-result" id="qsResult" hidden>
+        <div class="qs-label" id="qsLabel">읽은 내용</div>
+        <div class="qs-text" id="qsText" tabindex="0" aria-label="읽은 내용"></div>
+        <div class="row qs-actions">
+          <a class="btn primary" id="qsOpen" target="_blank" rel="noopener noreferrer" hidden>새 탭으로 열기</a>
+          <button class="btn" id="qsCopy">주소 복사</button>
+        </div>
+      </div>
+      <p class="note qs-privacy">사진과 영상은 서버로 전송되지 않고 이 화면 안에서만 읽어요.</p>
+    </div>
+  </section>
+
   <section class="win" id="win-link" data-title="링크" style="left:400px;top:22px;width:380px">
     <div class="win-body">
       <div id="linkList"><p class="note">자주 여는 사이트를 모아 두세요.</p></div>
@@ -937,7 +992,7 @@ const CATS=[
  {id:"time",label:"시간",sub:"시계 · 타이머",items:[["clock","시계"],["timer","타이머"],["visual","비주얼 타이머"],["stopwatch","스톱워치"],["countdown","날짜 카운트다운"],["timetable","시간표"],["lesson","수업 진행"]]},
  {id:"pick",label:"뽑기 · 모둠",sub:"이름 · 룰렛",items:[["picker","이름 뽑기"],["roulette","룰렛"],["groups","모둠 만들기"],["random","주사위 · 동전 · 숫자"]]},
  {id:"class",label:"학급 관리",sub:"소음 · 신호등",items:[["noise","소음 측정기"],["traffic","신호등"],["work","활동 방식"],["score","점수판"],["praise","칭찬 항아리"],["vote","투표"]]},
- {id:"media",label:"글 · 자료",sub:"텍스트 · 사진",items:[["phrase","기본 문구"],["text","텍스트"],["image","이미지"],["video","동영상"],["pdf","PDF"],["webcam","웹캠"],["qr","QR 코드"],["link","링크"],["sticker","스티커"],["background","배경"],["calendar","달력"]]}
+ {id:"media",label:"글 · 자료",sub:"텍스트 · 사진",items:[["phrase","기본 문구"],["text","텍스트"],["image","이미지"],["video","동영상"],["pdf","PDF"],["webcam","웹캠"],["qr","QR 코드"],["qrscan","QR 읽기"],["link","링크"],["sticker","스티커"],["background","배경"],["calendar","달력"]]}
 ];
 const dock=$("dock"),panel=$("dockPanel");
 let panelOpen=false,cascade=0;
@@ -949,6 +1004,7 @@ const FAVS=[
  ["phrase","기본 문구","#0f766e",svgIcon('<path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M12 4v16"/><path d="M9 20h6"/>')],
  ["picker","이름 뽑기","#15803d",svgIcon('<path d="M4 5h3.5c4.5 0 4.5 14 9 14H20"/><path d="m16.5 15.5 3.5 3.5-3.5 3.5"/><path d="M4 19h3.5c1.8 0 2.9-2.2 4-4.6"/><path d="M13.5 9.6c.9-2.5 1.9-4.6 3-4.6H20"/><path d="m16.5 1.5 3.5 3.5-3.5 3.5"/>')],
  ["qr","QR","#7c3aed",svgIcon('<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M13.5 13.5h3v3h-3zM20.5 13.5v.01M13.5 20.5v.01M17.5 17.5h3v3h-3z"/>')],
+ ["qrscan","QR 읽기","#0284c7",svgIcon('<path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="3" height="3" rx=".5"/><rect x="13" y="8" width="3" height="3" rx=".5"/><rect x="8" y="13" width="3" height="3" rx=".5"/><path d="M13 13h1.5v1.5H13zM16 16h1.5v1.5H16zM13 16h.01M16 13h.01"/>')],
  ["image","사진 넣기","#db2777",svgIcon('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.8"/><path d="m4.6 18 5.1-5.1 3.5 3.5 2.5-2.5 4 4"/>')]
 ];
 const FAV_IDS=new Set(FAVS.map(f=>f[0]));
@@ -4241,6 +4297,309 @@ $("cfgPull").addEventListener("click",async()=>{
   if(ok)closeCfg();
 });
 $("namesPull").addEventListener("click",()=>pullRoster(true));
+
+/* ---------- QR 읽기: 사진·붙여넣기·웹캠으로 QR을 읽어 주소로 바꿔요 ----------
+   읽기(jsQR)는 모두 이 브라우저 안에서만 해요. 사진·영상은 어디에도 올려 보내지 않습니다. */
+(function(){
+  const win=$("win-qrscan");
+  if(!win)return;
+  const drop=$("qsDrop"),fileInput=$("qsFile"),video=$("qsVideo"),
+        placeholder=$("qsPlaceholder"),shot=$("qsShot"),preview=$("qsPreview"),
+        msgBox=$("qsMsg"),result=$("qsResult"),labelEl=$("qsLabel"),textBox=$("qsText"),
+        openLink=$("qsOpen"),copyBtn=$("qsCopy"),pickBtn=$("qsPick"),
+        camBtn=$("qsCam"),clearBtn=$("qsClear");
+  let stream=null,camStarting=false,scanning=false,previewUrl="";
+  let currentValue="",currentHref=null;
+  const NOT_FOUND_MSG="QR 코드를 찾지 못했어요. 더 선명하거나 여백이 있는 사진으로 다시 해 보세요.";
+  const CAM_FAIL_MSG="카메라를 켤 수 없어요. 브라우저에서 카메라 허용을 확인하거나, QR 사진을 올려서 읽어 보세요.";
+
+  /* http/https 주소만 링크로 써요. javascript: 같은 다른 규칙은 null */
+  function httpHref(text){
+    const s=String(text==null?"":text).trim();
+    if(!s)return null;
+    try{
+      const u=new URL(s);
+      return (u.protocol==="http:"||u.protocol==="https:")?u.href:null;
+    }catch(e){return null;}
+  }
+  function showMsg(text){
+    msgBox.textContent=text;msgBox.hidden=false;
+  }
+  function hideMsg(){msgBox.hidden=true;msgBox.textContent="";}
+  function refreshDropState(){
+    const empty=video.hidden&&shot.hidden;
+    placeholder.hidden=!empty;
+    drop.classList.toggle("pick",empty&&!stream);
+  }
+  function clearPreview(){
+    if(previewUrl){try{URL.revokeObjectURL(previewUrl);}catch(e){}}
+    previewUrl="";
+    preview.removeAttribute("src");shot.hidden=true;
+    refreshDropState();
+  }
+  function showShot(src,isObjectUrl){
+    clearPreview();
+    if(isObjectUrl)previewUrl=src;
+    preview.src=src;shot.hidden=false;
+    refreshDropState();
+  }
+  function clearResult(){
+    currentValue="";currentHref=null;
+    result.hidden=true;textBox.textContent="";
+    openLink.hidden=true;openLink.removeAttribute("href");
+    copyBtn.textContent="주소 복사";
+  }
+  function showResult(value){
+    currentValue=value;
+    textBox.textContent=value;
+    const href=httpHref(value);
+    currentHref=href;
+    if(href){
+      openLink.href=href;openLink.hidden=false;
+      labelEl.textContent="읽은 주소";copyBtn.textContent="주소 복사";
+    }else{
+      openLink.hidden=true;openLink.removeAttribute("href");
+      labelEl.textContent="읽은 글자";copyBtn.textContent="글자 복사";
+    }
+    result.hidden=false;
+  }
+
+  /* ---------- 사진에서 QR 읽기 ---------- */
+  function tryDecode(ctx,w,h){
+    if(typeof jsQR!=="function")return "";
+    try{
+      const data=ctx.getImageData(0,0,w,h);
+      const found=jsQR(data.data,w,h,{inversionAttempts:"attemptBoth"});
+      return found&&found.data?found.data:"";
+    }catch(e){return "";}
+  }
+  /* 원본이 크면 줄이고, 잘 안 읽히면 흰 여백을 두르거나 대비를 높여 다시 시도해요 */
+  function decodeImage(img){
+    const nw=img.naturalWidth||img.width,nh=img.naturalHeight||img.height;
+    if(!nw||!nh)return "";
+    const maxSide=Math.max(nw,nh);
+    const plan=[
+      {to:1600,pad:0},
+      {to:1024,pad:0},
+      {to:1024,pad:.12},
+      {to:1024,pad:0,contrast:true},
+      {to:720,pad:0},
+      {to:720,pad:.12},
+      {to:480,pad:0}
+    ];
+    if(maxSide<640)plan.push({to:960,pad:.1,up:true}); /* 아주 작은 사진은 키워서 한 번 더 */
+    const seen=new Set();
+    for(let i=0;i<plan.length;i++){
+      const p=plan[i];
+      const scale=p.up?Math.min(3,p.to/maxSide):Math.min(1,p.to/maxSide);
+      const w=Math.max(1,Math.round(nw*scale)),h=Math.max(1,Math.round(nh*scale));
+      const m=Math.round(Math.max(w,h)*p.pad);
+      const key=w+"x"+h+":"+m+":"+(p.contrast?"c":"");
+      if(seen.has(key))continue;
+      seen.add(key);
+      const c=document.createElement("canvas");c.width=w+m*2;c.height=h+m*2;
+      const ctx=c.getContext("2d",{willReadFrequently:true});
+      ctx.fillStyle="#ffffff";ctx.fillRect(0,0,c.width,c.height);
+      if(p.contrast)ctx.filter="grayscale(1) contrast(1.8) brightness(1.04)";
+      ctx.imageSmoothingEnabled=true;
+      ctx.drawImage(img,0,0,nw,nh,m,m,w,h);
+      ctx.filter="none";
+      const got=tryDecode(ctx,c.width,c.height);
+      if(got)return got;
+    }
+    return "";
+  }
+  function decodeFile(file){
+    if(!file||!(/^image\//).test(file.type||"")){
+      showMsg("사진 파일을 골라 주세요.");return;
+    }
+    stopCamera();
+    hideMsg();clearResult();clearPreview();
+    const url=URL.createObjectURL(file);
+    const img=new Image();
+    img.onload=()=>{
+      drop.classList.remove("cam");
+      showShot(url,true);
+      const got=decodeImage(img);
+      if(got)showResult(got);
+      else showMsg(NOT_FOUND_MSG);
+    };
+    img.onerror=()=>{
+      try{URL.revokeObjectURL(url);}catch(e){}
+      showMsg("사진을 불러오지 못했어요. 다른 사진 파일로 다시 해 보세요.");
+    };
+    img.src=url;
+  }
+
+  /* ---------- 웹캠으로 QR 읽기 ---------- */
+  function stopCamera(){
+    scanning=false;
+    if(stream){try{stream.getTracks().forEach(t=>t.stop());}catch(e){}}
+    stream=null;
+    try{video.pause();}catch(e){}
+    try{video.srcObject=null;}catch(e){}
+    video.hidden=true;
+    drop.classList.remove("cam");
+    camBtn.textContent="웹캠으로 찍기";camBtn.classList.remove("on");
+    refreshDropState();
+  }
+  async function startCamera(){
+    if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){
+      showMsg("이 브라우저나 연결에서는 카메라를 쓸 수 없어요. QR 사진을 고르거나 붙여 넣어서 읽어 보세요.");
+      return;
+    }
+    camStarting=true;
+    hideMsg();clearResult();clearPreview();
+    let s=null;
+    try{
+      s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+    }catch(err1){
+      try{s=await navigator.mediaDevices.getUserMedia({video:true,audio:false});}
+      catch(err2){camStarting=false;showMsg(CAM_FAIL_MSG);return;}
+    }
+    camStarting=false;
+    if(!win.classList.contains("open")){ /* 기다리는 사이 창을 닫았으면 카메라를 바로 꺼요 */
+      try{s.getTracks().forEach(t=>t.stop());}catch(e){}
+      return;
+    }
+    stream=s;
+    video.hidden=false;
+    drop.classList.add("cam");
+    refreshDropState();
+    video.srcObject=s;
+    camBtn.textContent="카메라 끄기";camBtn.classList.add("on");
+    try{await video.play();}catch(e){}
+    if(!stream)return;
+    scanning=true;
+    const canvas=document.createElement("canvas");
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    let last=0;
+    const FRAME_MS=150;
+    function tick(ts){
+      if(!scanning||!stream)return;
+      if(ts-last>=FRAME_MS){
+        last=ts;
+        const vw=video.videoWidth,vh=video.videoHeight;
+        if(vw&&vh){
+          const scale=Math.min(1,960/Math.max(vw,vh));
+          const w=Math.max(1,Math.round(vw*scale)),h=Math.max(1,Math.round(vh*scale));
+          if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+          try{ctx.drawImage(video,0,0,w,h);}catch(e){}
+          const got=tryDecode(ctx,w,h);
+          if(got){
+            let snap="";
+            try{snap=canvas.toDataURL("image/jpeg",.86);}catch(e){}
+            stopCamera();
+            if(snap)showShot(snap,false);
+            showResult(got);
+            return;
+          }
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+  camBtn.addEventListener("click",async()=>{
+    if(camStarting)return;
+    if(stream){stopCamera();return;}
+    await startCamera();
+  });
+
+  /* ---------- 버튼 · 끌어다 놓기 · 붙여넣기 ---------- */
+  pickBtn.addEventListener("click",()=>fileInput.click());
+  fileInput.addEventListener("change",()=>{
+    const f=fileInput.files&&fileInput.files[0];
+    fileInput.value="";
+    if(f)decodeFile(f);
+  });
+  drop.addEventListener("click",()=>{if(drop.classList.contains("pick"))fileInput.click();});
+  drop.addEventListener("keydown",e=>{
+    if((e.key==="Enter"||e.key===" ")&&drop.classList.contains("pick")){e.preventDefault();fileInput.click();}
+  });
+  function imageFromTransfer(dt){
+    if(!dt)return null;
+    const files=Array.from(dt.files||[]);
+    for(const f of files){if((/^image\//).test(f.type||""))return f;}
+    if(dt.items){
+      for(const it of Array.from(dt.items)){
+        if(it.kind==="file"&&(/^image\//).test(it.type||"")){
+          const f=it.getAsFile();if(f)return f;
+        }
+      }
+    }
+    return null;
+  }
+  win.addEventListener("dragenter",e=>{
+    if(e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf("Files")>=0){e.preventDefault();drop.classList.add("drag");}
+  });
+  win.addEventListener("dragover",e=>{
+    if(e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf("Files")>=0){e.preventDefault();e.dataTransfer.dropEffect="copy";}
+  });
+  win.addEventListener("dragleave",e=>{if(!win.contains(e.relatedTarget))drop.classList.remove("drag");});
+  win.addEventListener("drop",e=>{
+    e.preventDefault();drop.classList.remove("drag");
+    const f=imageFromTransfer(e.dataTransfer);
+    if(f)decodeFile(f);
+    else showMsg("사진 파일을 여기에 놓아 주세요.");
+  });
+  /* 창이 열려 있을 때만, 글자를 치는 칸이 아닐 때만 Ctrl+V 붙여넣은 사진을 읽어요 */
+  document.addEventListener("paste",e=>{
+    if(!win.classList.contains("open"))return;
+    const t=e.target;
+    if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
+    const f=imageFromTransfer(e.clipboardData);
+    if(!f)return;
+    e.preventDefault();
+    decodeFile(f);
+  });
+
+  copyBtn.addEventListener("click",async()=>{
+    if(!currentValue)return;
+    const normalLabel=currentHref?"주소 복사":"글자 복사";
+    let ok=false;
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(currentValue);ok=true;}
+    }catch(e){}
+    if(!ok){
+      try{
+        const ta=document.createElement("textarea");ta.value=currentValue;
+        ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);
+        ta.select();ok=document.execCommand("copy");ta.remove();
+      }catch(e){ok=false;}
+    }
+    if(ok){
+      copyBtn.textContent="복사했어요!";toast("복사했어요!");
+      clearTimeout(copyBtn._h);
+      copyBtn._h=setTimeout(()=>{copyBtn.textContent=normalLabel;},1800);
+    }else{
+      toast("복사하지 못했어요. 읽은 내용을 길게 눌러 직접 복사해 주세요.");
+    }
+  });
+  function clearAll(){
+    stopCamera();
+    clearPreview();clearResult();hideMsg();
+    fileInput.value="";
+    drop.classList.remove("drag");
+    refreshDropState();
+  }
+  clearBtn.addEventListener("click",clearAll);
+
+  /* 창을 닫거나 다른 화면으로 가면 카메라를 바로 꺼요 */
+  const prevOnWinToggle=window.__onWinToggle;
+  window.__onWinToggle=function(id,show){
+    if(prevOnWinToggle)prevOnWinToggle(id,show);
+    if(id==="qrscan"&&!show)stopCamera();
+  };
+  const prevOnCloseAll=window.__onCloseAll;
+  window.__onCloseAll=function(){
+    if(prevOnCloseAll)prevOnCloseAll();
+    stopCamera();
+  };
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stopCamera();});
+  window.addEventListener("pagehide",stopCamera);
+  refreshDropState();
+})();
 
 /* ---------- 처음 화면 ---------- */
 window.__init=true;["text","clock"].forEach(id=>{$("win-"+id).dataset.placed="1";toggleWin(id,true);});
