@@ -43,18 +43,19 @@
   ];
 
   function defaultTraits() {
-    function mk(id, icon, name) {
-      return { id: id, icon: icon, name: name, active: true, useGrades: false, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3, builtin: true };
+    function mk(id, icon, name, useGrades) {
+      return { id: id, icon: icon, name: name, active: true, useGrades: !!useGrades, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3, builtin: true };
     }
     return [
       mk('t_learn_hi', '⭐', '학습우수'), mk('t_learn_lo', '📉', '학습부진'),
-      mk('t_life', '⚠️', '생활지도'), mk('t_sped', '🧩', '특수교육'), mk('t_multi', '🌏', '다문화')
+      mk('t_life', '⚠️', '생활지도', true), mk('t_sped', '🧩', '특수교육'), mk('t_multi', '🌏', '다문화')
     ];
   }
 
   function defaultState() {
     return {
       v: APP_VERSION,
+      meta: { lifeGradesV3: true },
       settings: {
         grade: 5, classCount: 5, targetGrade: 6, targetClassCount: 5,
         classNames: ['1반', '2반', '3반', '4반', '5반'],
@@ -157,6 +158,14 @@
     s.traits = s.traits.map(function (t) {
       return Object.assign({ id: uid('t'), icon: '🏷️', name: '특성', active: true, useGrades: false, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3 }, t);
     });
+    // 생활지도(t_life) 1·2·3단계 기본 켜기 — 예전 저장 상태는 이번에 한 번만 켜 주고, 이후 사용자가 직접 끄면 그대로 존중해요.
+    out.meta = (st.meta && typeof st.meta === 'object' && !Array.isArray(st.meta)) ? Object.assign({}, st.meta) : {};
+    if (!out.meta.lifeGradesV3) {
+      s.traits.forEach(function (t) {
+        if (t.id === 't_life' && t.useGrades === false) t.useGrades = true;
+      });
+      out.meta.lifeGradesV3 = true;
+    }
     if (!Array.isArray(s.classNames)) s.classNames = [];
     while (s.classNames.length < s.targetClassCount) s.classNames.push((s.classNames.length + 1) + '반');
     s.classNames = s.classNames.slice(0, s.targetClassCount).map(function (n, i) { return String(n || '').trim() || (i + 1) + '반'; });
@@ -303,12 +312,25 @@
 
   /* ─────────── 토스트 ─────────── */
   var toastT = null;
-  function toast(msg, kind) {
+  var toastAction = null;
+  function toast(msg, kind, opts) {
     var el = $('#toast'); if (!el) return;
-    el.textContent = msg;
-    el.className = 'show ' + (kind || '');
     clearTimeout(toastT);
-    toastT = setTimeout(function () { el.className = ''; }, 2800);
+    toastAction = null;
+    el.classList.remove('has-act');
+    if (opts && opts.actionLabel && typeof opts.onAction === 'function') {
+      el.innerHTML = '<span class="toast-msg">' + esc(msg) + '</span>' +
+        '<button type="button" class="toast-act" id="toastActBtn">' + esc(opts.actionLabel) + '</button>';
+      el.className = 'show has-act ' + (kind || '');
+      toastAction = opts.onAction;
+      toastT = setTimeout(function () {
+        if (el.classList.contains('has-act')) { el.className = ''; el.innerHTML = ''; toastAction = null; }
+      }, opts.ms || 8000);
+    } else {
+      el.textContent = msg;
+      el.className = 'show ' + (kind || '');
+      toastT = setTimeout(function () { el.className = ''; }, 2800);
+    }
   }
 
   /* ─────────── 탭 · 뼈대 ─────────── */
@@ -446,15 +468,69 @@
     toast(cls + '반 ' + next + '번 학생을 추가했어요', 'ok');
   }
 
+  var lastRemoved = null;
+  function askRemoveStudent(id) {
+    var s = byId(id); if (!s) return;
+    closeTraitPop();
+    var numTxt = String(s.num == null ? '' : s.num).trim();
+    var who = esc(s.fromClass) + '반 ' + (numTxt !== '' ? esc(numTxt) + '번 ' : '') + esc(s.name || '(이름 없음)');
+    openConfirm({
+      title: '학생 빼기', confirmLabel: '빼기', danger: true,
+      text: '<b>' + who + '</b> 학생을 명단에서 뺄까요?<br>사진·관계 규칙·반 배치도 함께 빠져요.',
+      onConfirm: function () { removeStudent(id); }
+    });
+  }
+
+  function undoRemoveStudent() {
+    var snap = lastRemoved; if (!snap) return;
+    lastRemoved = null;
+    if (byId(snap.student.id)) return;
+    var stu = JSON.parse(JSON.stringify(snap.student));
+    S.students.splice(Math.max(0, Math.min(S.students.length, snap.index)), 0, stu);
+    (snap.rules || []).forEach(function (rr) {
+      var r = rr.rule;
+      var dup = S.rules.some(function (x) { return x.id === r.id || (x.type === r.type && ((x.a === r.a && x.b === r.b) || (x.a === r.b && x.b === r.a))); });
+      if (dup) return;
+      S.rules.splice(Math.max(0, Math.min(S.rules.length, rr.index)), 0, JSON.parse(JSON.stringify(r)));
+    });
+    if (snap.placementValue !== undefined) {
+      if (!S.placement || !S.placement.byId) S.placement = { byId: {}, method: snap.placementMethod || 'balanced', at: snap.placementAt || Date.now() };
+      S.placement.byId[stu.id] = snap.placementValue;
+    }
+    if (snap.candidates) { S.candidates = snap.candidates; S.chosenCandidate = snap.chosenCandidate; }
+    if (snap.photo) {
+      var ph = { data: snap.photo.data, zoom: snap.photo.zoom || 1 };
+      photos[stu.id] = ph;
+      idbPut('photos', stu.id, ph).catch(function () {});
+    }
+    saveNow(); refreshCurrentTab();
+    toast('되돌렸어요 — ' + (stu.name ? stu.name + ' 학생' : '학생') + '을 다시 넣었어요', 'ok');
+  }
+
   function removeStudent(id) {
     var s = byId(id); if (!s) return;
+    var removedRules = [];
+    S.rules.forEach(function (r, i) { if (r.a === id || r.b === id) removedRules.push({ rule: JSON.parse(JSON.stringify(r)), index: i }); });
+    var pv = (S.placement && S.placement.byId && S.placement.byId[id] !== undefined) ? S.placement.byId[id] : undefined;
+    var snap = {
+      student: JSON.parse(JSON.stringify(s)),
+      index: S.students.indexOf(s),
+      rules: removedRules,
+      placementValue: pv,
+      placementMethod: S.placement ? S.placement.method : null,
+      placementAt: S.placement ? S.placement.at : null,
+      candidates: S.candidates ? JSON.parse(JSON.stringify(S.candidates)) : null,
+      chosenCandidate: S.chosenCandidate,
+      photo: photos[id] ? JSON.parse(JSON.stringify(photos[id])) : null
+    };
     S.students = S.students.filter(function (x) { return x.id !== id; });
     S.rules = S.rules.filter(function (r) { return r.a !== id && r.b !== id; });
     if (S.placement && S.placement.byId) { delete S.placement.byId[id]; if (!Object.keys(S.placement.byId).length) S.placement = null; }
     S.candidates = null; S.chosenCandidate = -1;
     if (photos[id]) { delete photos[id]; idbDel('photos', id).catch(function () {}); }
-    saveNow(); renderRoster(); updateTabBadges();
-    toast((s.name || '학생') + '을(를) 명단에서 뺐어요');
+    lastRemoved = snap;
+    saveNow(); refreshCurrentTab();
+    toast((s.name ? s.name + ' 학생' : '학생') + '을 명단에서 뺐어요', null, { actionLabel: '되돌리기', onAction: undoRemoveStudent, ms: 8000 });
   }
 
   function compressImage(file, size, quality) {
@@ -1572,13 +1648,16 @@
     if (!popState) return;
     var s = byId(popState.studentId); if (!s) { closeTraitPop(); return; }
     var traits = activeTraits();
+    var anyGrades = traits.some(function (t) { return t.useGrades; });
+    var lvTitle = { 1: '1단계 (가벼움)', 2: '2단계', 3: '3단계 (가장 무거움)' };
     var html = '<div class="pop-card"><div class="pop-title">' + esc(s.name || '이름 없음') + ' · 특성 고르기</div>' +
+      (anyGrades ? '<div class="pop-hint">1·2·3단계 — 숫자가 클수록 무거움</div>' : '') +
       traits.map(function (t) {
         var lv = s.traits[t.id] ? Number(s.traits[t.id]) : 0;
         return '<div class="pop-row">' +
-          '<button class="pop-trait' + (lv ? ' on' : '') + '" style="' + traitStyle(t.id) + '" data-act="pop-trait" data-tid="' + esc(t.id) + '">' + esc(t.icon) + ' ' + esc(t.name) + '</button>' +
-          (t.useGrades ? '<span class="lvl">' + [1, 2, 3].map(function (n) {
-            return '<button class="' + (lv === n ? 'on' : '') + '" data-act="pop-level" data-tid="' + esc(t.id) + '" data-lv="' + n + '" title="' + n + '단계">' + n + '</button>';
+          '<button class="pop-trait' + (lv ? ' on' : '') + '" style="' + traitStyle(t.id) + '" data-act="pop-trait" data-tid="' + esc(t.id) + '"' + (t.useGrades && lv ? ' title="' + esc(lvTitle[lv] || (lv + '단계')) + '"' : '') + '>' + esc(t.icon) + ' ' + esc(t.name) + '</button>' +
+          (t.useGrades ? '<span class="lvl" role="group" aria-label="' + esc(t.name) + ' 단계">' + [1, 2, 3].map(function (n) {
+            return '<button class="' + (lv === n ? 'on' : '') + '" data-act="pop-level" data-tid="' + esc(t.id) + '" data-lv="' + n + '" title="' + esc(lvTitle[n]) + '" aria-label="' + esc(t.name) + ' ' + n + '단계" aria-pressed="' + (lv === n ? 'true' : 'false') + '">' + n + '</button>';
           }).join('') + '</span>' : '') +
           '</div>';
       }).join('') +
@@ -2637,7 +2716,7 @@
           saveSoon(); renderRoster(); updateTabBadges();
         }
         break;
-      case 'remove-student': removeStudent(el.dataset.id); break;
+      case 'remove-student': askRemoveStudent(el.dataset.id); break;
       case 'open-trait-pop': openTraitPop(el.dataset.id, el); break;
       case 'pop-trait':
         if (popState) {
@@ -3021,6 +3100,17 @@
       else if (photoFocusId && byId(photoFocusId)) target = photoFocusId;
       if (!target) { toast('사진을 넣을 학생의 사진 칸을 먼저 누른 뒤 붙여넣어 주세요.', 'err'); return; }
       handleSinglePhoto(file, target);
+    });
+
+    // 토스트의 [되돌리기] 같은 버튼
+    var toastEl = $('#toast');
+    if (toastEl) toastEl.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.toast-act') : null;
+      if (!btn || typeof toastAction !== 'function') return;
+      var fn = toastAction; toastAction = null;
+      clearTimeout(toastT);
+      toastEl.className = ''; toastEl.innerHTML = '';
+      fn();
     });
 
     // ESC 닫기 · 스크롤 시 팝오버 닫기

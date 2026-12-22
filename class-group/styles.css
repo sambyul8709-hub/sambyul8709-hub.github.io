@@ -194,6 +194,7 @@ select.in, select.ctl-sel{ background:#fff; }
   border-radius:16px; box-shadow:var(--shadow2); padding:12px;
 }
 .pop-title{ font-size:12.5px; font-weight:900; color:var(--muted); margin-bottom:8px; }
+.pop-hint{ font-size:11px; font-weight:700; color:var(--muted); margin:-5px 0 6px; line-height:1.35; }
 .pop-row{ display:flex; align-items:center; gap:6px; padding:4px 0; }
 .pop-trait{
   flex:1; display:flex; align-items:center; gap:5px; height:34px; padding:0 9px; border-radius:10px; border:1px solid var(--line);
@@ -548,6 +549,10 @@ select.in, select.ctl-sel{ background:#fff; }
 #toast.show{ opacity:1; transform:translate(-50%, 0); }
 #toast.ok{ background:#17633E; }
 #toast.err{ background:#A32A22; }
+#toast.has-act{ pointer-events:auto; display:flex; align-items:center; gap:10px; }
+#toast.has-act .toast-msg{ text-align:left; }
+#toast .toast-act{ flex:0 0 auto; border:0; border-radius:9px; background:#fff; color:#1F4B34; font-size:13px; font-weight:900; padding:6px 11px; cursor:pointer; line-height:1.1; }
+#toast .toast-act:active{ transform:scale(.96); }
 
 /* ─────────── 반응형 ─────────── */
 @media (max-width: 980px){
