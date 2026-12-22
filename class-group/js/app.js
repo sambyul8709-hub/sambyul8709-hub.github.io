@@ -847,7 +847,91 @@
     var sc = clamp(parseInt(S.settings.classCount, 10) || 1, 1, 15);
     var traits = activeTraits();
     var header = ['번호', '이름', '성별', '성적'].concat(traits.map(function (t) { return t.icon + t.name; }), ['분리대상', '동반대상', '비고']);
+    var nCol = header.length;
     var wb = XLSX.utils.book_new();
+
+    // ── 첫 시트: 작성법 (올릴 때 parseWorkbookRoster 가 시트 이름으로 건너뜁니다) ──
+    function blankRow() {
+      var r = [];
+      for (var i = 0; i < nCol; i++) r.push('');
+      return r;
+    }
+    var g = [], merges = [];
+    function mergeAt(r, c1, c2) { if (c2 > c1) merges.push({ s: { r: r, c: c1 }, e: { r: r, c: c2 } }); }
+    function addMerged(ri, text, c1, c2) {
+      var row = blankRow(); row[c1] = text;
+      var idx = g.length; g.push(row);
+      if (c2 > c1) mergeAt(idx, c1, c2);
+      return idx;
+    }
+    var exampleStart = Math.max(2, nCol - 3);
+    var methodEnd = exampleStart - 1;
+
+    // 제목
+    addMerged(0, '반편성 명단 서식 작성법 (이 시트는 올릴 때 자동으로 건너뜁니다)', 0, nCol - 1);
+    g.push(blankRow());
+
+    // 항목별 안내 표 (항목 | 입력 방법 | 예시)
+    var gi = g.length;
+    var grow = blankRow(); grow[0] = '항목'; grow[1] = '입력 방법'; grow[exampleStart] = '예시';
+    g.push(grow); mergeAt(gi, 1, methodEnd); mergeAt(gi, exampleStart, nCol - 1);
+
+    var guide = [
+      ['번호', '숫자만 입력 (비워 둬도 됩니다)', '1'],
+      ['이름', '학생 이름 (필수 — 이름이 비어 있는 줄은 건너뜁니다)', '홍길동'],
+      ['성별', '남 또는 여', '남'],
+      ['성적', '숫자 점수 (큰 숫자가 상위권, 비워 둬도 됩니다)', '85']
+    ];
+    traits.forEach(function (t) {
+      if (t.useGrades) guide.push([t.icon + t.name, '1, 2, 3 입력 (숫자가 클수록 무거움)', '2']);
+      else guide.push([t.icon + t.name, 'O, 1, 있음 입력 (비워 두면 해당 없음)', 'O']);
+    });
+    guide.push(['분리대상', '떨어뜨려 놓을 학생 이름 또는 번호 (여러 명은 쉼표 ,로 구분. 다른 반 학생은 2반 홍길동 또는 2-5)', '홍길동, 2-5']);
+    guide.push(['동반대상', '같은 반으로 묶을 학생 이름 또는 번호 (여러 명은 쉼표 ,로 구분. 다른 반 학생은 2반 홍길동 또는 2-5)', '김철수']);
+    guide.push(['비고', '자유 메모 (전출을 적으면 전출 예정 학생으로 자동 표시됩니다)', '전출예정']);
+    guide.forEach(function (it) {
+      var row = blankRow(); row[0] = it[0]; row[1] = it[1]; row[exampleStart] = it[2];
+      var ri = g.length; g.push(row);
+      mergeAt(ri, 1, methodEnd); mergeAt(ri, exampleStart, nCol - 1);
+    });
+
+    // 입력 예시 (가짜 이름 · 1반 시트와 같은 칸 구성)
+    g.push(blankRow());
+    addMerged(g.length, '▶ 입력 예시 (실제 명단은 1반, 2반… 시트에 넣어 주세요)', 0, nCol - 1);
+    g.push(header.slice());
+    var exRows = [
+      { num: 1, name: '이하늘', gender: '남', score: 92, sep: '박서준, 2반 윤하람', pair: '', note: '' },
+      { num: 2, name: '박서준', gender: '남', score: 71, sep: '', pair: '', note: '' },
+      { num: 3, name: '김다은', gender: '여', score: 84, sep: '', pair: '최유진, 2-5', note: '' },
+      { num: 4, name: '최유진', gender: '여', score: 80, sep: '', pair: '', note: '전출예정' }
+    ];
+    function exTraitVal(t, idx) {
+      if (t.id === 't_life') return idx === 0 ? (t.useGrades ? 3 : 'O') : '';
+      if (t.id === 't_learn_hi') return idx === 0 ? 'O' : '';
+      if (t.id === 't_learn_lo') return idx === 1 ? 'O' : '';
+      if (t.id === 't_sped') return idx === 2 ? 'O' : '';
+      if (t.id === 't_multi') return idx === 2 ? 'O' : '';
+      return '';
+    }
+    exRows.forEach(function (ex, idx) {
+      var row = [ex.num, ex.name, ex.gender, ex.score];
+      traits.forEach(function (t) { row.push(exTraitVal(t, idx)); });
+      row.push(ex.sep, ex.pair, ex.note);
+      g.push(row);
+    });
+
+    // 올리는 방법
+    g.push(blankRow());
+    addMerged(g.length, '▶ 올리는 방법', 0, nCol - 1);
+    addMerged(g.length, '반편성 앱 → ① 학생 모으기 → ⬆ 채운 서식 올리기', 0, nCol - 1);
+    addMerged(g.length, '이 작성법 시트는 지우지 않아도 자동으로 무시됩니다. 1반, 2반… 시트에만 명단을 적어 올려 주세요.', 0, nCol - 1);
+
+    var gws = XLSX.utils.aoa_to_sheet(g);
+    gws['!merges'] = merges;
+    gws['!cols'] = [{ wch: 14 }, { wch: 12 }, { wch: 7 }, { wch: 7 }]
+      .concat(traits.map(function () { return { wch: 12 }; }), [{ wch: 18 }, { wch: 18 }, { wch: 16 }]);
+    XLSX.utils.book_append_sheet(wb, gws, '작성법');
+
     for (var c = 1; c <= sc; c++) {
       var aoa = [header];
       for (var n = 1; n <= 30; n++) {
@@ -861,7 +945,7 @@
       XLSX.utils.book_append_sheet(wb, ws, c + '반');
     }
     XLSX.writeFile(wb, '반편성_명단서식_' + todayYMD() + '.xlsx');
-    toast('빈 서식 엑셀을 내려받았어요 (' + sc + '개 반)', 'ok');
+    toast('작성법이 포함된 빈 서식 엑셀을 내려받았어요 (' + sc + '개 반)', 'ok');
   }
 
   function splitTokens(v) {
@@ -893,6 +977,8 @@
     var traits = activeTraits();
     var imported = [], sheetSummary = [], unresolved = [];
     wb.SheetNames.forEach(function (sheetName) {
+      // 작성법·예시·안내 시트는 안에 예시 학생이 있어도 실제 명단으로 불러오지 않습니다.
+      if (/^(작성법|작성법[_\s-]?예시|예시|안내|사용법)$/.test(String(sheetName || '').trim())) return;
       var ws = wb.Sheets[sheetName];
       if (!ws) return;
       var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });

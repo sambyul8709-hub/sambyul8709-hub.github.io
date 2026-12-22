@@ -1,7 +1,7 @@
 /* 반편성 — 서비스 워커 (/class-group/ 전용)
    앱 껍데기(HTML·CSS·JS·벤더 라이브러리·아이콘)만 캐시합니다.
    학생 자료·얼굴 사진은 전부 브라우저 IndexedDB 안에만 있고 서버로 보내지 않습니다. */
-var CACHE = 'class-group-pwa-v5';
+var CACHE = 'class-group-pwa-v6';
 var SHELL = [
   './',
   './index.html',
