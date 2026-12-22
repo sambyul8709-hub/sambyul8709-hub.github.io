@@ -59,6 +59,7 @@
         <button class="btn" data-act="open-bulk-photo" id="bulkPhotoBtn">🖼 일괄 사진 올리기</button>
         <button class="btn" data-act="download-template">⬇ 빈 서식 내려받기</button>
         <button class="btn" data-act="upload-template">⬆ 채운 서식 올리기</button>
+        <button class="btn merge-shortcut" data-act="merge-upload" id="mergeShortcutBtn" title="다른 반 선생님이 보내 준 백업(.json) 파일을 기존 학생·사진·조건은 그대로 두고 이어 합쳐요">➕ 반 파일 합치기</button>
         <button class="btn danger-ghost" data-act="clear-all">모두 빼기</button>
       </div>
       <div class="photo-idea">💡 <b>얼굴 사진</b>은 학생 줄의 사진 칸을 누르거나, 사진 파일을 그 줄에 끌어다 놓으면 들어가요. 사진을 복사(<b>Ctrl+V</b>)해서 칸을 누른 뒤 붙여넣어도 돼요. 사진은 240×240 JPEG 로 줄여 이 브라우저에만 저장돼요.</div>
@@ -274,8 +275,12 @@
             <p>학생·설정·규칙·결과·얼굴 사진을 모두 한 파일에 담아 다른 PC나 학년 동료에게 옮길 수 있어요.</p>
             <div class="ex-row">
               <button class="btn sm" data-act="backup-download" id="backupDownloadBtn">💾 백업 내려받기</button>
-              <button class="btn sm" data-act="backup-upload" id="backupUploadBtn">⬆ 백업 불러오기</button>
+              <button class="btn sm" data-act="backup-upload" id="backupUploadBtn" title="지금 브라우저의 학생·사진·규칙을 백업 파일 내용으로 통째로 바꿔요">⬆ 백업 불러오기 (덮어쓰기)</button>
             </div>
+            <div class="ex-row merge-row">
+              <button class="btn primary sm" data-act="merge-upload" id="mergeUploadBtn" title="동료가 보내 준 백업(.json) 파일을 여러 개 골라 기존 자료를 그대로 두고 이어 합쳐요">➕ 다른 반 파일 이어 합치기</button>
+            </div>
+            <span class="ex-note merge-note">➕ 다른 반 파일 이어 합치기 — 같은 학년 동료가 보내 준 백업(.json) 파일을 한꺼번에 여러 개 골라도 기존 학생·사진·규칙은 그대로 두고 <b>새로 추가만</b> 해요. 겹치는 학생·조건은 건너뛰어요.</span>
             <span class="ex-note">백업 파일에는 얼굴 사진이 함께 들어 있어요. 보관·전달할 때 조심히 다뤄 주세요.</span>
           </div>
         </div>
@@ -310,6 +315,7 @@
 <input type="file" id="bulkPhotoInput" accept="image/*" multiple hidden>
 <input type="file" id="templateInput" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
 <input type="file" id="backupInput" accept=".json,application/json" hidden>
+<input type="file" id="mergeInput" accept=".json,application/json" multiple hidden>
 
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/jszip.min.js"></script>

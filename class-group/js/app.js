@@ -1977,8 +1977,9 @@
     var sset = st.settings || {};
     var body = '<div class="confirm-text">백업 파일에서 학생 <b>' + ns + '명</b> · 사진 <b>' + nph + '장</b> · 규칙 <b>' + ((st.rules || []).length) + '건</b>' +
       ' · 설정 (' + esc(sset.grade || '?') + '→' + esc(sset.targetGrade || '?') + '학년, ' + esc(sset.targetClassCount || '?') + '반)' + (st.placement && st.placement.byId && Object.keys(st.placement.byId).length ? ' · 나눈 결과' : '') + '을 찾았어요.<br><br>' +
-      '지금 이 브라우저에 있는 <b>학생 ' + S.students.length + '명 · 사진 ' + Object.keys(photos).length + '장</b>은 지워지고 백업 내용으로 바뀝니다. 불러올까요?</div>';
-    return modalShellHtml('⬆ 백업 불러오기', body, '<button class="btn" data-modal-close>취소</button><button class="btn primary" data-act="backup-confirm">⬆ 백업 불러오기</button>', '');
+      '지금 이 브라우저에 있는 <b>학생 ' + S.students.length + '명 · 사진 ' + Object.keys(photos).length + '장</b>은 지워지고 백업 내용으로 바뀝니다. 불러올까요?<br><br>' +
+      '<span class="hint">여러 반 파일을 이어 합치려면 ④ 내보내기의 <b>➕ 다른 반 파일 이어 합치기</b>를 눌러 주세요.</span></div>';
+    return modalShellHtml('⬆ 백업 불러오기 (덮어쓰기)', body, '<button class="btn" data-modal-close>취소</button><button class="btn primary" data-act="backup-confirm">⬆ 덮어쓰기</button>', '');
   }
   function applyBackupRestore() {
     if (!modalState || modalState.type !== 'backupConfirm') return;
@@ -2008,6 +2009,383 @@
       updateTabBadges();
       toast('백업을 불러왔어요 — 학생 ' + S.students.length + '명 · 사진 ' + Object.keys(photos).length + '장', 'ok');
     }).catch(function (e) { console.warn(e); toast('백업을 저장하지 못했어요', 'err'); });
+  }
+
+  /* ── 다른 반 파일 이어 합치기 (병합 · 기존 자료 유지 · 배치 유지 선택) ── */
+  function normMergeText(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+  function normMergeName(v) { return String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase(); }
+  function normMergeNum(v) { return String(v == null ? '' : v).replace(/\s+/g, '').trim(); }
+  function mergeIdxAdd(idx, s) {
+    var nm = normMergeName(s.name), num = normMergeNum(s.num), cls = Number(s.fromClass) || 1;
+    if (!nm) return;
+    var nk = cls + '|' + nm;
+    (idx.byName[nk] = idx.byName[nk] || []).push(s.id);
+    if (num !== '') {
+      var fk = cls + '|' + num + '|' + nm;
+      (idx.full[fk] = idx.full[fk] || []).push(s.id);
+    }
+  }
+  function makeMergeIndex() {
+    var idx = { full: {}, byName: {} };
+    S.students.forEach(function (s) { mergeIdxAdd(idx, s); });
+    return idx;
+  }
+  function findMergeDup(idx, s) {
+    var nm = normMergeName(s.name), num = normMergeNum(s.num), cls = Number(s.fromClass) || 1;
+    if (!nm) return null;
+    if (num !== '') {
+      var fk = cls + '|' + num + '|' + nm;
+      if (idx.full[fk] && idx.full[fk].length) return idx.full[fk][0];
+    }
+    var nk = cls + '|' + nm;
+    if (idx.byName[nk] && idx.byName[nk].length) return idx.byName[nk][0];
+    return null;
+  }
+  function mergePlacementMap(st) {
+    return (st && st.placement && typeof st.placement === 'object' && st.placement.byId && typeof st.placement.byId === 'object') ? st.placement.byId : null;
+  }
+  function mergePlacementInfo(data) {
+    var st = data && data.state ? data.state : {};
+    var students = Array.isArray(st.students) ? st.students : [];
+    var pl = mergePlacementMap(st);
+    if (!pl) return { count: 0, minIdx: -1, maxIdx: -1, k: 0 };
+    var byOld = {};
+    students.forEach(function (s) { if (s && typeof s === 'object' && s.id != null) byOld[String(s.id)] = s; });
+    var count = 0, minIdx = 99, maxIdx = -1;
+    Object.keys(pl).forEach(function (oid) {
+      var s = byOld[oid];
+      if (!s || s.transfer) return;
+      var idx = parseInt(pl[oid], 10);
+      if (!isFinite(idx) || idx < 0 || idx >= 15) return;
+      count++;
+      if (idx < minIdx) minIdx = idx;
+      if (idx > maxIdx) maxIdx = idx;
+    });
+    if (!count) return { count: 0, minIdx: -1, maxIdx: -1, k: 0 };
+    var k = Math.max(maxIdx + 1, parseInt((st.settings || {}).targetClassCount, 10) || 0);
+    return { count: count, minIdx: minIdx, maxIdx: maxIdx, k: clamp(k, 0, 15) };
+  }
+  function mergeRangeText(minIdx, maxIdx) {
+    if (minIdx < 0 || maxIdx < 0) return '';
+    return minIdx === maxIdx ? ((minIdx + 1) + '반') : ((minIdx + 1) + '~' + (maxIdx + 1) + '반');
+  }
+  function handleMergeFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) { toast('합칠 백업 파일(.json)을 골라 주세요', 'err'); return; }
+    clearTimeout(saveTimer);
+    Promise.all(files.map(function (f) {
+      return f.text().then(function (txt) { return { name: f.name, txt: txt }; })
+        .catch(function () { return { name: f.name, err: '파일을 읽지 못했어요' }; });
+    })).then(function (read) {
+      var pv = {
+        files: [], okFiles: 0, badFiles: 0, hasPlacement: false, placedTotal: 0, needK: 0,
+        studentsTotal: 0, photosTotal: 0, rulesTotal: 0, newTraitsTotal: 0, newTraitNames: []
+      };
+      var seenTraitKeys = {};
+      S.settings.traits.forEach(function (t) { seenTraitKeys['id:' + t.id] = true; seenTraitKeys['nm:' + normMergeName(t.name)] = true; });
+      read.forEach(function (rd) {
+        var fr = { name: rd.name, ok: false, err: rd.err || '', data: null, students: 0, photos: 0, rules: 0, newTraits: [], placed: 0, plMin: -1, plMax: -1, fileK: 0 };
+        if (!fr.err) {
+          var data = null;
+          try { data = JSON.parse(rd.txt); } catch (e) { fr.err = 'JSON 형식이 아니에요'; }
+          if (!fr.err && (!data || typeof data !== 'object' || data.app !== 'class-group' || !data.state || typeof data.state !== 'object')) fr.err = '이 앱의 반편성 백업 파일이 아니에요';
+          if (!fr.err && !Array.isArray(data.state.students)) fr.err = '학생 목록이 없는 파일이에요';
+          if (!fr.err) {
+            fr.ok = true; fr.data = data;
+            var st = data.state;
+            var impStudents = st.students.filter(function (x) { return x && typeof x === 'object'; });
+            var impPhotos = (data.photos && typeof data.photos === 'object') ? data.photos : {};
+            fr.students = impStudents.length;
+            fr.photos = impStudents.filter(function (x) { var p = impPhotos[String(x.id)]; return p && typeof p.data === 'string' && p.data.indexOf('data:image/') === 0; }).length;
+            fr.rules = (Array.isArray(st.rules) ? st.rules : []).filter(function (r) { return r && (r.type === 'separate' || r.type === 'pair'); }).length;
+            var impTraits = (st.settings && Array.isArray(st.settings.traits)) ? st.settings.traits : [];
+            impTraits.forEach(function (t) {
+              if (!t || typeof t !== 'object') return;
+              var nm = normMergeText(t.name);
+              if (!nm) return;
+              var oldId = String(t.id == null ? '' : t.id);
+              if (seenTraitKeys['id:' + oldId] || seenTraitKeys['nm:' + normMergeName(nm)]) return;
+              seenTraitKeys['id:' + oldId] = true; seenTraitKeys['nm:' + normMergeName(nm)] = true;
+              fr.newTraits.push({ icon: String(t.icon || '🏷️'), name: nm });
+            });
+            var pi = mergePlacementInfo(data);
+            fr.placed = pi.count; fr.plMin = pi.minIdx; fr.plMax = pi.maxIdx; fr.fileK = pi.k;
+            if (pi.count > 0) {
+              pv.hasPlacement = true; pv.placedTotal += pi.count;
+              if (pi.k > pv.needK) pv.needK = pi.k;
+            }
+            pv.okFiles++; pv.studentsTotal += fr.students; pv.photosTotal += fr.photos; pv.rulesTotal += fr.rules;
+            pv.newTraitsTotal += fr.newTraits.length;
+            fr.newTraits.forEach(function (t) { pv.newTraitNames.push(t.icon + ' ' + t.name); });
+          } else pv.badFiles++;
+        } else pv.badFiles++;
+        pv.files.push(fr);
+      });
+      if (!pv.okFiles) {
+        var badOut = { files: pv.files, okFiles: 0, badFiles: pv.badFiles, added: 0, photos: 0, rules: 0, skipped: 0, ruleDup: 0, ruleUnresolved: 0, traits: [], photoFilled: 0, memoFilled: 0, classBefore: S.settings.classCount, classAfter: S.settings.classCount, targetBefore: S.settings.targetClassCount, targetAfter: S.settings.targetClassCount, hadPlacement: !!S.placement, total: S.students.length, placementApplied: 0, placementSkipped: 0, placementRange: '', placementSkippedByChoice: 0, unplacedNew: 0, hasPlacementNow: !!S.placement };
+        modalState = { type: 'mergeResult', report: badOut };
+        renderModal();
+        toast(mergeToastText(badOut), 'err');
+        return;
+      }
+      modalState = { type: 'mergeConfirm', preview: pv, keepPlacement: !!pv.hasPlacement };
+      renderModal();
+    }).catch(function (e) { console.warn(e); toast('백업 파일을 읽지 못했어요', 'err'); });
+  }
+  function mergeOneBackup(data, idx, photoJobs, opts) {
+    opts = opts || {};
+    var stats = { added: 0, addedIds: [], photos: 0, photoFilled: 0, memoFilled: 0, rules: 0, ruleDup: 0, ruleUnresolved: 0, skipped: 0, traits: [], maxClass: 0, placed: 0, placedSkipped: 0, rawPlaced: 0, fileK: 0, plMin: -1, plMax: -1 };
+    var st = data.state || {};
+    var impStudents = Array.isArray(st.students) ? st.students : [];
+    var impRules = Array.isArray(st.rules) ? st.rules : [];
+    var impTraits = (st.settings && Array.isArray(st.settings.traits)) ? st.settings.traits : [];
+    var impPhotos = (data.photos && typeof data.photos === 'object') ? data.photos : {};
+    var impPlMap = mergePlacementMap(st);
+
+    // 1) 특성: id 또는 이름이 같은 기존 특성에 맞추고(기존 설정은 그대로), 없던 특성만 새로 더해요.
+    var traitMap = {};
+    impTraits.forEach(function (t) {
+      if (!t || typeof t !== 'object') return;
+      var oldId = String(t.id == null ? '' : t.id);
+      var nmKey = normMergeName(t.name);
+      var hit = null;
+      if (oldId) { for (var i = 0; i < S.settings.traits.length; i++) { if (S.settings.traits[i].id === oldId) { hit = S.settings.traits[i]; break; } } }
+      if (!hit && nmKey) { for (var j = 0; j < S.settings.traits.length; j++) { if (normMergeName(S.settings.traits[j].name) === nmKey) { hit = S.settings.traits[j]; break; } } }
+      if (hit) {
+        if (oldId) traitMap[oldId] = hit.id;
+        return;
+      }
+      var nt = {
+        id: uid('t'), icon: String(t.icon || '🏷️').slice(0, 4) || '🏷️', name: normMergeText(t.name).slice(0, 16) || '특성',
+        active: t.active !== false, useGrades: !!t.useGrades, balance: t.balance !== false, exportOn: t.exportOn !== false,
+        headWeight: isFinite(Number(t.headWeight)) && Number(t.headWeight) > 0 ? Number(t.headWeight) : 1,
+        w1: isFinite(Number(t.w1)) ? Number(t.w1) : 1, w2: isFinite(Number(t.w2)) ? Number(t.w2) : 2, w3: isFinite(Number(t.w3)) ? Number(t.w3) : 3,
+        builtin: false
+      };
+      while (findTrait(nt.id)) nt.id = uid('t');
+      S.settings.traits.push(nt);
+      if (oldId) traitMap[oldId] = nt.id;
+      stats.traits.push(nt);
+    });
+
+    // 2) 학생 + 얼굴 사진: 새 ID 를 만들고(파일마다 oldId → newId) 중복은 기존 학생을 살려요.
+    var idMap = {};
+    impStudents.forEach(function (raw) {
+      if (!raw || typeof raw !== 'object') return;
+      var ns0 = normalizeStudent(raw);
+      var trOut = {};
+      var rawTraits = (raw.traits && typeof raw.traits === 'object') ? raw.traits : {};
+      Object.keys(rawTraits).forEach(function (oldTid) {
+        var lv = rawTraits[oldTid];
+        if (lv === '' || lv == null) return;
+        var newTid = traitMap[oldTid] || (findTrait(oldTid) ? oldTid : null);
+        if (newTid) trOut[newTid] = clamp(Number(lv) || 1, 1, 3);
+      });
+      var oldId = String(raw.id == null ? '' : raw.id);
+      var dupId = findMergeDup(idx, ns0);
+      var impPh = (oldId && impPhotos[oldId] && typeof impPhotos[oldId].data === 'string' && impPhotos[oldId].data.indexOf('data:image/') === 0) ? impPhotos[oldId] : null;
+      var fc = parseInt(ns0.fromClass, 10);
+      if (isFinite(fc) && fc > stats.maxClass) stats.maxClass = fc;
+      var finalId = null;
+      if (dupId) {
+        // 중복: 기존 학생 유지. 비어 있던 사진·비고만 살짝 채워요.
+        if (impPh && !photos[dupId]) {
+          var ph0 = { data: impPh.data, zoom: clamp(Number(impPh.zoom) || 1, 1, 2) };
+          photos[dupId] = ph0;
+          photoJobs.push({ id: dupId, photo: ph0 });
+          stats.photos++; stats.photoFilled++;
+        }
+        var ex = byId(dupId);
+        if (ex && !normMergeText(ex.note) && normMergeText(raw.note)) { ex.note = String(raw.note); stats.memoFilled++; }
+        stats.skipped++;
+        if (oldId) idMap[oldId] = dupId;
+        finalId = dupId;
+      } else {
+        var newId = uid('s');
+        while (byId(newId)) newId = uid('s');
+        var ns = {
+          id: newId, num: ns0.num, name: ns0.name, gender: ns0.gender, fromClass: ns0.fromClass,
+          score: ns0.score, traits: trOut, note: ns0.note, transfer: !!ns0.transfer
+        };
+        S.students.push(ns);
+        mergeIdxAdd(idx, ns);
+        if (oldId) idMap[oldId] = newId;
+        if (impPh) {
+          var ph1 = { data: impPh.data, zoom: clamp(Number(impPh.zoom) || 1, 1, 2) };
+          photos[newId] = ph1;
+          photoJobs.push({ id: newId, photo: ph1 });
+          stats.photos++;
+        }
+        stats.added++; stats.addedIds.push(newId);
+        finalId = newId;
+      }
+      // 2-1) 나눈 반(그룹) 배치: 가져온 파일의 반 번호를 그대로 써서 지금 배치에 이어 붙여요.
+      if (oldId && impPlMap && impPlMap[oldId] !== undefined && impPlMap[oldId] !== null && impPlMap[oldId] !== '') {
+        var pidx = parseInt(impPlMap[oldId], 10);
+        var finStu = finalId ? byId(finalId) : null;
+        if (isFinite(pidx) && pidx >= 0 && pidx < 15 && finStu && !finStu.transfer) {
+          stats.rawPlaced++;
+          if (pidx > stats.plMax) stats.plMax = pidx;
+          if (stats.plMin < 0 || pidx < stats.plMin) stats.plMin = pidx;
+          if (opts.keepPlacement) {
+            if (!S.placement) S.placement = { byId: {}, method: 'merged', at: Date.now() };
+            if (!S.placement.byId) S.placement.byId = {};
+            if (S.placement.byId[finalId] === undefined) { S.placement.byId[finalId] = pidx; stats.placed++; }
+            else stats.placedSkipped++;
+          }
+        }
+      }
+    });
+
+    // 3) 떼어 놓기 / 붙이기 규칙: oldId → newId 로 다시 이어 붙이고, 같은 쌍+종류는 건너뛰어요.
+    impRules.forEach(function (r) {
+      if (!r || (r.type !== 'separate' && r.type !== 'pair')) return;
+      var na = idMap[String(r.a == null ? '' : r.a)];
+      var nb = idMap[String(r.b == null ? '' : r.b)];
+      if (!na || !nb || na === nb) { stats.ruleUnresolved++; return; }
+      var lo = na < nb ? na : nb, hi = na < nb ? nb : na;
+      var dup = S.rules.some(function (x) { var xa = x.a < x.b ? x.a : x.b, xb = x.a < x.b ? x.b : x.a; return x.type === r.type && xa === lo && xb === hi; });
+      if (dup) { stats.ruleDup++; return; }
+      S.rules.push({ id: uid('r'), type: r.type, a: na, b: nb, on: r.on !== false });
+      stats.rules++;
+    });
+    if (stats.rawPlaced > 0) stats.fileK = clamp(Math.max(stats.plMax + 1, parseInt(((st.settings || {}).targetClassCount), 10) || 0), 0, 15);
+    return stats;
+  }
+  function mergeToastText(out) {
+    if (!out.okFiles) return '⚠️ 합칠 수 있는 백업 파일이 없어요 — 기존 자료 ' + out.total + '명은 그대로예요';
+    var bad = out.badFiles ? ' · ⚠️ 못 읽은 파일 ' + out.badFiles + '개' : '';
+    var s = '✅ ' + out.okFiles + '개 파일 합치기 완료: 학생 +' + out.added + '명 · 사진 +' + out.photos + '장 · 조건 +' + out.rules + '건';
+    if (out.placementApplied > 0) {
+      s += ' · 기존 그룹 배치 유지(' + out.placementRange + '에 그대로 합쳐짐 · 배치 +' + out.placementApplied + '명)';
+      if (out.skipped) s += ' (중복 건너뜀 ' + out.skipped + '명)';
+    } else {
+      s += ' 추가 (중복 건너뜀 ' + out.skipped + '명)';
+    }
+    return s + ' · 전체 ' + out.total + '명' + bad;
+  }
+  function applyMergeFromPreview() {
+    if (!modalState || modalState.type !== 'mergeConfirm') return;
+    var pv = modalState.preview;
+    var keepPlacement = !!modalState.keepPlacement && !!pv.hasPlacement;
+    var idx = makeMergeIndex();
+    var photoJobs = [];
+    var out = {
+      files: [], okFiles: 0, badFiles: pv.badFiles, added: 0, photos: 0, rules: 0, skipped: 0, ruleDup: 0, ruleUnresolved: 0,
+      photoFilled: 0, memoFilled: 0, traits: [], maxClass: 0,
+      classBefore: S.settings.classCount, classAfter: S.settings.classCount,
+      targetBefore: S.settings.targetClassCount, targetAfter: S.settings.targetClassCount,
+      hadPlacement: !!S.placement, total: S.students.length,
+      placementApplied: 0, placementSkipped: 0, placementNeededK: 0, placementRange: '', placementSkippedByChoice: 0,
+      unplacedNew: 0, hasPlacementNow: false
+    };
+    var addedIds = [], rawPlacedTotal = 0, plMin = 99, plMax = -1;
+    pv.files.forEach(function (pf) {
+      var fr = { name: pf.name, ok: false, err: pf.err || '', added: 0, photos: 0, rules: 0, skipped: 0, ruleDup: 0, ruleUnresolved: 0, photoFilled: 0, memoFilled: 0, traits: [], placed: 0 };
+      if (!pf.ok) { out.files.push(fr); return; }
+      var stt = mergeOneBackup(pf.data, idx, photoJobs, { keepPlacement: keepPlacement });
+      fr.ok = true; fr.added = stt.added; fr.photos = stt.photos; fr.rules = stt.rules; fr.skipped = stt.skipped;
+      fr.ruleDup = stt.ruleDup; fr.ruleUnresolved = stt.ruleUnresolved; fr.photoFilled = stt.photoFilled; fr.memoFilled = stt.memoFilled;
+      fr.traits = stt.traits; fr.placed = stt.placed;
+      out.okFiles++; out.added += stt.added; out.photos += stt.photos; out.rules += stt.rules; out.skipped += stt.skipped;
+      out.ruleDup += stt.ruleDup; out.ruleUnresolved += stt.ruleUnresolved; out.photoFilled += stt.photoFilled; out.memoFilled += stt.memoFilled;
+      out.traits = out.traits.concat(stt.traits);
+      if (stt.maxClass > out.maxClass) out.maxClass = stt.maxClass;
+      out.placementApplied += stt.placed; out.placementSkipped += stt.placedSkipped; rawPlacedTotal += stt.rawPlaced;
+      if (stt.fileK > out.placementNeededK) out.placementNeededK = stt.fileK;
+      if (stt.placed > 0) {
+        if (stt.plMin >= 0 && stt.plMin < plMin) plMin = stt.plMin;
+        if (stt.plMax > plMax) plMax = stt.plMax;
+      }
+      addedIds = addedIds.concat(stt.addedIds);
+      out.files.push(fr);
+    });
+    // 올해 반 수: 들어온 학생의 올해 반이 더 높으면 자동으로 늘려요.
+    if (out.maxClass > S.settings.classCount) S.settings.classCount = clamp(out.maxClass, 1, 15);
+    out.classAfter = S.settings.classCount;
+    // 편성할 반 수: 가져온 배치가 더 많은 반(그룹)을 쓰면 자동으로 늘리고 반 이름도 채워요.
+    if (keepPlacement && out.placementNeededK > S.settings.targetClassCount) {
+      S.settings.targetClassCount = clamp(out.placementNeededK, 2, 15);
+      while (S.settings.classNames.length < S.settings.targetClassCount) S.settings.classNames.push((S.settings.classNames.length + 1) + '반');
+    }
+    out.targetAfter = S.settings.targetClassCount;
+    if (!keepPlacement) out.placementSkippedByChoice = rawPlacedTotal;
+    if (out.placementApplied > 0 && plMin !== 99) out.placementRange = mergeRangeText(plMin, plMax);
+    if (S.placement && !Object.keys(S.placement.byId || {}).length) S.placement = null;
+    out.hasPlacementNow = !!S.placement;
+    out.unplacedNew = addedIds.filter(function (id) { return !(S.placement && S.placement.byId && S.placement.byId[id] !== undefined); }).length;
+    out.total = S.students.length;
+    if (out.added > 0 || out.placementApplied > 0) { S.candidates = null; S.chosenCandidate = -1; }
+    S.ui.filter = 'all';
+    updateTabBadges();
+    var jobs = [idbPut('kv', 'state', S)];
+    photoJobs.forEach(function (j) { jobs.push(idbPut('photos', j.id, j.photo)); });
+    return Promise.all(jobs).then(function () {
+      modalState = { type: 'mergeResult', report: out };
+      renderModal();
+      refreshCurrentTab();
+      updateTabBadges();
+      toast(mergeToastText(out), out.okFiles ? 'ok' : 'err');
+    }).catch(function (e) { console.warn(e); toast('합친 내용을 저장하지 못했어요', 'err'); });
+  }
+  function mergeConfirmHtml() {
+    var pv = modalState.preview;
+    var keep = !!modalState.keepPlacement && !!pv.hasPlacement;
+    var body = '<div class="confirm-text">아래 파일을 <b>기존 학생·사진·조건은 그대로 두고</b> 이어 합쳐요.</div>' +
+      '<div class="merge-files">' + pv.files.map(function (f) {
+        if (!f.ok) return '<div class="merge-file bad"><b>' + esc(f.name) + '</b><span>⚠️ ' + esc(f.err || '합치지 못했어요') + ' — 건너뜀</span></div>';
+        var bits = ['학생 ' + f.students + '명', '사진 ' + f.photos + '장', '규칙 ' + f.rules + '건'];
+        if (f.newTraits.length) bits.push('새 특성 +' + f.newTraits.length + '개 (' + f.newTraits.map(function (t) { return t.icon + ' ' + t.name; }).join(', ') + ')');
+        if (f.placed > 0) bits.push('나눈 배치 ' + f.placed + '명 (' + mergeRangeText(f.plMin, f.plMax) + ')');
+        return '<div class="merge-file ok"><b>' + esc(f.name) + '</b><span>✅ ' + esc(bits.join(' · ')) + '</span></div>';
+      }).join('') + '</div>';
+    if (pv.hasPlacement) {
+      body += '<label class="switch-ctl merge-keep"><input type="checkbox" id="mergeKeepPlacement"' + (keep ? ' checked' : '') + '> 나눈 반(그룹) 배치도 그대로 합치기</label>' +
+        '<div class="hint">가져온 파일의 반(그룹) 번호를 그대로 써서 지금 배치에 이어 붙여요. 체크를 끄면 학생·사진·규칙만 합치고 배치는 건드리지 않아요.</div>';
+      if (keep && pv.needK > S.settings.targetClassCount) {
+        body += '<div class="parse-warn">지금 편성할 반 수는 ' + S.settings.targetClassCount + '반이에요. 가져온 배치는 ' + pv.needK + '반까지 있어서 <b>' + pv.needK + '반</b>으로 늘려요 (' + (S.settings.targetClassCount + 1) + '반~' + pv.needK + '반 이름 자동 추가).</div>';
+      }
+      if (keep && S.placement) {
+        body += '<div class="hint">지금 나눈 결과는 그대로 두고, 새로 들어오는 학생만 가져온 그룹 자리에 넣어요.</div>';
+      }
+    }
+    return modalShellHtml('➕ 다른 반 파일 이어 합치기', body,
+      '<button class="btn" data-modal-close>취소</button><button class="btn primary" data-act="merge-confirm" id="mergeConfirmBtn">➕ 이어 합치기</button>', '');
+  }
+  function mergeResultHtml() {
+    var r = modalState.report;
+    var html = '';
+    if (r.okFiles) {
+      html += '<div class="merge-hero ok">✅ ' + r.okFiles + '개 파일 합치기 완료</div>' +
+        '<div class="merge-total"><b>학생 +' + r.added + '명</b> · <b>사진 +' + r.photos + '장</b> · <b>조건 +' + r.rules + '건</b> 추가 · 중복 건너뜀 ' + r.skipped + '명' +
+        (r.ruleDup ? ' · 중복 조건 건너뜀 ' + r.ruleDup + '건' : '') +
+        (r.ruleUnresolved ? ' · 학생을 못 찾은 조건 ' + r.ruleUnresolved + '건' : '') +
+        '<br>전체 <b>' + r.total + '명</b>' +
+        (r.classAfter > r.classBefore ? ' · 올해 반 수 ' + r.classBefore + '→' + r.classAfter + '반으로 늘림' : '') +
+        (r.targetAfter > r.targetBefore ? ' · 편성할 반 수 ' + r.targetBefore + '→' + r.targetAfter + '반으로 늘림' : '') +
+        (r.traits.length ? '<br>특성 ＋' + r.traits.length + '개 추가: ' + r.traits.map(function (t) { return esc(t.icon + ' ' + t.name); }).join(', ') : '') +
+        (r.photoFilled || r.memoFilled ? '<br>기존 학생 빈칸 보완: 사진 ' + r.photoFilled + '장 · 비고 ' + r.memoFilled + '건' : '') +
+        (r.placementApplied > 0 ? '<br><b>기존 그룹 배치 유지</b>: ' + esc(r.placementRange) + '에 그대로 합쳐짐 (배치 +' + r.placementApplied + '명' + (r.placementSkipped ? ' · 이미 배치가 있어 그대로 둔 ' + r.placementSkipped + '명' : '') + ')' : '') +
+        (r.placementSkippedByChoice > 0 ? '<br>가져온 파일의 나눈 배치 ' + r.placementSkippedByChoice + '명은 체크를 꺼서 건너뛰었어요' : '') + '</div>';
+      if (r.unplacedNew > 0 && r.hasPlacementNow) {
+        html += '<div class="parse-warn">⚠️ 새로 추가된 학생 중 ' + r.unplacedNew + '명은 아직 반이 정해지지 않았어요. <b>③ 나누기</b>에서 다시 나눠 주세요.</div>';
+      } else if (r.added > 0 && r.hadPlacement && r.placementApplied === 0) {
+        html += '<div class="parse-warn">⚠️ 새 학생 ' + r.added + '명이 추가됐어요. 지금 나눈 결과는 그대로 두었으니 <b>③ 나누기</b>에서 다시 나눠 주세요.</div>';
+      }
+    } else {
+      html += '<div class="merge-hero bad">⚠️ 합칠 수 있는 백업 파일이 없어요</div>' +
+        '<div class="confirm-text">기존 학생 <b>' + r.total + '명</b>과 사진·조건은 하나도 바꾸지 않았어요. ④ 내보내기에서 내려받은 <b>반편성 백업(.json)</b> 파일인지 확인해 주세요.</div>';
+    }
+    html += '<div class="merge-files">' + r.files.map(function (f) {
+      if (!f.ok) return '<div class="merge-file bad"><b>' + esc(f.name) + '</b><span>⚠️ ' + esc(f.err || '합치지 못했어요') + ' — 건너뜀</span></div>';
+      var bits = ['학생 +' + f.added + '명', '사진 +' + f.photos + '장', '조건 +' + f.rules + '건'];
+      if (f.skipped) bits.push('중복 건너뜀 ' + f.skipped + '명');
+      if (f.ruleDup) bits.push('중복 조건 건너뜀 ' + f.ruleDup + '건');
+      if (f.traits.length) bits.push('특성 ＋' + f.traits.length + '개 (' + f.traits.map(function (t) { return t.icon + ' ' + t.name; }).join(', ') + ')');
+      if (f.placed) bits.push('배치 +' + f.placed + '명');
+      return '<div class="merge-file ok"><b>' + esc(f.name) + '</b><span>✅ ' + esc(bits.join(' · ')) + '</span></div>';
+    }).join('') + '</div>';
+    return modalShellHtml('➕ 반 파일 합치기 결과', html, '<button class="btn primary" data-modal-close>확인</button>', '');
   }
 
   /* ─────────── 모달 ─────────── */
@@ -2173,6 +2551,10 @@
       html = importConfirmHtml();
     } else if (modalState.type === 'backupConfirm') {
       html = backupConfirmHtml();
+    } else if (modalState.type === 'mergeConfirm') {
+      html = mergeConfirmHtml();
+    } else if (modalState.type === 'mergeResult') {
+      html = mergeResultHtml();
     } else if (modalState.type === 'quickEdit') {
       html = quickEditHtml();
     } else if (modalState.type === 'photoView') {
@@ -2318,6 +2700,8 @@
       case 'export-hwpx': exportHwpx(); break;
       case 'backup-download': backupDownload(); break;
       case 'backup-upload': $('#backupInput').value = ''; $('#backupInput').click(); break;
+      case 'merge-upload': $('#mergeInput').value = ''; $('#mergeInput').click(); break;
+      case 'merge-confirm': applyMergeFromPreview(); break;
       case 'open-print': doPrint(); break;
       case 'paste-confirm': pasteConfirm(); break;
       case 'bulk-confirm': bulkConfirm(); break;
@@ -2469,6 +2853,10 @@
       var file = this.files && this.files[0]; this.value = '';
       if (file) handleBackupFile(file);
     });
+    $('#mergeInput').addEventListener('change', function () {
+      var files = Array.prototype.slice.call(this.files || []); this.value = '';
+      if (files.length) handleMergeFiles(files);
+    });
 
     // ③ 규칙 선택
     $('#pairA').addEventListener('change', function () { pairSelA = this.value; renderPairPreviews(); });
@@ -2577,6 +2965,8 @@
           renderModal(true); return;
         }
         if (t.id === 'bulkSkipExisting') { modalState.skipExisting = t.checked; renderModal(true); return; }
+      } else if (modalState.type === 'mergeConfirm') {
+        if (t.id === 'mergeKeepPlacement') { modalState.keepPlacement = t.checked; renderModal(true); return; }
       } else if (modalState.type === 'quickEdit') {
         var s = byId(modalState.studentId); if (!s) return;
         if (t.id === 'qmTransfer') {
