@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="반편성">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFB25C"/><stop offset="1" stop-color="#EF6C3B"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="118" fill="url(#g)"/>
+  <circle cx="110" cy="30" r="180" fill="#fff" opacity=".12"/>
+  <rect x="60" y="104" width="184" height="308" rx="46" fill="#FFFBF5"/>
+  <rect x="268" y="104" width="184" height="308" rx="46" fill="#FFFBF5"/>
+  <!-- faces -->
+  <g>
+    <circle cx="152" cy="188" r="46" fill="#3A2E26"/>
+    <ellipse cx="152" cy="206" rx="49" ry="48" fill="#3A2E26"/>
+    <ellipse cx="152" cy="190" rx="43" ry="41" fill="#FFDBB5"/>
+    <path d="M109 186a43 41 0 0 1 86 0c-14-12-27-16-43-16s-29 4-43 16z" fill="#3A2E26"/>
+    <circle cx="137" cy="192" r="5" fill="#3C2C26"/><circle cx="167" cy="192" r="5" fill="#3C2C26"/>
+    <ellipse cx="126" cy="206" rx="8" ry="6" fill="#FFA096"/><ellipse cx="178" cy="206" rx="8" ry="6" fill="#FFA096"/>
+    <path d="M138 214q14 16 28 0" fill="none" stroke="#96463C" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g>
+    <circle cx="360" cy="188" r="46" fill="#784E34"/>
+    <ellipse cx="360" cy="190" rx="43" ry="41" fill="#FFE4C4"/>
+    <path d="M317 186a43 41 0 0 1 86 0c-12-14-28-18-43-18s-31 4-43 18z" fill="#784E34"/>
+    <circle cx="345" cy="192" r="5" fill="#3C2C26"/><circle cx="375" cy="192" r="5" fill="#3C2C26"/>
+    <ellipse cx="334" cy="206" rx="8" ry="6" fill="#FFA096"/><ellipse cx="386" cy="206" rx="8" ry="6" fill="#FFA096"/>
+    <path d="M346 214q14 16 28 0" fill="none" stroke="#96463C" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g>
+    <ellipse cx="152" cy="328" rx="49" ry="49" fill="#2C2834"/>
+    <ellipse cx="152" cy="330" rx="43" ry="41" fill="#FACFA6"/>
+    <path d="M109 326a43 41 0 0 1 86 0c-12-14-28-18-43-18s-31 4-43 18z" fill="#2C2834"/>
+    <circle cx="137" cy="332" r="5" fill="#3C2C26"/><circle cx="167" cy="332" r="5" fill="#3C2C26"/>
+    <ellipse cx="126" cy="346" rx="8" ry="6" fill="#FFA096"/><ellipse cx="178" cy="346" rx="8" ry="6" fill="#FFA096"/>
+    <path d="M138 354q14 16 28 0" fill="none" stroke="#96463C" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <g>
+    <circle cx="360" cy="328" r="46" fill="#5C3C2C"/>
+    <ellipse cx="360" cy="340" rx="49" ry="40" fill="#5C3C2C"/>
+    <ellipse cx="360" cy="330" rx="43" ry="41" fill="#FFDEBE"/>
+    <path d="M317 326a43 41 0 0 1 86 0c-12-14-28-18-43-18s-31 4-43 18z" fill="#5C3C2C"/>
+    <circle cx="345" cy="332" r="5" fill="#3C2C26"/><circle cx="375" cy="332" r="5" fill="#3C2C26"/>
+    <ellipse cx="334" cy="346" rx="8" ry="6" fill="#FFA096"/><ellipse cx="386" cy="346" rx="8" ry="6" fill="#FFA096"/>
+    <path d="M346 354q14 16 28 0" fill="none" stroke="#96463C" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <!-- shuffle badge -->
+  <circle cx="256" cy="254" r="64" fill="#fff" stroke="#F7E7D6" stroke-width="5"/>
+  <g fill="none" stroke="#E8632F" stroke-width="11" stroke-linecap="round">
+    <path d="M224 238h58"/><path d="M288 270h-58"/>
+  </g>
+  <path d="M292 238l-22-14v28z" fill="#E8632F"/>
+  <path d="M220 270l22-14v28z" fill="#E8632F"/>
+</svg>

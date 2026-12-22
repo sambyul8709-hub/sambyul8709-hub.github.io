@@ -1,0 +1,2702 @@
+/* 반편성 — app.js (100% 브라우저 로컬: IndexedDB 저장, 서버 통신 없음) */
+(function () {
+  'use strict';
+
+  var APP_VERSION = 1;
+  var DB_NAME = 'class-group-db';
+  var DB_VER = 1;
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function uid(p) { return (p || 's') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function todayYMD(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function isImageFile(f) { return !!(f && /^image\//i.test(f.type || '')); }
+  function initials(name) { var s = String(name || '').trim(); return s ? s.charAt(0) : '?'; }
+  function strHash(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(arr, rng) { for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
+  function round1(x) { return Math.round((Number(x) || 0) * 10) / 10; }
+
+  var AV_COLORS = ['#E58B6B', '#6B9BE5', '#7FBF8E', '#D98CC0', '#E3B45C', '#7FB8C9', '#B08BD9', '#E07B8E', '#84A86B', '#5E9FC2'];
+  var TRAIT_PALETTE = [
+    ['#B4471A', '#FFEADC'], ['#1E4FA0', '#E4EFFF'], ['#A82F62', '#FFE8F1'], ['#125E39', '#E3F5EA'], ['#6B3FA8', '#F1E8FB'],
+    ['#8A5A00', '#FFF2D6'], ['#0E6E78', '#DEF5F5'], ['#5B5F66', '#EEF0F3'], ['#B23636', '#FDECEC'], ['#3D5A1E', '#EEF6E0']
+  ];
+
+  var PRESET_TRAITS = [
+    { icon: '📣', name: '학부모 민원' }, { icon: '💗', name: '정서·행동' }, { icon: '🧠', name: '경계선 지능' },
+    { icon: '🚨', name: '학교폭력 관련' }, { icon: '🏥', name: '건강 관리' }, { icon: '🚪', name: '등교 거부' },
+    { icon: '👑', name: '리더십' }, { icon: '🏃', name: '운동·예체능' }, { icon: '🔵', name: '기초수급' }
+  ];
+
+  function defaultTraits() {
+    function mk(id, icon, name) {
+      return { id: id, icon: icon, name: name, active: true, useGrades: false, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3, builtin: true };
+    }
+    return [
+      mk('t_learn_hi', '⭐', '학습우수'), mk('t_learn_lo', '📉', '학습부진'),
+      mk('t_life', '⚠️', '생활지도'), mk('t_sped', '🧩', '특수교육'), mk('t_multi', '🌏', '다문화')
+    ];
+  }
+
+  function defaultState() {
+    return {
+      v: APP_VERSION,
+      settings: {
+        grade: 5, classCount: 5, targetGrade: 6, targetClassCount: 5,
+        classNames: ['1반', '2반', '3반', '4반', '5반'],
+        traits: defaultTraits()
+      },
+      students: [],
+      rules: [],
+      placement: null,
+      candidates: null,
+      chosenCandidate: -1,
+      applied: null,
+      ui: {
+        tab: 0, filter: 'all', addClass: 5, order: 'num', perRow: 'auto', showPhotos: true,
+        method: 'balanced', exportOrder: 'num', printPerRow: 'auto', printPhotos: true
+      }
+    };
+  }
+
+  /* ─────────── 상태 · IndexedDB ─────────── */
+  var S = null;
+  var photos = {};      // studentId -> {data:dataURL, zoom:number}
+  var db = null;
+  var saveTimer = null;
+  var photoSaveTimer = null;
+
+  function openDB() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open(DB_NAME, DB_VER);
+      req.onupgradeneeded = function () {
+        var d = req.result;
+        if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
+        if (!d.objectStoreNames.contains('photos')) d.createObjectStore('photos');
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function idbGet(store, key) {
+    return new Promise(function (res, rej) {
+      var r = db.transaction(store, 'readonly').objectStore(store).get(key);
+      r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
+    });
+  }
+  function idbPut(store, key, val) {
+    return new Promise(function (res, rej) {
+      var tx = db.transaction(store, 'readwrite'); tx.objectStore(store).put(val, key);
+      tx.oncomplete = function () { res(); }; tx.onerror = function () { rej(tx.error); };
+    });
+  }
+  function idbDel(store, key) {
+    return new Promise(function (res, rej) {
+      var tx = db.transaction(store, 'readwrite'); tx.objectStore(store).delete(key);
+      tx.oncomplete = function () { res(); }; tx.onerror = function () { rej(tx.error); };
+    });
+  }
+  function idbClear(store) {
+    return new Promise(function (res, rej) {
+      var tx = db.transaction(store, 'readwrite'); tx.objectStore(store).clear();
+      tx.oncomplete = function () { res(); }; tx.onerror = function () { rej(tx.error); };
+    });
+  }
+  function loadAllPhotos() {
+    return new Promise(function (res, rej) {
+      var out = {}; var st = db.transaction('photos', 'readonly').objectStore('photos');
+      var rk = st.getAllKeys(); var rv = st.getAll();
+      var tx = st.transaction;
+      tx.oncomplete = function () {
+        var ks = rk.result || [], vs = rv.result || [];
+        ks.forEach(function (k, i) { if (vs[i] && vs[i].data) out[k] = vs[i]; });
+        res(out);
+      };
+      tx.onerror = function () { rej(tx.error); };
+    });
+  }
+
+  function normalizeStudent(s) {
+    var out = Object.assign({ id: uid('s'), num: '', name: '', gender: '', fromClass: 1, score: null, traits: {}, note: '', transfer: false }, s || {});
+    out.id = String(out.id || uid('s'));
+    out.num = out.num == null ? '' : String(out.num);
+    out.name = String(out.name == null ? '' : out.name).trim();
+    out.gender = (out.gender === '남' || out.gender === '여') ? out.gender : '';
+    var fc = parseInt(out.fromClass, 10); out.fromClass = isFinite(fc) && fc > 0 ? fc : 1;
+    out.score = (out.score === '' || out.score == null || !isFinite(Number(out.score))) ? null : Number(out.score);
+    out.traits = (out.traits && typeof out.traits === 'object') ? out.traits : {};
+    out.note = out.note == null ? '' : String(out.note);
+    out.transfer = !!out.transfer;
+    return out;
+  }
+  function normalizeState(st) {
+    var d = defaultState();
+    if (!st || typeof st !== 'object') return d;
+    var out = Object.assign(d, st);
+    out.settings = Object.assign(d.settings, st.settings || {});
+    var s = out.settings;
+    s.grade = clamp(parseInt(s.grade, 10) || 5, 1, 6);
+    s.targetGrade = clamp(parseInt(s.targetGrade, 10) || 6, 1, 6);
+    s.classCount = clamp(parseInt(s.classCount, 10) || 5, 1, 15);
+    s.targetClassCount = clamp(parseInt(s.targetClassCount, 10) || 5, 2, 15);
+    if (!Array.isArray(s.traits) || !s.traits.length) s.traits = defaultTraits();
+    s.traits = s.traits.map(function (t) {
+      return Object.assign({ id: uid('t'), icon: '🏷️', name: '특성', active: true, useGrades: false, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3 }, t);
+    });
+    if (!Array.isArray(s.classNames)) s.classNames = [];
+    while (s.classNames.length < s.targetClassCount) s.classNames.push((s.classNames.length + 1) + '반');
+    s.classNames = s.classNames.slice(0, s.targetClassCount).map(function (n, i) { return String(n || '').trim() || (i + 1) + '반'; });
+    out.students = (Array.isArray(st.students) ? st.students : []).map(normalizeStudent);
+    var ids = {}; out.students.forEach(function (x) { ids[x.id] = true; });
+    out.rules = (Array.isArray(st.rules) ? st.rules : []).filter(function (r) {
+      return r && ids[r.a] && ids[r.b] && r.a !== r.b && (r.type === 'separate' || r.type === 'pair');
+    }).map(function (r) { return { id: r.id || uid('r'), type: r.type, a: r.a, b: r.b, on: r.on !== false }; });
+    out.ui = Object.assign(d.ui, st.ui || {});
+    out.ui.tab = clamp(parseInt(out.ui.tab, 10) || 0, 0, 3);
+    out.ui.perRow = out.ui.perRow || 'auto';
+    out.ui.order = out.ui.order || 'num';
+    out.ui.exportOrder = out.ui.exportOrder || 'num';
+    out.ui.printPerRow = out.ui.printPerRow || 'auto';
+    out.ui.method = out.ui.method === 'snake' ? 'snake' : 'balanced';
+    out.chosenCandidate = typeof out.chosenCandidate === 'number' ? out.chosenCandidate : -1;
+    if (out.placement && out.placement.byId && typeof out.placement.byId === 'object') {
+      var clean = {};
+      Object.keys(out.placement.byId).forEach(function (id) {
+        var ci = out.placement.byId[id];
+        if (ids[id] && ci >= 0 && ci < s.targetClassCount) {
+          var stu = out.students.filter(function (x) { return x.id === id; })[0];
+          if (stu && !stu.transfer) clean[id] = ci;
+        }
+      });
+      out.placement = Object.keys(clean).length ? { byId: clean, method: out.placement.method || 'balanced', at: out.placement.at || Date.now() } : null;
+    } else out.placement = null;
+    if (!Array.isArray(out.candidates)) out.candidates = null;
+    return out;
+  }
+
+  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(function () { saveNow(); }, 120); }
+  function saveNow() {
+    clearTimeout(saveTimer);
+    if (!db || !S) return Promise.resolve();
+    return idbPut('kv', 'state', S).catch(function (e) { console.warn('저장 실패', e); });
+  }
+
+  /* ─────────── 공통 헬퍼 ─────────── */
+  function byId(id) { for (var i = 0; i < S.students.length; i++) if (S.students[i].id === id) return S.students[i]; return null; }
+  function findTrait(tid) { for (var i = 0; i < S.settings.traits.length; i++) if (S.settings.traits[i].id === tid) return S.settings.traits[i]; return null; }
+  function activeTraits() { return S.settings.traits.filter(function (t) { return t.active; }); }
+  function classNames() {
+    var out = [];
+    for (var i = 0; i < S.settings.targetClassCount; i++) out.push(String(S.settings.classNames[i] || ((i + 1) + '반')));
+    return out;
+  }
+  function traitStyle(tid) {
+    var idx = -1;
+    for (var i = 0; i < S.settings.traits.length; i++) if (S.settings.traits[i].id === tid) { idx = i; break; }
+    var p = TRAIT_PALETTE[(idx < 0 ? 0 : idx) % TRAIT_PALETTE.length];
+    return '--tc:' + p[0] + ';--tcbg:' + p[1];
+  }
+  function avatarColor(name, seed) { return AV_COLORS[strHash((name || '') + '|' + (seed || '')) % AV_COLORS.length]; }
+  function studentLabel(s) {
+    if (!s) return '(없음)';
+    return (s.fromClass != null && s.fromClass !== '' ? s.fromClass + '반 ' : '') + (s.num !== '' ? s.num + ' ' : '') + (s.name || '(이름 없음)');
+  }
+  function traitWeightOf(t, level) {
+    if (!t) return 0;
+    var hw = Number(t.headWeight); if (!isFinite(hw)) hw = 1;
+    var w;
+    if (t.useGrades) {
+      var lv = (Number(level) === 2 || Number(level) === 3) ? Number(level) : 1;
+      w = Number(lv === 1 ? t.w1 : lv === 2 ? t.w2 : t.w3);
+    } else w = Number(t.w1);
+    if (!isFinite(w)) w = 0;
+    return hw * w;
+  }
+  function studentBurden(s) {
+    var b = 1;
+    if (!s.transfer) {
+      for (var i = 0; i < S.settings.traits.length; i++) {
+        var t = S.settings.traits[i];
+        if (t.active && t.balance && s.traits && s.traits[t.id]) b += traitWeightOf(t, s.traits[t.id]);
+      }
+    }
+    return b;
+  }
+  function traitChipHtml(tid, level, shortMode) {
+    var t = findTrait(tid); if (!t) return '';
+    var lv = (t.useGrades && Number(level) > 1) ? '<b>' + Number(level) + '</b>' : '';
+    var txt = shortMode ? '' : esc(t.name);
+    var title = t.icon + ' ' + t.name + (t.useGrades && level ? ' ' + level + '단계' : '');
+    return '<span class="tchip" style="' + traitStyle(tid) + '" title="' + esc(title) + '">' + esc(t.icon) + lv + (txt ? ' ' + txt : '') + '</span>';
+  }
+  function traitSummaryText(s, traitList) {
+    var out = [];
+    (traitList || []).forEach(function (t) {
+      if (s.traits && s.traits[t.id]) {
+        var lv = Number(s.traits[t.id]);
+        out.push(t.icon + ' ' + t.name + (t.useGrades && lv ? ' ' + lv + '단계' : ''));
+      }
+    });
+    return out.join(', ');
+  }
+  function noteText(s) {
+    var parts = [];
+    if (s.note) parts.push(s.note);
+    if (s.transfer) parts.push('전출 예정');
+    return parts.join(' / ');
+  }
+  function genderRank(g, order) {
+    if (order === 'girl') return g === '여' ? 0 : g === '남' ? 1 : 2;
+    if (order === 'boy') return g === '남' ? 0 : g === '여' ? 1 : 2;
+    return 0;
+  }
+  function numVal(s) { var n = parseInt(s.num, 10); return isFinite(n) && String(s.num).trim() !== '' ? n : 99999; }
+  function byNumCmp(a, b) {
+    var ac = Number(a.fromClass) || 0, bc = Number(b.fromClass) || 0;
+    if (ac !== bc) return ac - bc;
+    var an = numVal(a), bn = numVal(b);
+    if (an !== bn) return an - bn;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+  }
+  function sortStudents(list, order) {
+    return list.slice().sort(function (a, b) {
+      if (order === 'name') {
+        var r = String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+        if (r) return r;
+        return byNumCmp(a, b);
+      }
+      if (order === 'girl' || order === 'boy') {
+        var g = genderRank(a.gender, order) - genderRank(b.gender, order);
+        if (g) return g;
+        return byNumCmp(a, b);
+      }
+      return byNumCmp(a, b);
+    });
+  }
+  function activeStudents() { return S.students.filter(function (s) { return !s.transfer; }); }
+  function onRules() {
+    var ids = {};
+    S.students.forEach(function (s) { ids[s.id] = true; });
+    return S.rules.filter(function (r) { return r.on && ids[r.a] && ids[r.b] && r.a !== r.b; });
+  }
+  function thumbHtml(sid, cls) {
+    var s = byId(sid);
+    var av = avatarColor(s && s.name, sid);
+    var ph = photos[sid];
+    return '<span class="rthumb ' + (cls || '') + '" style="--av:' + av + '">' +
+      (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar">' + esc(s ? initials(s.name) : '?') + '</span>') + '</span>';
+  }
+
+  /* ─────────── 토스트 ─────────── */
+  var toastT = null;
+  function toast(msg, kind) {
+    var el = $('#toast'); if (!el) return;
+    el.textContent = msg;
+    el.className = 'show ' + (kind || '');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { el.className = ''; }, 2800);
+  }
+
+  /* ─────────── 탭 · 뼈대 ─────────── */
+  function updateTabBadges() {
+    $('#tabBadge0').textContent = S.students.length + '명';
+    $('#tabBadge1').textContent = S.settings.grade + '→' + S.settings.targetGrade;
+    $('#tabBadge2').textContent = S.placement ? '✓ 나눔' : '아직';
+    $('#tabBadge3').textContent = S.placement ? '준비됨' : '—';
+    $$('#stepTabs .step').forEach(function (b) {
+      var i = Number(b.dataset.tab);
+      b.classList.toggle('on', i === (S.ui.tab || 0));
+      b.setAttribute('aria-selected', i === (S.ui.tab || 0) ? 'true' : 'false');
+      b.classList.toggle('done', i === 2 && !!S.placement);
+    });
+  }
+  function renderTab(i) {
+    if (i === 0) renderRoster();
+    else if (i === 1) renderSettings();
+    else if (i === 2) { renderPairSelects(); renderRules(); renderMethodRadios(); renderCompare(); renderBoard(); }
+    else if (i === 3) renderExport();
+  }
+  function setTab(i, initial) {
+    i = clamp(Number(i) || 0, 0, 3);
+    S.ui.tab = i; saveSoon();
+    $$('.tab-pane').forEach(function (el, idx) { el.hidden = idx !== i; });
+    updateTabBadges();
+    renderTab(i);
+    if (!initial) { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); } }
+  }
+
+  /* ─────────── ① 학생 모으기 ─────────── */
+  function dupInfo() {
+    var numMap = {}, nameMap = {};
+    S.students.forEach(function (s) {
+      var n = String(s.num == null ? '' : s.num).trim();
+      if (n !== '') { var k = s.fromClass + '|' + n; numMap[k] = (numMap[k] || 0) + 1; }
+      var nm = String(s.name || '').trim();
+      if (nm) nameMap[nm] = (nameMap[nm] || 0) + 1;
+    });
+    return { numMap: numMap, nameMap: nameMap };
+  }
+  function renderRosterFiltersAndCounts() {
+    var dup = dupInfo();
+    var classSet = {};
+    S.students.forEach(function (s) { classSet[String(s.fromClass)] = true; });
+    var classes = Object.keys(classSet).sort(function (a, b) { return (Number(a) || 0) - (Number(b) || 0); });
+    if (S.ui.filter !== 'all' && classes.indexOf(String(S.ui.filter)) < 0) S.ui.filter = 'all';
+    var total = S.students.length;
+    var fhtml = '<button class="ftab ' + (S.ui.filter === 'all' ? 'on' : '') + '" data-act="set-filter" data-filter="all">전체<b>' + total + '</b></button>';
+    classes.forEach(function (c) {
+      var n = S.students.filter(function (s) { return String(s.fromClass) === c; }).length;
+      fhtml += '<button class="ftab ' + (S.ui.filter === c ? 'on' : '') + '" data-act="set-filter" data-filter="' + esc(c) + '">' + esc(c) + '반<b>' + n + '</b></button>';
+    });
+    $('#rosterFilters').innerHTML = fhtml;
+
+    var m = 0, f = 0, u = 0, p = 0, t = 0, dupCount = 0;
+    S.students.forEach(function (s) {
+      if (s.gender === '남') m++; else if (s.gender === '여') f++; else u++;
+      if (photos[s.id]) p++;
+      if (s.transfer) t++;
+      var nk = String(s.name || '').trim(), nn = String(s.num == null ? '' : s.num).trim();
+      var isDup = (nk && dup.nameMap[nk] > 1) || (nn && (dup.numMap[s.fromClass + '|' + nn] || 0) > 1);
+      if (isDup) dupCount++;
+    });
+    var html = total + '명 · <span class="c-m">남 ' + m + '</span> · <span class="c-f">여 ' + f + '</span>';
+    if (u) html += ' · 성별 미정 ' + u + '명';
+    html += ' · <span class="c-p">사진 ' + p + '명</span>';
+    if (t) html += ' · 전출 ' + t + '명';
+    if (dupCount) html += ' · <span class="c-dup">⚠ 중복 의심 ' + dupCount + '명</span>';
+    $('#rosterCounts').innerHTML = html;
+    return dup;
+  }
+  function updateRosterCountsOnly() {
+    var before = S.ui.filter;
+    renderRosterFiltersAndCounts();
+    if (before !== S.ui.filter) setTimeout(renderRoster, 0);
+  }
+  function rosterRowHtml(s, dup) {
+    var ph = photos[s.id];
+    var av = avatarColor(s.name, s.id);
+    var nnum = String(s.num == null ? '' : s.num).trim(), nk = String(s.name || '').trim();
+    var dupNum = nnum !== '' && (dup.numMap[s.fromClass + '|' + nnum] || 0) > 1;
+    var dupName = nk !== '' && (dup.nameMap[nk] || 0) > 1;
+    var chips = '';
+    Object.keys(s.traits || {}).forEach(function (tid) {
+      var t = findTrait(tid);
+      if (t && t.active && s.traits[tid]) chips += traitChipHtml(tid, Number(s.traits[tid]), false);
+    });
+    return '<div class="stu-row' + (dupNum ? ' dup-num' : '') + (dupName ? ' dup-name' : '') + '" data-id="' + esc(s.id) + '" data-drop-photo="1">' +
+      '<div class="c-photo">' +
+        '<button class="photo-btn' + (ph ? ' has' : '') + '" data-act="pick-photo" data-id="' + esc(s.id) + '" title="사진 넣기/바꾸기" aria-label="' + esc((s.name || '학생') + ' 얼굴 사진') + '">' +
+          (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-empty">📷</span>') +
+        '</button>' +
+        (ph ? '<button class="photo-x" data-act="delete-photo" data-id="' + esc(s.id) + '" title="사진 지우기" aria-label="사진 지우기">✕</button>' : '') +
+      '</div>' +
+      '<div class="c-num"><input class="in num" data-field="num" value="' + esc(s.num) + '" inputmode="numeric" aria-label="번호"></div>' +
+      '<div class="c-name"><input class="in name" data-field="name" value="' + esc(s.name) + '" placeholder="이름" aria-label="이름"></div>' +
+      '<div class="c-sex"><button class="sex-btn ' + (s.gender === '여' ? 'girl' : s.gender === '남' ? 'boy' : '') + '" data-act="toggle-gender" data-id="' + esc(s.id) + '" aria-label="성별 바꾸기">' + (s.gender || '?') + '</button></div>' +
+      '<div class="c-cls"><input class="in cls" data-field="fromClass" type="number" min="1" max="15" inputmode="numeric" value="' + esc(s.fromClass) + '" aria-label="올해 반"></div>' +
+      '<div class="c-score"><input class="in score" data-field="score" type="number" step="0.1" inputmode="decimal" value="' + (s.score == null ? '' : esc(s.score)) + '" placeholder="—" aria-label="성적"></div>' +
+      '<div class="c-traits" data-act="open-trait-pop" data-id="' + esc(s.id) + '">' +
+        (chips || '<span class="trait-empty">특성 +</span>') +
+        '<button class="trait-add" data-act="open-trait-pop" data-id="' + esc(s.id) + '" aria-label="특성 고르기">＋</button>' +
+      '</div>' +
+      '<div class="c-memo"><input class="in note" data-field="note" value="' + esc(s.note || '') + '" placeholder="비고" aria-label="비고"></div>' +
+      '<div class="c-tr"><button class="tr-btn' + (s.transfer ? ' on' : '') + '" data-act="toggle-transfer" data-id="' + esc(s.id) + '" aria-label="전출 예정">' + (s.transfer ? '전출✓' : '전출') + '</button></div>' +
+      '<div class="c-del"><button class="del-btn" data-act="remove-student" data-id="' + esc(s.id) + '" title="학생 빼기" aria-label="학생 빼기">✕</button></div>' +
+      '</div>';
+  }
+  function renderRoster() {
+    var addCls = $('#addClass');
+    if (addCls && document.activeElement !== addCls) addCls.value = (S.ui.addClass != null ? S.ui.addClass : 5);
+    var dup = renderRosterFiltersAndCounts();
+    var list = S.students.filter(function (s) { return S.ui.filter === 'all' || String(s.fromClass) === String(S.ui.filter); })
+      .slice().sort(byNumCmp);
+    $('#rosterList').innerHTML = list.map(function (s) { return rosterRowHtml(s, dup); }).join('');
+    var empty = $('#rosterEmpty');
+    empty.hidden = S.students.length > 0;
+    if (S.students.length === 0) empty.innerHTML = '아직 학생이 없어요.<br>위의 <b>＋ 한 명씩</b> · <b>📋 명단 붙여넣기</b> · <b>⬆ 채운 서식 올리기</b> 중 편한 방법으로 시작해 보세요.';
+    else if (list.length === 0) empty.hidden = false;
+  }
+
+  function addOne() {
+    var cls = clamp(parseInt($('#addClass').value, 10) || S.ui.addClass || 1, 1, 15);
+    S.ui.addClass = cls;
+    var nums = S.students.filter(function (s) { return String(s.fromClass) === String(cls); })
+      .map(function (s) { var n = parseInt(s.num, 10); return isFinite(n) ? n : 0; });
+    var next = (nums.length ? Math.max.apply(null, nums) : 0) + 1;
+    var s = normalizeStudent({ id: uid('s'), num: String(next), name: '', gender: '', fromClass: cls, score: null, traits: {}, note: '', transfer: false });
+    S.students.push(s);
+    S.ui.filter = 'all';
+    saveNow(); renderRoster(); updateTabBadges();
+    var inp = document.querySelector('.stu-row[data-id="' + s.id + '"] input[data-field="name"]');
+    if (inp) { inp.focus(); try { inp.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
+    toast(cls + '반 ' + next + '번 학생을 추가했어요', 'ok');
+  }
+
+  function removeStudent(id) {
+    var s = byId(id); if (!s) return;
+    S.students = S.students.filter(function (x) { return x.id !== id; });
+    S.rules = S.rules.filter(function (r) { return r.a !== id && r.b !== id; });
+    if (S.placement && S.placement.byId) { delete S.placement.byId[id]; if (!Object.keys(S.placement.byId).length) S.placement = null; }
+    S.candidates = null; S.chosenCandidate = -1;
+    if (photos[id]) { delete photos[id]; idbDel('photos', id).catch(function () {}); }
+    saveNow(); renderRoster(); updateTabBadges();
+    toast((s.name || '학생') + '을(를) 명단에서 뺐어요');
+  }
+
+  function compressImage(file, size, quality) {
+    size = size || 240; quality = quality || 0.82;
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) { URL.revokeObjectURL(url); reject(new Error('empty image')); return; }
+          var side = Math.min(w, h);
+          var sx = (w - side) / 2, sy = (h - side) / 2;
+          var c = document.createElement('canvas'); c.width = size; c.height = size;
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+          ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          var out = c.toDataURL('image/jpeg', quality);
+          if (out.length > 52000) out = c.toDataURL('image/jpeg', 0.66);
+          URL.revokeObjectURL(url);
+          resolve(out);
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+
+  var photoFocusId = null;
+  var singlePhotoTargetId = null;
+
+  function handleSinglePhoto(file, id) {
+    if (!byId(id)) return;
+    if (!isImageFile(file)) { toast('이미지 파일만 넣을 수 있어요', 'err'); return; }
+    return compressImage(file).then(function (data) {
+      var prev = photos[id];
+      photos[id] = { data: data, zoom: prev ? prev.zoom : 1 };
+      return idbPut('photos', id, photos[id]).then(function () {
+        if (modalState && modalState.type === 'quickEdit' && modalState.studentId === id) renderModal(true);
+        refreshCurrentTab();
+        toast('얼굴 사진을 넣었어요', 'ok');
+      });
+    }).catch(function (err) {
+      console.warn(err);
+      toast('사진을 읽지 못했어요. 다른 사진으로 해 보세요.', 'err');
+    });
+  }
+  function deletePhoto(id) {
+    if (photos[id]) { delete photos[id]; idbDel('photos', id).catch(function () {}); }
+    if (modalState && modalState.type === 'quickEdit' && modalState.studentId === id) renderModal(true);
+    refreshCurrentTab();
+    toast('사진을 지웠어요');
+  }
+  function refreshCurrentTab() {
+    updateTabBadges();
+    if (S.ui.tab === 0) renderRoster();
+    else if (S.ui.tab === 2) { renderRules(); renderBoard(); }
+    else if (S.ui.tab === 3) renderExport();
+    else if (S.ui.tab === 1) renderSettings();
+  }
+
+  /* ── 명단 붙여넣기 파서 ── */
+  var GENDER_MAP = { '남': '남', '남자': '남', '남아': '남', 'm': '남', 'male': '남', 'boy': '남', '여': '여', '여자': '여', '여아': '여', 'f': '여', 'female': '여', 'girl': '여' };
+
+  function parseRosterLine(raw, defaultClass) {
+    var line = String(raw == null ? '' : raw).replace(/\u00a0/g, ' ').trim();
+    if (!line) return null;
+    var tokens = /[,\t]/.test(line) ? line.split(/[,\t]+/).map(function (t) { return t.trim(); }).filter(Boolean)
+      : line.split(/\s+/).filter(Boolean);
+    var num = '', gender = '', cls = '', names = [], m;
+    for (var i = 0; i < tokens.length; i++) {
+      var tok = tokens[i].trim();
+      if (!tok) continue;
+      // "1.홍길동" 처럼 붙어 있는 경우
+      if ((m = tok.match(/^(\d{1,3})[.)](\D.*)$/))) {
+        if (!num) num = String(parseInt(m[1], 10));
+        tok = m[2].trim(); if (!tok) continue;
+      }
+      if ((m = tok.match(/^(\d{1,3})[.)]$/))) { if (!num) num = String(parseInt(m[1], 10)); continue; }
+      var gl = GENDER_MAP[tok.toLowerCase()];
+      if (gl) { if (!gender) gender = gl; continue; }
+      if ((m = tok.match(/^(\d{1,2})반$/))) { cls = String(parseInt(m[1], 10)); continue; }
+      if ((m = tok.match(/^(\d{1,3})번$/))) { if (!num) num = String(parseInt(m[1], 10)); continue; }
+      if ((m = tok.match(/^(\d{1,2})반\s*(\d{1,3})번?$/))) { cls = String(parseInt(m[1], 10)); if (!num) num = String(parseInt(m[2], 10)); continue; }
+      if ((m = tok.match(/^(\d{1,2})[-_](\d{1,3})$/))) { cls = String(parseInt(m[1], 10)); if (!num) num = String(parseInt(m[2], 10)); continue; }
+      if (/^\d{1,3}$/.test(tok)) { if (!num) num = String(parseInt(tok, 10)); continue; }
+      names.push(tok);
+    }
+    var name = names.join(' ').trim();
+    if (!name) return { invalid: '이름이 없어요', line: line };
+    return { num: num, name: name, gender: gender, fromClass: cls ? Number(cls) : (Number(defaultClass) || 1) };
+  }
+
+  function parseRosterText(text, defaultClass) {
+    var lines = String(text || '').replace(/\r/g, '').split('\n');
+    var rows = [], invalids = [], empties = 0;
+    lines.forEach(function (ln) {
+      var r = parseRosterLine(ln, defaultClass);
+      if (!r) { empties++; return; }
+      if (r.invalid) { invalids.push(r); return; }
+      rows.push(r);
+    });
+    // 기존 명단 및 붙여넣기 내부 중복 검사
+    var existName = {}, existNum = {}, seenName = {}, seenNum = {};
+    S.students.forEach(function (s) {
+      var nk = String(s.name || '').trim(); if (nk) existName[nk + '|' + s.fromClass] = true;
+      var nn = String(s.num || '').trim(); if (nn) existNum[s.fromClass + '|' + nn] = true;
+    });
+    var okRows = [], dups = [];
+    rows.forEach(function (r) {
+      var nk = r.name + '|' + r.fromClass;
+      var nn = r.num !== '' ? (r.fromClass + '|' + r.num) : '';
+      var why = '';
+      if (existName[nk]) why = '이미 있는 이름';
+      else if (seenName[nk]) why = '붙여넣기 안에서 이름 겹침';
+      else if (nn && existNum[nn]) why = '이미 있는 반·번호';
+      else if (nn && seenNum[nn]) why = '붙여넣기 안에서 번호 겹침';
+      if (why) { dups.push({ row: r, why: why }); return; }
+      seenName[nk] = true; if (nn) seenNum[nn] = true;
+      okRows.push(r);
+    });
+    return { rows: rows, okRows: okRows, dups: dups, invalids: invalids, empties: empties };
+  }
+
+  /* ── 일괄 사진 파일 이름 매칭 ── */
+  function extractClassNum(stem) {
+    var m = stem.match(/(\d{1,2})\s*반\s*(\d{1,3})\s*번?/);
+    if (m) return { c: Number(m[1]), n: Number(m[2]) };
+    m = stem.match(/(?:^|[^\d])(\d{1,2})\s*[-_]\s*(\d{1,3})(?:[^\d]|$)/);
+    if (m) return { c: Number(m[1]), n: Number(m[2]) };
+    return null;
+  }
+  function normNameKey(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
+
+  function matchPhotoFile(file) {
+    var stem = String(file.name || '').replace(/\.[^.]+$/, '').trim();
+    var flat = stem.replace(/\s+/g, '');
+    var flatLower = flat.toLowerCase();
+    var item = { file: file, preview: URL.createObjectURL(file), studentId: null, how: '', note: '' };
+    // 1) 이름
+    var hits = S.students.filter(function (s) { return s.name && normNameKey(s.name).length >= 2 && flatLower.indexOf(normNameKey(s.name)) >= 0; });
+    if (hits.length) {
+      var pool = hits;
+      var cn0 = extractClassNum(stem);
+      if (pool.length > 1 && cn0) {
+        var p2 = pool.filter(function (s) { return Number(s.fromClass) === cn0.c && parseInt(s.num, 10) === cn0.n; });
+        if (p2.length) pool = p2;
+      }
+      if (pool.length === 1) { item.studentId = pool[0].id; item.how = 'name'; return item; }
+      item.how = 'ambiguous'; item.note = '이름이 여러 명과 겹쳐요'; return item;
+    }
+    // 2) 반-번호
+    var cn = extractClassNum(stem);
+    if (cn) {
+      var p = S.students.filter(function (s) { return Number(s.fromClass) === cn.c && parseInt(s.num, 10) === cn.n; });
+      if (p.length === 1) { item.studentId = p[0].id; item.how = 'classnum'; return item; }
+      if (p.length > 1) { item.how = 'ambiguous'; item.note = '같은 반·번호가 여러 명이에요'; return item; }
+    }
+    // 3) 번호만
+    var mm = stem.match(/^(\d{1,3})\s*번?$/);
+    if (mm) {
+      var n = Number(mm[1]);
+      var pp = S.students.filter(function (s) { return parseInt(s.num, 10) === n; });
+      if (pp.length > 1) {
+        var sameCls = pp.filter(function (s) { return Number(s.fromClass) === Number(S.ui.addClass); });
+        if (sameCls.length === 1) pp = sameCls;
+      }
+      if (pp.length === 1) { item.studentId = pp[0].id; item.how = 'num'; return item; }
+      if (pp.length > 1) { item.how = 'ambiguous'; item.note = '번호가 여러 반에 있어요'; return item; }
+    }
+    item.how = 'none'; item.note = '맞는 학생을 찾지 못했어요';
+    return item;
+  }
+
+  /* ── 엑셀 서식 내려받기 · 올리기 ── */
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { try { document.body.removeChild(a); } catch (e) {} URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function downloadTemplate() {
+    if (!window.XLSX) { toast('엑셀 라이브러리를 불러오지 못했어요', 'err'); return; }
+    var sc = clamp(parseInt(S.settings.classCount, 10) || 1, 1, 15);
+    var traits = activeTraits();
+    var header = ['번호', '이름', '성별', '성적'].concat(traits.map(function (t) { return t.icon + t.name; }), ['분리대상', '동반대상', '비고']);
+    var wb = XLSX.utils.book_new();
+    for (var c = 1; c <= sc; c++) {
+      var aoa = [header];
+      for (var n = 1; n <= 30; n++) {
+        var row = [n, '', '', ''];
+        traits.forEach(function () { row.push(''); });
+        row.push('', '', '');
+        aoa.push(row);
+      }
+      var ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [{ wch: 5 }, { wch: 11 }, { wch: 6 }, { wch: 7 }].concat(traits.map(function () { return { wch: 12 }; }), [{ wch: 14 }, { wch: 14 }, { wch: 16 }]);
+      XLSX.utils.book_append_sheet(wb, ws, c + '반');
+    }
+    XLSX.writeFile(wb, '반편성_명단서식_' + todayYMD() + '.xlsx');
+    toast('빈 서식 엑셀을 내려받았어요 (' + sc + '개 반)', 'ok');
+  }
+
+  function splitTokens(v) {
+    return String(v == null ? '' : v).split(/[,，/·\n;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function resolveRefToken(token, fromClass, pool) {
+    var t = String(token || '').trim(); if (!t) return null;
+    var cls = fromClass, m;
+    if ((m = t.match(/^(\d{1,2})\s*반\s*(.+)$/))) { cls = Number(m[1]); t = m[2].trim(); }
+    else if ((m = t.match(/^(\d{1,2})\s*[-_]\s*(\d{1,3})$/))) {
+      var cc = Number(m[1]), nn = Number(m[2]);
+      var f0 = pool.filter(function (s) { return Number(s.fromClass) === cc && parseInt(s.num, 10) === nn; });
+      return f0.length === 1 ? f0[0] : null;
+    }
+    t = t.replace(/번$/, '').trim();
+    var nm = t.replace(/\s+/g, ' ');
+    var hits = pool.filter(function (s) { return s.name && s.name === nm; });
+    if (hits.length > 1) hits = hits.filter(function (s) { return Number(s.fromClass) === Number(cls); });
+    if (hits.length === 1) return hits[0];
+    if (/^\d{1,3}$/.test(t)) {
+      var n = Number(t);
+      var h2 = pool.filter(function (s) { return Number(s.fromClass) === Number(cls) && parseInt(s.num, 10) === n; });
+      if (h2.length === 1) return h2[0];
+    }
+    return null;
+  }
+
+  function parseWorkbookRoster(wb) {
+    var traits = activeTraits();
+    var imported = [], sheetSummary = [], unresolved = [];
+    wb.SheetNames.forEach(function (sheetName) {
+      var ws = wb.Sheets[sheetName];
+      if (!ws) return;
+      var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+      var hi = -1;
+      for (var r = 0; r < Math.min(rows.length, 8); r++) {
+        if ((rows[r] || []).some(function (c) { return String(c == null ? '' : c).replace(/\s+/g, '') === '이름'; })) { hi = r; break; }
+      }
+      if (hi < 0) return;
+      var header = (rows[hi] || []).map(function (c) { return String(c == null ? '' : c).replace(/\s+/g, ''); });
+      var cols = { num: -1, name: -1, gender: -1, score: -1, sep: -1, pair: -1, note: -1 };
+      var traitCols = [];
+      header.forEach(function (h, ci) {
+        if (!h) return;
+        if (cols.name < 0 && h === '이름') cols.name = ci;
+        else if (cols.num < 0 && h === '번호') cols.num = ci;
+        else if (cols.gender < 0 && (h === '성별' || h === '성별(남/여)')) cols.gender = ci;
+        else if (cols.score < 0 && (h === '성적' || h === '성적(점수)' || h === '점수')) cols.score = ci;
+        else if (cols.sep < 0 && h.indexOf('분리') === 0) cols.sep = ci;
+        else if (cols.pair < 0 && h.indexOf('동반') === 0) cols.pair = ci;
+        else if (cols.note < 0 && h === '비고') cols.note = ci;
+        else {
+          for (var ti = 0; ti < traits.length; ti++) {
+            if (h.indexOf(traits[ti].name.replace(/\s+/g, '')) >= 0) { traitCols.push({ ci: ci, tid: traits[ti].id }); break; }
+          }
+        }
+      });
+      if (cols.name < 0) return;
+      var sheetCls = parseInt(sheetName.replace(/[^\d]/g, ''), 10);
+      if (!isFinite(sheetCls) || sheetCls < 1) sheetCls = clamp(parseInt(S.ui.addClass, 10) || 1, 1, 15);
+      var made = 0;
+      var sheetStudents = [];
+      for (var ri = hi + 1; ri < rows.length; ri++) {
+        var row = rows[ri] || [];
+        var name = String(row[cols.name] == null ? '' : row[cols.name]).trim();
+        if (!name) continue;
+        var numRaw = cols.num >= 0 ? row[cols.num] : '';
+        var num = numRaw === '' || numRaw == null ? '' : String(Math.trunc(Number(numRaw)) === Number(numRaw) ? Number(numRaw) : numRaw).trim();
+        if (/^\d+(\.0+)?$/.test(num)) num = String(parseInt(num, 10));
+        var gRaw = cols.gender >= 0 ? String(row[cols.gender] == null ? '' : row[cols.gender]).trim().toLowerCase() : '';
+        var gender = GENDER_MAP[gRaw] || '';
+        var scRaw = cols.score >= 0 ? row[cols.score] : '';
+        var score = (scRaw === '' || scRaw == null || !isFinite(Number(scRaw))) ? null : Number(scRaw);
+        var tr = {};
+        traitCols.forEach(function (tc) {
+          var v = row[tc.ci];
+          if (v === '' || v == null || v === false) return;
+          var t = findTrait(tc.tid); if (!t) return;
+          var s = String(v).trim();
+          if (/^(x|X|×|-|없음|아니오|N|n|0)?$/.test(s)) return;
+          var lv = 1;
+          if (t.useGrades) { var mm = s.match(/[1-3]/); lv = mm ? Number(mm[0]) : 1; }
+          tr[tc.tid] = lv;
+        });
+        var note = cols.note >= 0 ? String(row[cols.note] == null ? '' : row[cols.note]).trim() : '';
+        var stu = normalizeStudent({
+          id: uid('s'), num: num, name: name, gender: gender, fromClass: sheetCls, score: score, traits: tr,
+          note: note, transfer: /전출/.test(note)
+        });
+        stu._sepTokens = cols.sep >= 0 ? splitTokens(row[cols.sep]) : [];
+        stu._pairTokens = cols.pair >= 0 ? splitTokens(row[cols.pair]) : [];
+        sheetStudents.push(stu); imported.push(stu); made++;
+      }
+      if (made) sheetSummary.push(sheetName + ' ' + made + '명');
+    });
+
+    // 규칙 해석
+    var rules = [];
+    function addRule(type, a, b) {
+      if (!a || !b || a.id === b.id) return;
+      var lo = a.id < b.id ? a.id : b.id, hi = a.id < b.id ? b.id : a.id;
+      var dup = rules.some(function (r) { var x = r.a < r.b ? r.a : r.b, y = r.a < r.b ? r.b : r.a; return r.type === type && x === lo && y === hi; });
+      if (!dup) rules.push({ id: uid('r'), type: type, a: a.id, b: b.id, on: true });
+    }
+    imported.forEach(function (s) {
+      (s._sepTokens || []).forEach(function (tk) {
+        var t = resolveRefToken(tk, s.fromClass, imported);
+        if (t) addRule('separate', s, t); else unresolved.push(s.name + ' → ' + tk);
+      });
+      (s._pairTokens || []).forEach(function (tk) {
+        var t = resolveRefToken(tk, s.fromClass, imported);
+        if (t) addRule('pair', s, t); else unresolved.push(s.name + ' → ' + tk);
+      });
+      delete s._sepTokens; delete s._pairTokens;
+    });
+    return { students: imported, rules: rules, sheetSummary: sheetSummary, unresolved: unresolved };
+  }
+
+  function handleTemplateFile(file) {
+    if (!window.XLSX) { toast('엑셀 라이브러리를 불러오지 못했어요', 'err'); return; }
+    file.arrayBuffer().then(function (buf) {
+      var wb;
+      try { wb = XLSX.read(buf, { type: 'array' }); }
+      catch (e) { console.warn(e); toast('엑셀 파일을 읽지 못했어요. .xlsx 서식으로 다시 해 보세요.', 'err'); return; }
+      var parsed = parseWorkbookRoster(wb);
+      if (!parsed.students.length) { toast('서식에서 학생을 찾지 못했어요. 이름 칸이 채워졌는지 확인해 주세요.', 'err'); return; }
+      modalState = { type: 'importConfirm', parsed: parsed };
+      renderModal();
+    }).catch(function (e) { console.warn(e); toast('엑셀 파일을 읽지 못했어요.', 'err'); });
+  }
+
+  function applyImport(mode) {
+    var parsed = modalState && modalState.parsed; if (!parsed) return;
+    if (mode === 'replace') {
+      S.students = [];
+      S.rules = [];
+      S.placement = null; S.candidates = null; S.chosenCandidate = -1;
+      Object.keys(photos).forEach(function (k) { idbDel('photos', k).catch(function () {}); });
+      photos = {};
+    }
+    parsed.students.forEach(function (s) { S.students.push(s); });
+    parsed.rules.forEach(function (r) { S.rules.push(r); });
+    S.ui.filter = 'all';
+    closeModal();
+    saveNow(); renderRoster(); updateTabBadges();
+    toast('학생 ' + parsed.students.length + '명' + (parsed.rules.length ? ' · 규칙 ' + parsed.rules.length + '건' : '') + '을 불러왔어요', 'ok');
+  }
+
+  /* ─────────── ② 설정 ─────────── */
+  function recipeSummaryText() {
+    var s = S.settings;
+    return s.grade + '→' + s.targetGrade + '학년 · 올해 ' + s.classCount + '반 → 편성 ' + s.targetClassCount + '반 · 특성 ' + activeTraits().length + '개';
+  }
+  function settingsSig() {
+    var s = S.settings;
+    return JSON.stringify({
+      g: s.grade, tg: s.targetGrade, c: s.classCount, tc: s.targetClassCount,
+      n: classNames(), t: activeTraits().map(function (t) { return [t.id, t.useGrades, t.balance, t.exportOn, t.headWeight, t.w1, t.w2, t.w3]; })
+    });
+  }
+  function updateApplySummary() {
+    var el = $('#applySummary'); if (!el) return;
+    el.textContent = '✅ ' + recipeSummaryText();
+    var pending = !S.applied || S.applied.sig !== settingsSig();
+    el.classList.toggle('pending', pending);
+  }
+  function renderClassNameInputs() {
+    var K = clamp(parseInt(S.settings.targetClassCount, 10) || 2, 2, 15);
+    var html = '';
+    for (var i = 0; i < K; i++) {
+      var v = S.settings.classNames[i] != null ? S.settings.classNames[i] : ((i + 1) + '반');
+      html += '<input data-class-name="' + i + '" value="' + esc(v) + '" maxlength="10" aria-label="' + (i + 1) + '번째 반 이름">';
+    }
+    $('#classNameInputs').innerHTML = html;
+  }
+  function renderTraitRows() {
+    var html = '';
+    S.settings.traits.forEach(function (t) {
+      var wHtml = '';
+      if (t.useGrades) {
+        wHtml = '<span class="wlab">1단계</span><input type="number" step="0.5" min="0" max="10" data-trweight="w1" data-tid="' + esc(t.id) + '" value="' + esc(t.w1) + '" aria-label="' + esc(t.name) + ' 1단계 무게">' +
+          '<span class="wlab">2</span><input type="number" step="0.5" min="0" max="10" data-trweight="w2" data-tid="' + esc(t.id) + '" value="' + esc(t.w2) + '" aria-label="' + esc(t.name) + ' 2단계 무게">' +
+          '<span class="wlab">3</span><input type="number" step="0.5" min="0" max="10" data-trweight="w3" data-tid="' + esc(t.id) + '" value="' + esc(t.w3) + '" aria-label="' + esc(t.name) + ' 3단계 무게">';
+      } else {
+        wHtml = '<span class="wlab">무게</span><input type="number" step="0.5" min="0" max="10" data-trweight="w1" data-tid="' + esc(t.id) + '" value="' + esc(t.w1) + '" aria-label="' + esc(t.name) + ' 무게">';
+      }
+      html += '<div class="trait-row' + (t.active ? '' : ' off') + '" data-trait="' + esc(t.id) + '">' +
+        '<div class="c-sw"><label class="sw" title="이 특성 쓰기"><input type="checkbox" data-trtoggle="active" data-tid="' + esc(t.id) + '"' + (t.active ? ' checked' : '') + ' aria-label="' + esc(t.name) + ' 쓰기"><span class="swbox"></span></label></div>' +
+        '<div class="tr-name"><span class="tr-emoji">' + esc(t.icon) + '</span><span class="tr-txt">' + esc(t.name) + '</span></div>' +
+        '<button class="tgl' + (t.useGrades ? ' on' : '') + '" data-act="tr-toggle" data-trtoggle="useGrades" data-tid="' + esc(t.id) + '" aria-pressed="' + (t.useGrades ? 'true' : 'false') + '" title="등급(1·2·3단계) 사용">등급</button>' +
+        '<button class="tgl' + (t.balance ? ' on' : '') + '" data-act="tr-toggle" data-trtoggle="balance" data-tid="' + esc(t.id) + '" aria-pressed="' + (t.balance ? 'true' : 'false') + '" title="자동 배치에 반영">⚖️ 균형</button>' +
+        '<button class="tgl' + (t.exportOn ? ' on' : '') + '" data-act="tr-toggle" data-trtoggle="exportOn" data-tid="' + esc(t.id) + '" aria-pressed="' + (t.exportOn ? 'true' : 'false') + '" title="엑셀 출력에 포함">📤 내보내기</button>' +
+        '<div class="tr-hw"><select data-trweight="headWeight" data-tid="' + esc(t.id) + '" aria-label="' + esc(t.name) + ' 인원 가중치">' +
+            [1, 1.5, 2, 3].map(function (v) { return '<option value="' + v + '"' + (Number(t.headWeight) === v ? ' selected' : '') + '>👥 ' + v + '명</option>'; }).join('') +
+          '</select></div>' +
+        '<div class="tr-weight">' + wHtml + '</div>' +
+        (t.builtin ? '<span></span>' : '<button class="tr-del" data-act="tr-del" data-tid="' + esc(t.id) + '" title="특성 빼기" aria-label="' + esc(t.name) + ' 특성 빼기">✕</button>') +
+        '</div>';
+    });
+    $('#traitRows').innerHTML = html;
+    // 원클릭 추가 특성
+    var chips = PRESET_TRAITS.map(function (p) {
+      var exists = S.settings.traits.some(function (t) { return t.name === p.name; });
+      return '<button class="pchip' + (exists ? ' added' : '') + '" data-act="add-preset" data-name="' + esc(p.name) + '"' + (exists ? ' aria-disabled="true"' : '') + '>' + esc(p.icon) + ' ' + esc(p.name) + (exists ? ' ✓' : '') + '</button>';
+    }).join('');
+    $('#presetChips').innerHTML = chips;
+  }
+  function renderSettings() {
+    var s = S.settings;
+    $('#setGrade').value = String(s.grade);
+    $('#setTargetGrade').value = String(s.targetGrade);
+    $('#setClassCount').value = s.classCount;
+    $('#setTargetClassCount').value = s.targetClassCount;
+    renderClassNameInputs();
+    renderTraitRows();
+    updateApplySummary();
+  }
+  function applySettings() {
+    var s = S.settings;
+    s.grade = clamp(parseInt(s.grade, 10) || 1, 1, 6);
+    s.targetGrade = clamp(parseInt(s.targetGrade, 10) || 1, 1, 6);
+    s.classCount = clamp(parseInt(s.classCount, 10) || 1, 1, 15);
+    s.targetClassCount = clamp(parseInt(s.targetClassCount, 10) || 2, 2, 15);
+    while (s.classNames.length < s.targetClassCount) s.classNames.push((s.classNames.length + 1) + '반');
+    s.classNames.length = s.targetClassCount;
+    s.classNames = s.classNames.map(function (n, i) { return (String(n || '').trim() || ((i + 1) + '반')).slice(0, 12); });
+    if (S.placement) {
+      var maxIdx = -1;
+      Object.keys(S.placement.byId).forEach(function (k) { maxIdx = Math.max(maxIdx, S.placement.byId[k]); });
+      var prevK = S.applied && S.applied.targetClassCount ? S.applied.targetClassCount : null;
+      if (maxIdx >= s.targetClassCount || (prevK !== null && prevK !== s.targetClassCount)) {
+        S.placement = null; S.candidates = null; S.chosenCandidate = -1;
+        S.applied = {
+          grade: s.grade, targetGrade: s.targetGrade, classCount: s.classCount, targetClassCount: s.targetClassCount,
+          classNames: s.classNames.slice(), sig: settingsSig(), appliedAt: Date.now()
+        };
+        saveNow(); renderSettings(); updateTabBadges();
+        toast('반 수가 바뀌어 지금까지 나눈 결과를 비웠어요 — 설정을 적용했어요', 'ok');
+        return;
+      }
+    }
+    S.applied = {
+      grade: s.grade, targetGrade: s.targetGrade, classCount: s.classCount, targetClassCount: s.targetClassCount,
+      classNames: s.classNames.slice(), sig: settingsSig(), appliedAt: Date.now()
+    };
+    saveNow();
+    renderSettings();
+    updateTabBadges();
+    toast('설정을 적용했어요 — ' + recipeSummaryText(), 'ok');
+  }
+
+  /* ─────────── ③ 나누기 — 규칙 ─────────── */
+  var pairSelA = '', pairSelB = '';
+
+  function studentOptionsHtml(sel) {
+    var list = S.students.slice().sort(byNumCmp);
+    var html = '<option value="">— 학생 고르기 —</option>';
+    var groups = {};
+    list.forEach(function (s) { var k = String(s.fromClass); (groups[k] = groups[k] || []).push(s); });
+    Object.keys(groups).sort(function (a, b) { return (Number(a) || 0) - (Number(b) || 0); }).forEach(function (k) {
+      html += '<optgroup label="' + esc(k) + '반">';
+      groups[k].forEach(function (s) {
+        html += '<option value="' + esc(s.id) + '"' + (sel === s.id ? ' selected' : '') + '>' + esc((s.num !== '' ? s.num + ' ' : '') + (s.name || '(이름 없음)')) + '</option>';
+      });
+      html += '</optgroup>';
+    });
+    return html;
+  }
+  function renderPairSelects() {
+    if (pairSelA && !byId(pairSelA)) pairSelA = '';
+    if (pairSelB && !byId(pairSelB)) pairSelB = '';
+    $('#pairA').innerHTML = studentOptionsHtml(pairSelA);
+    $('#pairB').innerHTML = studentOptionsHtml(pairSelB);
+    $('#pairA').value = pairSelA; $('#pairB').value = pairSelB;
+    renderPairPreviews();
+  }
+  function renderPairPreviews() {
+    [['#pairPrevA', pairSelA], ['#pairPrevB', pairSelB]].forEach(function (pair) {
+      var el = $(pair[0]); var s = pair[1] ? byId(pair[1]) : null;
+      if (!s) { el.innerHTML = '<span class="hint">학생을 골라 주세요</span>'; return; }
+      el.innerHTML = thumbHtml(s.id) + ' <span>' + esc(studentLabel(s)) + '</span>';
+    });
+  }
+  function samePair(r, a, b) { return (r.a === a && r.b === b) || (r.a === b && r.b === a); }
+
+  function ruleWarningsHtml() {
+    var warns = [];
+    // 없는 학생
+    var ids = {}; S.students.forEach(function (s) { ids[s.id] = true; });
+    var dangling = S.rules.filter(function (r) { return !ids[r.a] || !ids[r.b]; });
+    if (dangling.length) warns.push({ bad: true, text: '없는 학생과 묶인 규칙 ' + dangling.length + '건이 있어요. 규칙을 지우거나 학생을 다시 넣어 주세요.' });
+    // 같은 쌍에 떼어놓기+붙이기
+    var on = onRules();
+    var conflicts = [];
+    on.filter(function (r) { return r.type === 'separate'; }).forEach(function (r) {
+      on.forEach(function (r2) { if (r2.type === 'pair' && samePair(r, r2.a, r2.b)) conflicts.push(r); });
+    });
+    if (conflicts.length) {
+      warns.push({ bad: true, text: '⚠️ 같은 학생 사이에 ‘떼어 놓기’와 ‘붙이기’가 함께 걸려 있어요: ' + conflicts.map(function (r) { return esc(studentLabel(byId(r.a))) + ' ↔ ' + esc(studentLabel(byId(r.b))); }).join(', ') });
+    }
+    // 붙이기 사슬 안에 떼어놓기
+    var parent = {};
+    on.filter(function (r) { return r.type === 'pair'; }).forEach(function (r) {
+      function find(x) { while (parent[x] && parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
+      if (!parent[r.a]) parent[r.a] = r.a; if (!parent[r.b]) parent[r.b] = r.b;
+      var ra = find(r.a), rb = find(r.b); if (ra !== rb) parent[rb] = ra;
+    });
+    function find2(x) { while (parent[x] && parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
+    var chainConf = [];
+    on.filter(function (r) { return r.type === 'separate'; }).forEach(function (r) {
+      if (parent[r.a] && parent[r.b] && find2(r.a) === find2(r.b)) chainConf.push(r);
+    });
+    if (chainConf.length && !conflicts.length) {
+      warns.push({ bad: true, text: '⚠️ 붙이기로 이어진 학생들 안에 떼어 놓기 규칙이 있어 함께 놓을 수 없어요: ' + chainConf.map(function (r) { return esc(studentLabel(byId(r.a))) + ' ↔ ' + esc(studentLabel(byId(r.b))); }).join(', ') });
+    }
+    // 전출 예정 학생과 묶인 규칙
+    var transferRule = on.filter(function (r) { var a = byId(r.a), b = byId(r.b); return (a && a.transfer) || (b && b.transfer); });
+    if (transferRule.length) warns.push({ bad: false, text: '전출 예정 학생과 묶인 규칙 ' + transferRule.length + '건은 편성에서 빠져요.' });
+    return warns.map(function (w) { return '<div class="rule-warn' + (w.bad ? ' bad' : '') + '">' + w.text + '</div>'; }).join('');
+  }
+
+  function renderRules() {
+    var on = onRules();
+    var sepOn = on.filter(function (r) { return r.type === 'separate'; }).length;
+    var pairOn = on.filter(function (r) { return r.type === 'pair'; }).length;
+    var offCount = S.rules.filter(function (r) { return !r.on; }).length;
+    $('#ruleSummary').textContent = '떼어 놓기 ' + sepOn + '건 · 붙이기 ' + pairOn + '건' + (offCount ? ' (끈 것 ' + offCount + '건)' : '');
+    var sepAllOff = S.rules.some(function (r) { return r.type === 'separate' && !r.on; });
+    $('#sepAllOnBtn').disabled = !sepAllOff;
+    $('#ruleWarnings').innerHTML = ruleWarningsHtml();
+    var list = $('#ruleList');
+    if (!S.students.length) { list.innerHTML = '<div class="rule-empty">먼저 ① 학생 모으기에서 학생을 모아 주세요.</div>'; return; }
+    if (!S.rules.length) { list.innerHTML = '<div class="rule-empty">아직 걸어 둔 규칙이 없어요. 위에서 두 학생을 골라 ‘떼어 놓기’나 ‘붙이기’를 눌러 보세요.</div>'; return; }
+    list.innerHTML = S.rules.map(function (r) {
+      var a = byId(r.a), b = byId(r.b);
+      return '<div class="rule-row ' + (r.type === 'separate' ? 'sep' : 'pair') + (r.on ? '' : ' off') + '" data-rule="' + esc(r.id) + '">' +
+        '<label class="sw" title="규칙 켜기/끄기"><input type="checkbox" data-rule-toggle="' + esc(r.id) + '"' + (r.on ? ' checked' : '') + '><span class="swbox"></span></label>' +
+        '<span class="rule-type">' + (r.type === 'separate' ? '↔ 떼어 놓기' : '＋ 붙이기') + '</span>' +
+        thumbHtml(r.a) + '<span class="rname">' + esc(studentLabel(a)) + '</span>' +
+        '<span class="rlink">' + (r.type === 'separate' ? '↔' : '＋') + '</span>' +
+        thumbHtml(r.b) + '<span class="rname">' + esc(studentLabel(b)) + '</span>' +
+        '<button class="del-btn" data-act="rule-del" data-rule="' + esc(r.id) + '" title="규칙 지우기" aria-label="규칙 지우기">✕</button>' +
+        '</div>';
+    }).join('');
+  }
+  function addRule(type) {
+    var a = pairSelA, b = pairSelB;
+    if (!a || !b) { toast('학생 A와 B를 모두 골라 주세요', 'err'); return; }
+    if (a === b) { toast('서로 다른 두 학생을 골라 주세요', 'err'); return; }
+    if (S.rules.some(function (r) { return r.type === type && samePair(r, a, b); })) {
+      toast(type === 'separate' ? '이미 떼어 놓기 규칙이 있어요' : '이미 붙이기 규칙이 있어요', 'err'); return;
+    }
+    if (S.rules.some(function (r) { return r.type !== type && samePair(r, a, b) && r.on; })) {
+      toast((type === 'separate' ? '이미 붙이기' : '이미 떼어 놓기') + ' 규칙이 걸려 있어요. 먼저 기존 규칙을 지우거나 꺼 주세요.', 'err'); return;
+    }
+    S.rules.push({ id: uid('r'), type: type, a: a, b: b, on: true });
+    saveNow(); renderRules(); renderBoard();
+    toast(type === 'separate' ? '↔ 떼어 놓기 규칙을 걸었어요' : '＋ 붙이기 규칙을 걸었어요', 'ok');
+  }
+  function renderMethodRadios() {
+    $('#methodBalanced').checked = S.ui.method !== 'snake';
+    $('#methodSnake').checked = S.ui.method === 'snake';
+  }
+
+  /* ─────────── ③ 나누기 — 통계 ─────────── */
+  function computeStats(byIdMap) {
+    var K = S.settings.targetClassCount;
+    var names = classNames();
+    var active = activeStudents();
+    var traits = S.settings.traits.filter(function (t) { return t.active; });
+    var cls = [];
+    for (var i = 0; i < K; i++) cls.push({ idx: i, name: names[i], students: [], count: 0, male: 0, female: 0, unknown: 0, burden: 0, traitCounts: {} });
+    var unplaced = [], placedIds = {};
+    active.forEach(function (s) {
+      var ci = byIdMap ? byIdMap[s.id] : undefined;
+      if (ci === undefined || ci === null || ci < 0 || ci >= K) { unplaced.push(s); return; }
+      var c = cls[ci]; c.students.push(s); c.count++; placedIds[s.id] = ci;
+      if (s.gender === '남') c.male++; else if (s.gender === '여') c.female++; else c.unknown++;
+      c.burden += studentBurden(s);
+      traits.forEach(function (t) { if (s.traits && s.traits[t.id]) c.traitCounts[t.id] = (c.traitCounts[t.id] || 0) + 1; });
+    });
+    cls.forEach(function (c) { c.burden = round1(c.burden); });
+    function diff(arr) { if (!arr.length) return 0; return round1(Math.max.apply(null, arr) - Math.min.apply(null, arr)); }
+    var diffs = {
+      count: diff(cls.map(function (c) { return c.count; })),
+      male: diff(cls.map(function (c) { return c.male; })),
+      female: diff(cls.map(function (c) { return c.female; })),
+      burden: diff(cls.map(function (c) { return c.burden; }))
+    };
+    var activeIds = {}; active.forEach(function (s) { activeIds[s.id] = true; });
+    var rules = onRules().filter(function (r) { return activeIds[r.a] && activeIds[r.b]; });
+    var violations = [];
+    rules.forEach(function (r) {
+      var a = byId(r.a), b = byId(r.b);
+      var ca = placedIds[r.a], cb = placedIds[r.b];
+      var aPl = ca !== undefined, bPl = cb !== undefined;
+      if (!aPl || !bPl) { violations.push({ rule: r, type: 'unplaced', text: studentLabel(a) + ' ' + (r.type === 'separate' ? '↔' : '＋') + ' ' + studentLabel(b) + ' — 아직 배정되지 않았어요' }); return; }
+      if (r.type === 'separate' && ca === cb) violations.push({ rule: r, type: 'separate', text: studentLabel(a) + ' ↔ ' + studentLabel(b) + ' — 둘 다 ' + names[ca] + ' (떼어 놓기)' });
+      if (r.type === 'pair' && ca !== cb) violations.push({ rule: r, type: 'pair', text: studentLabel(a) + ' ＋ ' + studentLabel(b) + ' — ' + names[ca] + ' / ' + names[cb] + ' (붙이기)' });
+    });
+    var totals = { count: active.length - unplaced.length, male: 0, female: 0, burden: 0 };
+    cls.forEach(function (c) { totals.male += c.male; totals.female += c.female; totals.burden += c.burden; });
+    totals.burden = round1(totals.burden);
+    return { K: K, names: names, cls: cls, diffs: diffs, violations: violations, unplaced: unplaced, rules: rules, traits: traits, totals: totals, ok: violations.length === 0 };
+  }
+  function ruleResultRows(stats) {
+    var rows = [];
+    (stats.rules || []).forEach(function (r) {
+      var a = byId(r.a), b = byId(r.b); if (!a || !b) return;
+      var ca = S.placement && S.placement.byId ? S.placement.byId[r.a] : undefined;
+      var cb = S.placement && S.placement.byId ? S.placement.byId[r.b] : undefined;
+      var res;
+      if (ca === undefined || cb === undefined) res = '미배정';
+      else if (r.type === 'separate') res = (ca === cb) ? ('❌ 위반 — 둘 다 ' + stats.names[ca]) : ('✅ 지킴 — ' + stats.names[ca] + ' / ' + stats.names[cb]);
+      else res = (ca === cb) ? ('✅ 지킴 — ' + stats.names[ca]) : ('❌ 위반 — ' + stats.names[ca] + ' / ' + stats.names[cb]);
+      rows.push({ type: r.type === 'separate' ? '떼어 놓기' : '붙이기', a: studentLabel(a), b: studentLabel(b), result: res });
+    });
+    return rows;
+  }
+
+  /* ─────────── ③ 나누기 — 알고리즘 ─────────── */
+  function buildProblem() {
+    var active = activeStudents();
+    var K = S.settings.targetClassCount;
+    var traitsBal = S.settings.traits.filter(function (t) { return t.active && t.balance; });
+    var activeIds = {}; active.forEach(function (s) { activeIds[s.id] = true; });
+    var rules = onRules().filter(function (r) { return activeIds[r.a] && activeIds[r.b]; });
+    var parent = {};
+    active.forEach(function (s) { parent[s.id] = s.id; });
+    function find(x) { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; }
+    function union(a, b) { var ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; }
+    rules.forEach(function (r) { if (r.type === 'pair') union(r.a, r.b); });
+    var groups = {};
+    active.forEach(function (s) { var rt = find(s.id); (groups[rt] = groups[rt] || []).push(s); });
+    var atoms = Object.keys(groups).map(function (rt, idx) {
+      var members = groups[rt];
+      var traitW = traitsBal.map(function (t) {
+        return members.reduce(function (sum, s) { return sum + ((s.traits && s.traits[t.id]) ? traitWeightOf(t, s.traits[t.id]) : 0); }, 0);
+      });
+      return {
+        idx: idx, members: members, count: members.length,
+        male: members.filter(function (s) { return s.gender === '남'; }).length,
+        female: members.filter(function (s) { return s.gender === '여'; }).length,
+        traitW: traitW,
+        burden: members.reduce(function (sum, s) { return sum + studentBurden(s); }, 0)
+      };
+    });
+    var idToAtom = {};
+    atoms.forEach(function (a) { a.members.forEach(function (s) { idToAtom[s.id] = a.idx; }); });
+    var sepEdges = [], seen = {}, hardConflicts = 0;
+    rules.forEach(function (r) {
+      if (r.type !== 'separate') return;
+      var ia = idToAtom[r.a], ib = idToAtom[r.b];
+      if (ia === undefined || ib === undefined) return;
+      if (ia === ib) { hardConflicts++; return; }
+      var key = ia < ib ? ia + '-' + ib : ib + '-' + ia;
+      if (seen[key]) return; seen[key] = true; sepEdges.push([ia, ib]);
+    });
+    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules };
+  }
+  function evalProblemCost(assign, prob) {
+    var K = prob.K, nA = prob.atoms.length, T = prob.traitsBal.length;
+    var count = new Array(K).fill(0), male = new Array(K).fill(0), female = new Array(K).fill(0), burden = new Array(K).fill(0);
+    var tw = []; for (var t = 0; t < T; t++) tw.push(new Array(K).fill(0));
+    for (var i = 0; i < nA; i++) {
+      var a = prob.atoms[i], c = assign[i];
+      count[c] += a.count; male[c] += a.male; female[c] += a.female; burden[c] += a.burden;
+      for (var tt = 0; tt < T; tt++) tw[tt][c] += a.traitW[tt];
+    }
+    var viol = prob.hardConflicts;
+    for (var e = 0; e < prob.sepEdges.length; e++) { if (assign[prob.sepEdges[e][0]] === assign[prob.sepEdges[e][1]]) viol++; }
+    function variance(arr) {
+      var n = arr.length, m = 0, s = 0;
+      for (var j = 0; j < n; j++) m += arr[j]; m /= n;
+      for (var j2 = 0; j2 < n; j2++) { var d = arr[j2] - m; s += d * d; }
+      return s;
+    }
+    var cost = viol * 1e7;
+    cost += 12 * variance(count) + 8 * variance(male) + 8 * variance(female) + 2.5 * variance(burden);
+    for (var t2 = 0; t2 < T; t2++) cost += 3 * variance(tw[t2]);
+    return cost;
+  }
+  function optimizeBalanced(prob, seed) {
+    var atoms = prob.atoms, n = atoms.length, K = prob.K;
+    if (!n) return {};
+    var rng = mulberry32(seed);
+    var restarts = n <= 80 ? 6 : 4;
+    var iters = n <= 60 ? 1700 : 950;
+    var bestAssign = null, bestCost = Infinity;
+    for (var r = 0; r < restarts; r++) {
+      var order = atoms.map(function (_, i) { return i; });
+      shuffle(order, rng);
+      order.sort(function (a, b) { return atoms[b].count - atoms[a].count; });
+      var assign = new Array(n).fill(0), load = new Array(K).fill(0);
+      for (var oi = 0; oi < order.length; oi++) {
+        var ai = order[oi], minLoad = Infinity, cands = [];
+        for (var c = 0; c < K; c++) {
+          if (load[c] < minLoad - 1e-9) { minLoad = load[c]; cands = [c]; }
+          else if (Math.abs(load[c] - minLoad) < 1e-9) cands.push(c);
+        }
+        var pick = cands[Math.floor(rng() * cands.length)];
+        assign[ai] = pick; load[pick] += atoms[ai].count;
+      }
+      var cur = evalProblemCost(assign, prob);
+      var sinceImp = 0;
+      for (var it = 0; it < iters && sinceImp < 650; it++) {
+        var cand;
+        if (rng() < 0.55) {
+          var ai2 = Math.floor(rng() * n), from = assign[ai2];
+          var to = Math.floor(rng() * K); if (to === from) to = (to + 1 + Math.floor(rng() * Math.max(1, K - 1))) % K;
+          if (to === from) continue;
+          cand = assign.slice(); cand[ai2] = to;
+        } else {
+          if (n < 2) break;
+          var x = Math.floor(rng() * n), y = Math.floor(rng() * n); if (x === y) y = (y + 1) % n;
+          if (assign[x] === assign[y]) continue;
+          cand = assign.slice(); var tmp = cand[x]; cand[x] = cand[y]; cand[y] = tmp;
+        }
+        var nc = evalProblemCost(cand, prob);
+        var temp = 6 * (1 - it / iters) + 0.05;
+        var isImp = nc < cur - 1e-9;
+        if (isImp || rng() < Math.exp(-(nc - cur) / temp)) {
+          assign = cand; cur = nc;
+          if (cur < bestCost - 1e-9) { bestCost = cur; bestAssign = assign.slice(); }
+          if (isImp) sinceImp = 0; else sinceImp++;
+        } else sinceImp++;
+      }
+      if (cur < bestCost - 1e-9) { bestCost = cur; bestAssign = assign.slice(); }
+    }
+    var byIdMap = {};
+    atoms.forEach(function (a, i) { a.members.forEach(function (s) { byIdMap[s.id] = bestAssign[i]; }); });
+    return byIdMap;
+  }
+
+  function snakeDivide(prob, seed) {
+    var rng = mulberry32(seed);
+    var K = prob.K, active = prob.active, byIdMap = {};
+    var groupsMap = {}, keyList = [];
+    active.forEach(function (s) {
+      var key = String(s.fromClass) + '|' + (s.gender || '');
+      if (!groupsMap[key]) { groupsMap[key] = []; keyList.push(key); }
+      groupsMap[key].push(s);
+    });
+    var gOrder = { '남': 0, '여': 1, '': 2 };
+    keyList.sort(function (a, b) {
+      var pa = a.split('|'), pb = b.split('|');
+      var c1 = (Number(pa[0]) || 0) - (Number(pb[0]) || 0); if (c1) return c1;
+      return (gOrder[pa[1]] != null ? gOrder[pa[1]] : 3) - (gOrder[pb[1]] != null ? gOrder[pb[1]] : 3);
+    });
+    var load = new Array(K).fill(0);
+    function pickOrder(forward) {
+      var arr = [];
+      for (var c = 0; c < K; c++) arr.push(c);
+      if (!forward) arr.reverse();
+      return arr;
+    }
+    keyList.forEach(function (key) {
+      var list = groupsMap[key].slice().sort(function (a, b) {
+        var sa = (a.score == null || a.score === '') ? -Infinity : Number(a.score);
+        var sb = (b.score == null || b.score === '') ? -Infinity : Number(b.score);
+        if (sb !== sa) return sb - sa;
+        return byNumCmp(a, b);
+      });
+      // ㄹ자(한 줄에 K명씩 갔다가 되돌아오는 뱀 모양): 한 줄 = 반마다 1명씩 → 반별 인원이 고르게 유지
+      var forward = rng() < 0.5;
+      var idx = 0;
+      while (idx < list.length) {
+        var remain = list.length - idx;
+        var order;
+        if (remain >= K) {
+          order = pickOrder(forward);
+        } else {
+          // 마지막 부분 줄은 지금 인원이 가장 적은 반부터 (동률은 무작위로 섞어서)
+          var cand = [];
+          for (var c2 = 0; c2 < K; c2++) cand.push(c2);
+          shuffle(cand, rng);
+          cand.sort(function (a, b) { return load[a] - load[b]; });
+          order = cand.slice(0, remain);
+        }
+        for (var j = 0; j < order.length; j++) {
+          var pos = order[j];
+          byIdMap[list[idx].id] = pos;
+          load[pos]++;
+          idx++;
+        }
+        forward = !forward;
+      }
+    });
+    repairSnake(byIdMap, prob, rng);
+    return byIdMap;
+  }
+
+  function repairSnake(byIdMap, prob, rng) {
+    var K = prob.K, active = prob.active, rules = prob.rules;
+    if (!active.length) return;
+    var idMap = {}; active.forEach(function (s) { idMap[s.id] = s; });
+    function violList(assign) {
+      var out = [];
+      for (var i = 0; i < rules.length; i++) {
+        var r = rules[i];
+        if (r.type === 'separate' && assign[r.a] === assign[r.b]) out.push(r);
+        else if (r.type === 'pair' && assign[r.a] !== assign[r.b]) out.push(r);
+      }
+      return out;
+    }
+    function violCount(assign) {
+      var v = 0;
+      for (var i = 0; i < rules.length; i++) {
+        var r = rules[i];
+        if (r.type === 'separate' && assign[r.a] === assign[r.b]) v++;
+        else if (r.type === 'pair' && assign[r.a] !== assign[r.b]) v++;
+      }
+      return v;
+    }
+    var assign = Object.assign({}, byIdMap);
+    if (rules.length) {
+      for (var iter = 0; iter < 250; iter++) {
+        var v = violList(assign);
+        if (!v.length) break;
+        var curV = v.length;
+        var bestSwap = null;
+        // 현재 위반 규칙 중 하나를 골라, 위반 수를 줄이는 맞바꾸기 탐색
+        for (var vi = 0; vi < v.length; vi++) {
+          var r = v[vi];
+          var a = r.a, b = r.b;
+          var moves = [];
+          if (r.type === 'pair') {
+            moves.push([b, assign[a]]); moves.push([a, assign[b]]);
+          } else {
+            moves.push([b, null]); moves.push([a, null]);
+          }
+          for (var mi = 0; mi < moves.length; mi++) {
+            var mover = moves[mi][0], targetC = moves[mi][1];
+            var mc = assign[mover];
+            for (var yi = 0; yi < active.length; yi++) {
+              var y = active[yi];
+              if (y.id === mover || assign[y.id] === mc) continue;
+              if (targetC !== null && assign[y.id] !== targetC) continue;
+              var cand = Object.assign({}, assign);
+              var tmp = cand[mover]; cand[mover] = cand[y.id]; cand[y.id] = tmp;
+              var vv = violCount(cand);
+              if (vv > curV) continue;
+              var sm = idMap[mover], sy = y;
+              var diff = (sm.score != null && sm.score !== '' && sy.score != null && sy.score !== '') ? Math.abs(Number(sm.score) - Number(sy.score)) : 3;
+              var genderPen = (sm.gender && sy.gender && sm.gender !== sy.gender) ? 2 : 0;
+              var classPen = (String(sm.fromClass) !== String(sy.fromClass)) ? 0.4 : 0;
+              var d = diff * 0.05 + genderPen + classPen + (vv < curV ? 0 : 5);
+              if (!bestSwap || vv < bestSwap.vv || (vv === bestSwap.vv && d < bestSwap.d)) bestSwap = { cand: cand, vv: vv, d: d };
+            }
+          }
+        }
+        if (bestSwap && bestSwap.vv <= curV) {
+          assign = bestSwap.cand;
+          if (bestSwap.vv === curV && rng() < 0.02) break; // 평지에서 오래 맴돌지 않게
+        } else {
+          // 무작위 맞바꾸기로 빠져나오기
+          var did = false;
+          for (var t = 0; t < 120 && !did; t++) {
+            var x = active[Math.floor(rng() * active.length)], y2 = active[Math.floor(rng() * active.length)];
+            if (!x || !y2 || x.id === y2.id || assign[x.id] === assign[y2.id]) continue;
+            var cand2 = Object.assign({}, assign);
+            var tp = cand2[x.id]; cand2[x.id] = cand2[y2.id]; cand2[y2.id] = tp;
+            if (violCount(cand2) <= curV) { assign = cand2; did = true; }
+          }
+          if (!did) break;
+        }
+      }
+    }
+    // 가벼운 균형 개선 (조건을 깨지 않는 선에서)
+    var Kc = K;
+    function scoreOf(asg) {
+      var count = new Array(Kc).fill(0), male = new Array(Kc).fill(0), female = new Array(Kc).fill(0), burden = new Array(Kc).fill(0);
+      active.forEach(function (s) {
+        var c = asg[s.id]; count[c]++; if (s.gender === '남') male[c]++; else if (s.gender === '여') female[c]++;
+        burden[c] += studentBurden(s);
+      });
+      function va(arr) { var m = 0, ss = 0; for (var i = 0; i < arr.length; i++) m += arr[i]; m /= arr.length; for (var j = 0; j < arr.length; j++) ss += (arr[j] - m) * (arr[j] - m); return ss; }
+      return 10 * va(count) + 8 * va(male) + 8 * va(female) + 2 * va(burden);
+    }
+    var curS = scoreOf(assign), curViol = violCount(assign);
+    for (var t2 = 0; t2 < 450; t2++) {
+      var x2 = active[Math.floor(rng() * active.length)], y3 = active[Math.floor(rng() * active.length)];
+      if (!x2 || !y3 || x2.id === y3.id || assign[x2.id] === assign[y3.id]) continue;
+      var cand3 = Object.assign({}, assign);
+      var tp2 = cand3[x2.id]; cand3[x2.id] = cand3[y3.id]; cand3[y3.id] = tp2;
+      if (violCount(cand3) > curViol) continue;
+      var sc = scoreOf(cand3);
+      if (sc < curS - 1e-9) { assign = cand3; curS = sc; curViol = violCount(assign); }
+    }
+    Object.keys(byIdMap).forEach(function (k) { delete byIdMap[k]; });
+    Object.keys(assign).forEach(function (k) { byIdMap[k] = assign[k]; });
+  }
+
+  function randomSeed() { return ((Date.now() & 0x7fffffff) ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0; }
+  function divideOnce(method, seed) {
+    var prob = buildProblem();
+    if (!prob.active.length) return null;
+    if (method === 'snake') return snakeDivide(prob, seed);
+    return optimizeBalanced(prob, seed);
+  }
+  function scrollToBoard() {
+    var el = document.querySelector('.board-card'); if (!el) return;
+    try { var y = el.getBoundingClientRect().top + window.scrollY - 86; window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); } catch (e) {}
+  }
+  function runAutoDivide() {
+    if (!activeStudents().length) { toast('먼저 ① 학생 모으기에서 학생을 모아 주세요', 'err'); setTab(0); return; }
+    var method = S.ui.method === 'snake' ? 'snake' : 'balanced';
+    var prevKey = S.placement ? JSON.stringify(S.placement.byId) : '';
+    var byIdMap = null;
+    for (var attempt = 0; attempt < 4; attempt++) {
+      var seed = (randomSeed() + attempt * 2654435761) >>> 0;
+      byIdMap = divideOnce(method, seed);
+      if (!byIdMap) break;
+      if (JSON.stringify(byIdMap) !== prevKey) break;
+    }
+    if (!byIdMap) return;
+    S.placement = { byId: byIdMap, method: method, at: Date.now() };
+    S.candidates = null; S.chosenCandidate = -1;
+    saveNow(); renderBoard(); renderCompare(); updateTabBadges();
+    toast('반을 나눴어요 — ' + (method === 'snake' ? '성적순 ㄹ자' : '고르게 맞추기'), 'ok');
+    scrollToBoard();
+  }
+  function makeThreeCandidates() {
+    if (!activeStudents().length) { toast('먼저 ① 학생 모으기에서 학생을 모아 주세요', 'err'); setTab(0); return; }
+    var method = S.ui.method === 'snake' ? 'snake' : 'balanced';
+    var list = [], seen = {};
+    for (var i = 0; i < 3; i++) {
+      var byIdMap = null;
+      for (var attempt = 0; attempt < 6; attempt++) {
+        var seed = (randomSeed() + i * 7919 + attempt * 104729) >>> 0;
+        byIdMap = divideOnce(method, seed);
+        if (byIdMap && !seen[JSON.stringify(byIdMap)]) break;
+      }
+      if (!byIdMap) continue;
+      seen[JSON.stringify(byIdMap)] = true;
+      list.push({ byId: byIdMap, method: method });
+    }
+    S.candidates = list; S.chosenCandidate = -1;
+    if (S.placement) {
+      var pk = JSON.stringify(S.placement.byId);
+      var idx = list.findIndex(function (c) { return JSON.stringify(c.byId) === pk; });
+      if (idx >= 0) S.chosenCandidate = idx;
+    }
+    saveSoon(); renderCompare();
+    toast('세 가지 안을 만들었어요 — 견줘 보고 하나를 골라 보세요', 'ok');
+    var el = $('#candidateCompare'); if (el) { try { var y = el.getBoundingClientRect().top + window.scrollY - 86; window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); } catch (e) {} }
+  }
+  function pickCandidate(idx) {
+    if (!S.candidates || !S.candidates[idx]) return;
+    var c = S.candidates[idx];
+    S.placement = { byId: c.byId, method: c.method, at: Date.now() };
+    S.chosenCandidate = idx;
+    saveNow(); renderBoard(); renderCompare(); updateTabBadges();
+    toast((['가안', '나안', '다안'][idx] || '선택한 안') + '으로 정했어요', 'ok');
+    scrollToBoard();
+  }
+  function renderCompare() {
+    var el = $('#candidateCompare');
+    if (!S.candidates || !S.candidates.length) { el.innerHTML = ''; return; }
+    var names = ['가안', '나안', '다안'];
+    el.innerHTML = '<div class="cand-wrap"><div class="cand-title">세 가지 안 견주기 — 하나를 골라 「이 안으로 정하기」를 누르면 아래 결과에 적용돼요.</div><div class="cand-grid">' +
+      S.candidates.map(function (cand, i) {
+        var st = computeStats(cand.byId);
+        var cur = S.chosenCandidate === i;
+        return '<div class="cand-card' + (cur ? ' current' : '') + '" data-cand="' + i + '">' +
+          '<div class="cand-head"><span class="cand-name">' + (names[i] || ((i + 1) + '안')) + '</span>' +
+            '<span class="cand-badge ' + (st.ok ? 'ok' : 'bad') + '">' + (st.ok ? '✅ 조건 충족' : '⚠ ' + st.violations.length + '건 위반') + '</span></div>' +
+          '<div class="cand-stats">' +
+            '<span class="cstat">인원 <b>' + st.diffs.count + '차</b></span>' +
+            '<span class="cstat">남 <b>' + st.diffs.male + '차</b></span>' +
+            '<span class="cstat">여 <b>' + st.diffs.female + '차</b></span>' +
+            '<span class="cstat">부담 <b>' + st.diffs.burden + '차</b></span>' +
+          '</div>' +
+          '<div class="cand-mini">' + st.cls.map(function (c) {
+            return '<div class="cm-row"><span>' + esc(c.name) + '</span><b>남 ' + c.male + ' · 여 ' + c.female + ' · ' + c.count + '명</b></div>';
+          }).join('') +
+          (st.unplaced.length ? '<div class="cm-row"><span>미배정</span><b>' + st.unplaced.length + '명</b></div>' : '') +
+          '</div>' +
+          (st.violations.length ? '<div class="cand-viol">' + st.violations.slice(0, 2).map(function (v) { return esc(v.text); }).join('<br>') + (st.violations.length > 2 ? '<br>…' : '') + '</div>' : '') +
+          '<button class="btn ' + (cur ? '' : 'primary') + ' sm" data-act="pick-candidate" data-idx="' + i + '"' + (cur ? ' disabled' : '') + '>' + (cur ? '✓ 지금 적용된 안' : '이 안으로 정하기') + '</button>' +
+          '</div>';
+      }).join('') + '</div></div>';
+  }
+
+  /* ─────────── ③ 나누기 — 결과 보드 ─────────── */
+  function genderBalanceBadge(c) {
+    if (c.count === 0) return { ok: true, label: '비어 있음' };
+    var known = c.male + c.female;
+    if (known === 0) return { ok: true, label: '성별 미정' };
+    var act = activeStudents();
+    var tm = act.filter(function (s) { return s.gender === '남'; }).length;
+    var tf = act.filter(function (s) { return s.gender === '여'; }).length;
+    var ratio = (tm + tf) ? tm / (tm + tf) : 0.5;
+    var exp = ratio * known;
+    var ok = Math.abs(c.male - exp) <= Math.max(1, known * 0.2);
+    return ok ? { ok: true, label: '남녀 고름' } : { ok: false, label: '남녀 차 ' + Math.abs(c.male - c.female) };
+  }
+  function stuCardHtml(s, viol) {
+    var ph = photos[s.id];
+    var av = avatarColor(s.name, s.id);
+    var showPhotos = S.ui.showPhotos !== false;
+    var chips = '';
+    Object.keys(s.traits || {}).forEach(function (tid) {
+      var t = findTrait(tid);
+      if (t && t.active && s.traits[tid]) chips += traitChipHtml(tid, Number(s.traits[tid]), !showPhotos);
+    });
+    var gclass = s.gender === '여' ? 'girl' : s.gender === '남' ? 'boy' : 'none';
+    var gtxt = s.gender === '여' ? '여' : s.gender === '남' ? '남' : '?';
+    var avatar = '<span class="sc-avatar" style="--av:' + av + '">' +
+      (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar">' + esc(initials(s.name)) + '</span>') + '</span>';
+    return '<div class="stu-card' + (viol ? ' viol' : '') + '" draggable="true" data-id="' + esc(s.id) + '" data-class="' + (S.placement.byId[s.id] != null ? S.placement.byId[s.id] : '') + '" title="눌러서 고치기 · 끌어다 다른 반으로 옮기기">' +
+      avatar +
+      '<div class="sc-main">' +
+        '<div class="sc-top"><span class="sc-name">' + esc(s.name || '이름 없음') + '</span><span class="sc-g ' + gclass + '">' + gtxt + '</span></div>' +
+        '<div class="sc-meta">' + esc(s.fromClass) + '반 ' + esc(s.num) + '번</div>' +
+        (chips ? '<div class="sc-traits">' + chips + '</div>' : '') +
+        (s.note ? '<span class="sc-note">📝 ' + esc(s.note) + '</span>' : '') +
+        (viol ? '<span class="sc-viol">⚠ 조건 위반</span>' : '') +
+      '</div></div>';
+  }
+  function renderBoard() {
+    var boardWrap = $('#boardWrap'), board = $('#board'), banner = $('#balanceBanner'), empty = $('#boardEmpty'), trans = $('#transferStrip');
+    // 컨트롤 값을 상태와 맞춤
+    if ($('#orderSelect').value !== (S.ui.order || 'num')) $('#orderSelect').value = S.ui.order || 'num';
+    if ($('#perRowSelect').value !== (S.ui.perRow || 'auto')) $('#perRowSelect').value = S.ui.perRow || 'auto';
+    $('#showPhotosToggle').checked = S.ui.showPhotos !== false;
+    var transfers = S.students.filter(function (s) { return s.transfer; });
+    if (!S.placement) {
+      boardWrap.hidden = true; banner.hidden = true; empty.hidden = false; trans.hidden = true;
+      var hasStudents = activeStudents().length > 0;
+      empty.innerHTML = hasStudents
+        ? '위의 <b>🎲 자동으로 나누기</b>나 <b>📊 세 가지 안 만들어 견주기</b>를 누르면 여기에 반별로 나뉜 결과가 나와요.'
+        : '먼저 <b>① 학생 모으기</b>에서 학생을 모아 주세요.';
+      return;
+    }
+    var stats = computeStats(S.placement.byId);
+    var order = S.ui.order || 'num';
+    stats.cls.forEach(function (c) { c.sorted = sortStudents(c.students, order); });
+
+    // 배너
+    var statsLine = '<span class="b-stats">인원 ' + stats.diffs.count + '차 · 남 ' + stats.diffs.male + '차 · 여 ' + stats.diffs.female + '차 · 부담 ' + stats.diffs.burden + '차</span>';
+    if (stats.violations.length === 0) {
+      banner.className = 'banner';
+      banner.innerHTML = '✅ 걸어 둔 조건을 모두 지켰어요' + (stats.rules.length ? '' : ' <span style="font-weight:700;opacity:.85">(걸어 둔 분리·동반 조건은 없어요)</span>') + statsLine;
+    } else {
+      banner.className = 'banner bad';
+      banner.innerHTML = '⚠️ 걸어 둔 조건 ' + stats.violations.length + '건을 어겼어요<ul>' + stats.violations.map(function (v) { return '<li>' + esc(v.text) + '</li>'; }).join('') + '</ul>' + statsLine;
+    }
+    if (stats.unplaced.length) {
+      if (!stats.violations.length) banner.className = 'banner warn';
+      banner.innerHTML += '<div style="margin-top:6px">아직 배정되지 않은 학생 ' + stats.unplaced.length + '명: ' + stats.unplaced.map(function (s) { return esc(studentLabel(s)); }).join(', ') + ' — <b>🎲 자동으로 나누기</b>를 다시 눌러 주세요.</div>';
+    }
+    banner.hidden = false;
+
+    var violIds = {};
+    stats.violations.forEach(function (v) { if (v.rule) { violIds[v.rule.a] = true; violIds[v.rule.b] = true; } });
+
+    var perRow = S.ui.perRow || 'auto';
+    board.style.gridTemplateColumns = perRow === 'auto' ? 'repeat(auto-fill, minmax(232px, 1fr))' : 'repeat(' + Number(perRow) + ', minmax(212px, 1fr))';
+    board.classList.toggle('compact', S.ui.showPhotos === false);
+
+    board.innerHTML = stats.cls.map(function (c) {
+      var gb = genderBalanceBadge(c);
+      var tc = stats.traits.filter(function (t) { return c.traitCounts[t.id]; }).map(function (t) {
+        return '<span class="tcount" style="' + traitStyle(t.id) + '" title="' + esc(t.name + ' ' + c.traitCounts[t.id] + '명') + '">' + esc(t.icon) + ' ' + c.traitCounts[t.id] + '</span>';
+      }).join('');
+      var cards = c.sorted.map(function (s) { return stuCardHtml(s, !!violIds[s.id]); }).join('');
+      return '<div class="cls-col" data-class="' + c.idx + '">' +
+        '<div class="cls-head">' +
+          '<div class="cls-title"><span class="cls-name">' + esc(c.name) + '</span><span class="cls-count">남 ' + c.male + ' · 여 ' + c.female + ' · 계 ' + c.count + '</span></div>' +
+          '<div class="cls-badges"><span class="badge ' + (gb.ok ? 'ok' : 'warn') + '">' + esc(gb.label) + '</span><span class="badge neutral">부담 ' + c.burden + '</span></div>' +
+          (tc ? '<div class="cls-traits">' + tc + '</div>' : '') +
+        '</div>' +
+        '<div class="cls-drop" data-class="' + c.idx + '">' + (cards || '<div class="drop-hint">여기로 끌어다 놓아 보세요</div>') + '</div>' +
+        '</div>';
+    }).join('');
+    boardWrap.hidden = false; empty.hidden = true;
+
+    if (transfers.length) {
+      trans.hidden = false;
+      trans.innerHTML = '🚪 전출 예정 ' + transfers.length + '명 — 편성에서 빠져요: ' + transfers.map(function (s) {
+        return '<span class="ts-item">' + thumbHtml(s.id) + ' ' + esc(studentLabel(s)) + '</span>';
+      }).join('');
+    } else trans.hidden = true;
+  }
+
+  function moveStudentToClass(id, classIdx) {
+    if (!S.placement || !S.placement.byId || !byId(id)) return;
+    var cur = S.placement.byId[id];
+    if (cur === classIdx) return;
+    var s = byId(id);
+    S.placement.byId[id] = classIdx;
+    if (S.chosenCandidate >= 0) S.chosenCandidate = -1;
+    saveNow(); renderBoard(); renderCompare(); updateTabBadges();
+    toast((s.name || '학생') + ' → ' + classNames()[classIdx], 'ok');
+  }
+
+  /* ─────────── 특성 팝오버 (① 명단) ─────────── */
+  var popState = null;
+  function closeTraitPop() {
+    if (!popState) return;
+    popState = null;
+    var el = $('#traitPop'); el.hidden = true; el.innerHTML = '';
+  }
+  function openTraitPop(id, anchor) {
+    var rect = anchor.getBoundingClientRect();
+    popState = { studentId: id, x: rect.left, y: rect.bottom + 4, top: rect.top, openedAt: Date.now() };
+    renderTraitPop();
+  }
+  function renderTraitPop() {
+    if (!popState) return;
+    var s = byId(popState.studentId); if (!s) { closeTraitPop(); return; }
+    var traits = activeTraits();
+    var html = '<div class="pop-card"><div class="pop-title">' + esc(s.name || '이름 없음') + ' · 특성 고르기</div>' +
+      traits.map(function (t) {
+        var lv = s.traits[t.id] ? Number(s.traits[t.id]) : 0;
+        return '<div class="pop-row">' +
+          '<button class="pop-trait' + (lv ? ' on' : '') + '" style="' + traitStyle(t.id) + '" data-act="pop-trait" data-tid="' + esc(t.id) + '">' + esc(t.icon) + ' ' + esc(t.name) + '</button>' +
+          (t.useGrades ? '<span class="lvl">' + [1, 2, 3].map(function (n) {
+            return '<button class="' + (lv === n ? 'on' : '') + '" data-act="pop-level" data-tid="' + esc(t.id) + '" data-lv="' + n + '" title="' + n + '단계">' + n + '</button>';
+          }).join('') + '</span>' : '') +
+          '</div>';
+      }).join('') +
+      (traits.length ? '' : '<div class="hint">② 설정에서 특성을 먼저 켜 주세요.</div>') +
+      '<div class="pop-foot">바깥을 누르면 닫혀요</div></div>';
+    var el = $('#traitPop');
+    el.innerHTML = html; el.hidden = false;
+    var card = el.querySelector('.pop-card');
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var w = card.offsetWidth || 250, h = card.offsetHeight || 200;
+    var left = clamp(popState.x, 8, Math.max(8, vw - w - 8));
+    var top = popState.y;
+    if (top + h > vh - 8) top = Math.max(8, popState.top - h - 6);
+    el.style.left = left + 'px'; el.style.top = top + 'px';
+  }
+
+  /* ─────────── 학생 빠른 편집 모달 ─────────── */
+  function quickEditHtml() {
+    var s = byId(modalState.studentId);
+    if (!s) return modalShellHtml('학생 정보', '<div class="confirm-text">학생을 찾을 수 없어요.</div>', '<button class="btn primary" data-modal-close>닫기</button>', '');
+    var ph = photos[s.id];
+    var av = avatarColor(s.name, s.id);
+    var names = classNames();
+    var curClass = (S.placement && S.placement.byId && S.placement.byId[s.id] !== undefined) ? S.placement.byId[s.id] : '';
+    var traits = activeTraits();
+    var body = '<div class="qm-top">' +
+        '<div class="qm-photo" style="--av:' + av + '">' +
+          (ph && ph.data ? '<img id="qmImg" src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar">' + esc(initials(s.name)) + '</span>') +
+        '</div>' +
+        '<div class="qm-who">' +
+          '<div class="qm-name" id="qmName">' + esc(s.name || '이름 없음') + '</div>' +
+          '<div class="qm-sub" id="qmSub">' + esc(s.fromClass) + '반 ' + esc(s.num) + '번' + (s.transfer ? ' · 전출 예정' : '') + (curClass !== '' ? ' · 편성 ' + esc(names[curClass]) : ' · 미배정') + '</div>' +
+          '<div class="qm-photo-btns">' +
+            '<button class="btn sm" data-act="qm-photo-pick">📷 사진 ' + (ph ? '바꾸기' : '넣기') + '</button>' +
+            (ph ? '<button class="btn sm" data-act="qm-photo-view">🔍 크게 보기</button><button class="btn sm danger-ghost" data-act="qm-photo-del">🗑 지우기</button>' : '') +
+          '</div>' +
+          (ph ? '<label class="qm-zoom">사진 확대 <input type="range" id="qmZoom" min="100" max="200" step="5" value="' + Math.round((ph.zoom || 1) * 100) + '"> <b id="qmZoomVal">' + Math.round((ph.zoom || 1) * 100) + '%</b></label>' : '') +
+          '<div class="hint">사진을 복사(Ctrl+V)해서 이 창에 붙여넣어도 돼요.</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="qm-grid">' +
+        '<label class="qm-fld">이름 <input data-qm="name" value="' + esc(s.name) + '"></label>' +
+        '<label class="qm-fld">번호 <input data-qm="num" value="' + esc(s.num) + '" inputmode="numeric"></label>' +
+        '<label class="qm-fld">올해 반 <input data-qm="fromClass" type="number" min="1" max="15" value="' + esc(s.fromClass) + '"></label>' +
+        '<div class="qm-fld">성별<div class="qm-sex">' +
+          '<button class="girl' + (s.gender === '여' ? ' on' : '') + '" data-act="qm-gender" data-g="여">여</button>' +
+          '<button class="boy' + (s.gender === '남' ? ' on' : '') + '" data-act="qm-gender" data-g="남">남</button>' +
+        '</div></div>' +
+        '<label class="qm-fld">이동할 반<select data-qm="classIdx">' +
+          '<option value=""' + (curClass === '' ? ' selected' : '') + '>— 미배정 —</option>' +
+          names.map(function (n, i) { return '<option value="' + i + '"' + (curClass === i ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
+        '</select></label>' +
+        '<label class="qm-fld">성적 <input data-qm="score" type="number" step="0.1" value="' + (s.score == null ? '' : esc(s.score)) + '" placeholder="—"></label>' +
+      '</div>' +
+      '<label class="qm-transfer"><input type="checkbox" id="qmTransfer"' + (s.transfer ? ' checked' : '') + '> 🚪 전출 예정 — 편성에서 빼기</label>' +
+      '<div><div class="hint" style="margin-bottom:4px;font-weight:800;color:var(--ink)">특성</div><div class="qm-traits">' +
+        traits.map(function (t) {
+          var lv = s.traits[t.id] ? Number(s.traits[t.id]) : 0;
+          return '<div class="qm-trow' + (lv ? ' on' : '') + '" style="' + traitStyle(t.id) + '" data-tid="' + esc(t.id) + '">' +
+            '<button class="qm-tgl" data-act="qm-trait" data-tid="' + esc(t.id) + '">' + esc(t.icon) + ' ' + esc(t.name) + '</button>' +
+            (t.useGrades ? '<span class="lvl">' + [1, 2, 3].map(function (n) {
+              return '<button data-act="qm-level" data-tid="' + esc(t.id) + '" data-lv="' + n + '" class="' + (lv === n ? 'on' : '') + '">' + n + '</button>';
+            }).join('') + '</span>' : '') +
+            '</div>';
+        }).join('') +
+        (traits.length ? '' : '<div class="hint">② 설정에서 특성을 켜면 여기에 나와요.</div>') +
+      '</div></div>' +
+      '<label class="qm-fld">비고 <input data-qm="note" value="' + esc(s.note || '') + '" placeholder="메모"></label>';
+    return modalShellHtml('학생 정보 — ' + (s.name || '이름 없음'), body, '<button class="btn primary" data-modal-close>닫기</button>', 'wide');
+  }
+  function photoViewHtml() {
+    var s = byId(modalState.studentId);
+    var ph = s ? photos[s.id] : null;
+    var body = '<div class="photo-view">' +
+      (ph && ph.data
+        ? '<div class="pv-box"><img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')"></div>'
+        : '<div class="pv-box" style="display:flex;align-items:center;justify-content:center;font-size:40px;color:#B4A794">📷</div>') +
+      '<div class="qm-name">' + esc(s ? (s.name || '이름 없음') : '') + '</div>' +
+      '</div>';
+    return modalShellHtml('얼굴 사진 크게 보기', body, '<button class="btn" data-act="photo-view-back">← 돌아가기</button><button class="btn primary" data-modal-close>닫기</button>', '');
+  }
+  function openQuickEdit(id) {
+    if (!byId(id)) return;
+    modalState = { type: 'quickEdit', studentId: id };
+    photoFocusId = id;
+    renderModal();
+  }
+
+  /* ─────────── ④ 내보내기 ─────────── */
+  function requirePlacement() {
+    if (!S.placement || !Object.keys(S.placement.byId).length) {
+      toast('먼저 ③ 나누기에서 반을 나눠 주세요', 'err');
+      return false;
+    }
+    return true;
+  }
+  function safeSheetName(raw, used) {
+    var n = String(raw || '반').replace(/[\\\/\?\*\[\]:]/g, ' ').trim().slice(0, 31) || '반';
+    var base = n, k = 2;
+    while (used[n]) { var suf = ' (' + k + ')'; n = base.slice(0, 31 - suf.length) + suf; k++; }
+    used[n] = true; return n;
+  }
+
+  function exportXlsx() {
+    if (!requirePlacement()) return;
+    if (!window.XLSX) { toast('엑셀 라이브러리를 불러오지 못했어요', 'err'); return; }
+    try {
+      var wb = XLSX.utils.book_new();
+      var stats = computeStats(S.placement.byId);
+      var order = S.ui.exportOrder || 'num';
+      var K = stats.K, names = stats.names;
+      var exportTraits = S.settings.traits.filter(function (t) { return t.active && t.exportOn; });
+
+      // 1) 반별명렬표 (반들을 옆으로 나란히)
+      var per = 6, gap = 1, blockW = per + gap;
+      var totalCols = K * blockW - gap;
+      var titleRow = new Array(totalCols).fill('');
+      var headerRow = new Array(totalCols).fill('');
+      var merges = [];
+      for (var i = 0; i < K; i++) {
+        var start = i * blockW, c = stats.cls[i];
+        titleRow[start] = c.name + ' (남 ' + c.male + ' · 여 ' + c.female + ' · 계 ' + c.count + ')';
+        merges.push({ s: { r: 0, c: start }, e: { r: 0, c: start + per - 1 } });
+        ['번호', '이름', '성별', '특성', '올해반번호', '비고'].forEach(function (h, j) { headerRow[start + j] = h; });
+      }
+      var aoa = [titleRow, headerRow];
+      var sorted = stats.cls.map(function (c) { return sortStudents(c.students, order); });
+      var maxLen = 0; sorted.forEach(function (arr) { if (arr.length > maxLen) maxLen = arr.length; });
+      for (var r = 0; r < maxLen; r++) {
+        var row = new Array(totalCols).fill('');
+        for (var ci = 0; ci < K; ci++) {
+          var s = sorted[ci][r]; if (!s) continue;
+          var st = ci * blockW;
+          row[st] = r + 1;
+          row[st + 1] = s.name;
+          row[st + 2] = s.gender || '';
+          row[st + 3] = traitSummaryText(s, exportTraits);
+          row[st + 4] = s.fromClass + '반 ' + s.num + '번';
+          row[st + 5] = noteText(s);
+        }
+        aoa.push(row);
+      }
+      var transfers = S.students.filter(function (s) { return s.transfer; });
+      if (transfers.length) {
+        aoa.push([]);
+        aoa.push(['※ 전출 예정(편성 제외): ' + transfers.map(function (s) { return studentLabel(s); }).join(', ')]);
+      }
+      var ws1 = XLSX.utils.aoa_to_sheet(aoa);
+      ws1['!merges'] = merges;
+      var cols1 = [];
+      for (var cIdx = 0; cIdx < K; cIdx++) {
+        cols1.push({ wch: 5 }, { wch: 11 }, { wch: 5 }, { wch: 26 }, { wch: 11 }, { wch: 16 });
+        if (cIdx < K - 1) cols1.push({ wch: 2 });
+      }
+      ws1['!cols'] = cols1;
+      XLSX.utils.book_append_sheet(wb, ws1, '반별명렬표');
+
+      // 2) 반별 명렬표
+      var usedNames = { '반별명렬표': true, '균형통계': true };
+      for (var ci2 = 0; ci2 < K; ci2++) {
+        var cc = stats.cls[ci2];
+        var sheetName = safeSheetName(names[ci2], usedNames);
+        var srows = [];
+        srows.push([S.settings.targetGrade + '학년 ' + names[ci2] + ' 명렬표 (' + todayYMD() + ')']);
+        srows.push([]);
+        srows.push(['번호', '이름', '성별', '특성', '올해 반·번호', '비고']);
+        sorted[ci2].forEach(function (s, idx) {
+          srows.push([idx + 1, s.name, s.gender || '', traitSummaryText(s, exportTraits), s.fromClass + '반 ' + s.num + '번', noteText(s)]);
+        });
+        srows.push([]);
+        srows.push(['합계', cc.count + '명', '남 ' + cc.male + ' · 여 ' + cc.female, '', '부담 ' + cc.burden, '인원 ' + stats.diffs.count + '차']);
+        var ws = XLSX.utils.aoa_to_sheet(srows);
+        ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 5 } }];
+        ws['!cols'] = [{ wch: 5 }, { wch: 12 }, { wch: 6 }, { wch: 28 }, { wch: 12 }, { wch: 18 }];
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      }
+
+      // 3) 균형통계
+      var statAoa = [];
+      statAoa.push([S.settings.targetGrade + '학년 반편성 균형 통계 (' + todayYMD() + ')']);
+      statAoa.push([]);
+      statAoa.push(['구분'].concat(names, ['최대', '최소', '편차']));
+      function addStatRow(label, vals) {
+        var nums = vals.map(function (v) { return Number(v) || 0; });
+        var mx = Math.max.apply(null, nums), mn = Math.min.apply(null, nums);
+        statAoa.push([label].concat(vals, [mx, mn, round1(mx - mn)]));
+      }
+      addStatRow('인원', stats.cls.map(function (c) { return c.count; }));
+      addStatRow('남', stats.cls.map(function (c) { return c.male; }));
+      addStatRow('여', stats.cls.map(function (c) { return c.female; }));
+      S.settings.traits.filter(function (t) { return t.active && (t.balance || t.exportOn); }).forEach(function (t) {
+        addStatRow(t.icon + ' ' + t.name, stats.cls.map(function (c) { return c.traitCounts[t.id] || 0; }));
+      });
+      addStatRow('부담 점수', stats.cls.map(function (c) { return c.burden; }));
+      statAoa.push([]);
+      statAoa.push(['조건 확인']);
+      statAoa.push(['구분', '학생 1', '학생 2', '결과']);
+      var rrs = ruleResultRows(stats);
+      if (rrs.length) rrs.forEach(function (rr) { statAoa.push([rr.type, rr.a, rr.b, rr.result]); });
+      else statAoa.push(['—', '걸어 둔 분리·동반 조건 없음', '', '']);
+      statAoa.push([]);
+      statAoa.push([stats.violations.length ? '⚠ 조건 ' + stats.violations.length + '건 위반' : '✅ 걸어 둔 조건을 모두 지켰어요']);
+      statAoa.push(['인원 ' + stats.diffs.count + '차 · 남 ' + stats.diffs.male + '차 · 여 ' + stats.diffs.female + '차 · 부담 ' + stats.diffs.burden + '차']);
+      var wsS = XLSX.utils.aoa_to_sheet(statAoa);
+      wsS['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(3, statAoa[2].length - 1) } }];
+      wsS['!cols'] = [{ wch: 18 }].concat(names.map(function () { return { wch: 9 }; }), [{ wch: 7 }, { wch: 7 }, { wch: 8 }]);
+      XLSX.utils.book_append_sheet(wb, wsS, '균형통계');
+
+      XLSX.writeFile(wb, '반편성_' + S.settings.targetGrade + '학년_' + todayYMD() + '.xlsx');
+      toast('엑셀 파일을 내려받았어요 — 시트 ' + wb.SheetNames.length + '개', 'ok');
+    } catch (err) {
+      console.warn(err);
+      toast('엑셀 파일을 만들지 못했어요: ' + (err && err.message ? err.message : err), 'err');
+    }
+  }
+
+  function buildHwpxData() {
+    var stats = computeStats(S.placement.byId);
+    var order = S.ui.exportOrder || 'num';
+    var exportTraits = S.settings.traits.filter(function (t) { return t.active && t.exportOn; });
+    var classes = stats.cls.map(function (c) {
+      var sorted = sortStudents(c.students, order);
+      return {
+        name: c.name, male: c.male, female: c.female, count: c.count, burden: c.burden,
+        students: sorted.map(function (s, idx) {
+          return {
+            num: idx + 1, name: s.name || '이름 없음', gender: s.gender || '-',
+            traits: traitSummaryText(s, exportTraits) || '-',
+            from: s.fromClass + '반 ' + s.num + '번', note: noteText(s)
+          };
+        })
+      };
+    });
+    function mkRow(label, vals) {
+      var nums = vals.map(function (v) { return Number(v) || 0; });
+      var mx = Math.max.apply(null, nums), mn = Math.min.apply(null, nums);
+      return { label: label, values: vals, max: mx, min: mn, diff: round1(mx - mn) };
+    }
+    var statsRows = [];
+    statsRows.push(mkRow('인원', stats.cls.map(function (c) { return c.count; })));
+    statsRows.push(mkRow('남', stats.cls.map(function (c) { return c.male; })));
+    statsRows.push(mkRow('여', stats.cls.map(function (c) { return c.female; })));
+    S.settings.traits.filter(function (t) { return t.active && (t.balance || t.exportOn); }).forEach(function (t) {
+      statsRows.push(mkRow(t.icon + ' ' + t.name, stats.cls.map(function (c) { return c.traitCounts[t.id] || 0; })));
+    });
+    statsRows.push(mkRow('부담', stats.cls.map(function (c) { return c.burden; })));
+    var totalM = 0, totalF = 0;
+    stats.cls.forEach(function (c) { totalM += c.male; totalF += c.female; });
+    var subtitle = todayYMD() + ' · 총 ' + stats.totals.count + '명 (남 ' + totalM + ' · 여 ' + totalF + ') · 인원 ' + stats.diffs.count + '차 · 남 ' + stats.diffs.male + '차 · 여 ' + stats.diffs.female + '차 · 부담 ' + stats.diffs.burden + '차';
+    var condLine = stats.violations.length
+      ? '⚠ 걸어 둔 조건 ' + stats.violations.length + '건을 어겼어요 — ' + stats.violations.map(function (v) { return v.text; }).join(' / ')
+      : '✅ 걸어 둔 조건을 모두 지켰어요';
+    var transfers = S.students.filter(function (s) { return s.transfer; });
+    var notes = ['• 얼굴 사진은 이 한글 파일에 들어가지 않습니다. 사진은 앱의 「인쇄(PDF 저장)」에서 확인하세요.'];
+    if (stats.rules.length) notes.push(stats.violations.length ? '• 걸어 둔 조건 ' + stats.rules.length + '건 중 ' + stats.violations.length + '건을 어겼습니다.' : '• 걸어 둔 조건 ' + stats.rules.length + '건을 모두 지켰습니다.');
+    else notes.push('• 걸어 둔 분리·동반 조건은 없습니다.');
+    if (transfers.length) notes.push('• 전출 예정(편성 제외): ' + transfers.map(function (s) { return studentLabel(s); }).join(', '));
+    return {
+      title: S.settings.targetGrade + '학년 반편성표',
+      subtitle: subtitle, condLine: condLine, classes: classes, statsRows: statsRows,
+      ruleRows: ruleResultRows(stats), notes: notes, footer: '반편성 웹앱 · ' + todayYMD(),
+      previewText: S.settings.targetGrade + '학년 반편성표\n' + subtitle + '\n' + classes.map(function (c) { return c.name + ' ' + c.count + '명(남' + c.male + '·여' + c.female + ')'; }).join(' · ')
+    };
+  }
+  function exportHwpx() {
+    if (!requirePlacement()) return;
+    if (!window.ClassGroupHWPX) { toast('한글 파일 생성기를 불러오지 못했어요', 'err'); return; }
+    toast('한글 파일을 만드는 중…');
+    window.ClassGroupHWPX.build(buildHwpxData()).then(function (blob) {
+      downloadBlob(blob, '반편성_' + S.settings.targetGrade + '학년_' + todayYMD() + '.hwpx');
+      toast('한글(.hwpx) 파일을 내려받았어요', 'ok');
+    }).catch(function (err) {
+      console.warn(err);
+      toast('한글 파일을 만들지 못했어요: ' + (err && err.message ? err.message : err), 'err');
+    });
+  }
+
+  /* ── 인쇄(PDF) ── */
+  function buildPrintSheetHtml() {
+    if (!S.placement) return '';
+    var stats = computeStats(S.placement.byId);
+    var order = S.ui.exportOrder || 'num';
+    var K = stats.K;
+    var cols = S.ui.printPerRow === 'auto' ? Math.min(3, K) : clamp(parseInt(S.ui.printPerRow, 10) || 3, 2, 6);
+    var photosOn = S.ui.printPhotos !== false;
+    var violIds = {};
+    stats.violations.forEach(function (v) { if (v.rule) { violIds[v.rule.a] = true; violIds[v.rule.b] = true; } });
+    var tm = 0, tf = 0; stats.cls.forEach(function (c) { tm += c.male; tf += c.female; });
+    var classesHtml = stats.cls.map(function (c) {
+      var list = sortStudents(c.students, order).map(function (s) {
+        var ph = photos[s.id];
+        var av = avatarColor(s.name, s.id);
+        var g = s.gender === '여' ? 'girl' : s.gender === '남' ? 'boy' : 'none';
+        var gt = s.gender === '여' ? '여' : s.gender === '남' ? '남' : '?';
+        var pills = '';
+        Object.keys(s.traits || {}).forEach(function (tid) {
+          var t = findTrait(tid);
+          if (t && t.active && s.traits[tid]) {
+            var lv = Number(s.traits[tid]);
+            pills += '<span class="ps-pill" style="' + traitStyle(tid) + '">' + esc(t.icon) + ' ' + esc(t.name) + (t.useGrades && lv ? ' ' + lv : '') + '</span>';
+          }
+        });
+        return '<div class="ps-stu' + (violIds[s.id] ? ' ps-viol' : '') + '">' +
+          '<div class="ps-photo" style="--av:' + av + '">' +
+            (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar">' + esc(initials(s.name)) + '</span>') +
+          '</div>' +
+          '<div class="ps-who">' +
+            '<div class="ps-line"><span class="ps-name">' + esc(s.name || '이름 없음') + '</span><span class="ps-g ' + g + '">' + gt + '</span><span class="ps-from">' + esc(s.fromClass) + '반 ' + esc(s.num) + '번</span></div>' +
+            (pills ? '<div class="ps-traits">' + pills + '</div>' : '') +
+          '</div>' +
+          '</div>';
+      }).join('');
+      return '<div class="ps-class">' +
+        '<div class="ps-cls-head"><span class="ps-cls-name">' + esc(c.name) + '</span><span class="ps-cls-meta">남 ' + c.male + ' · 여 ' + c.female + ' · 계 ' + c.count + '</span></div>' +
+        (list || '<div class="ps-from" style="padding:6px 0">배정된 학생이 없어요</div>') +
+        '</div>';
+    }).join('');
+    var transfers = S.students.filter(function (s) { return s.transfer; });
+    var footLeft = (photosOn ? '얼굴 사진 포함' : '얼굴 사진 없음') + ' · ' + todayYMD();
+    var footRight = transfers.length ? ('전출 예정(제외): ' + transfers.map(function (s) { return studentLabel(s); }).join(', ')) : '';
+    return '<div class="print-sheet' + (photosOn ? '' : ' ps-none-photo') + '">' +
+      '<div class="ps-head">' +
+        '<h1>' + esc(S.settings.targetGrade) + '학년 반편성표</h1>' +
+        '<div class="ps-sub">' + todayYMD() + ' · ' + stats.totals.count + '명 (남 ' + tm + ' · 여 ' + tf + ') · 인원 ' + stats.diffs.count + '차 · 남 ' + stats.diffs.male + '차 · 여 ' + stats.diffs.female + '차 · 부담 ' + stats.diffs.burden + '차</div>' +
+        '<div class="ps-cond ' + (stats.ok ? 'ok' : 'bad') + '">' + (stats.ok ? '✅ 걸어 둔 조건을 모두 지켰어요' : '⚠️ 걸어 둔 조건 ' + stats.violations.length + '건을 어겼어요 — ' + esc(stats.violations.map(function (v) { return v.text; }).join(' / '))) + '</div>' +
+      '</div>' +
+      '<div class="ps-grid" style="--cols:' + cols + '">' + classesHtml + '</div>' +
+      '<div class="ps-foot"><span>' + esc(footLeft) + '</span><span>' + esc(footRight) + '</span></div>' +
+      '</div>';
+  }
+  function renderPrintPreview() {
+    var prev = $('#printPreview'); if (!prev) return;
+    if (!S.placement) {
+      prev.innerHTML = '<div class="print-sheet" style="min-width:0"><div style="padding:26px 10px;text-align:center;color:#7c7266;font-weight:800">③ 나누기에서 반을 나누면 여기에 인쇄 미리보기가 나와요.</div></div>';
+      $('#printStage').innerHTML = '';
+      return;
+    }
+    var html = buildPrintSheetHtml();
+    prev.innerHTML = html;
+    $('#printStage').innerHTML = html;
+  }
+  function preparePrintStage() {
+    if (S.placement) $('#printStage').innerHTML = buildPrintSheetHtml();
+    else $('#printStage').innerHTML = '';
+  }
+  function doPrint() {
+    if (!requirePlacement()) return;
+    preparePrintStage();
+    setTimeout(function () { window.print(); }, 40);
+  }
+
+  function renderExport() {
+    var sum = $('#exportSummary');
+    $('#exportOrderSelect').value = S.ui.exportOrder || 'num';
+    $('#printPerRowSelect').value = S.ui.printPerRow || 'auto';
+    $('#printPhotosToggle').checked = S.ui.printPhotos !== false;
+    var ready = !!S.placement && Object.keys(S.placement.byId || {}).length > 0;
+    ['#exportXlsxBtn', '#exportHwpxBtn', '#printBtn'].forEach(function (sel) { var b = $(sel); if (b) b.disabled = !ready; });
+    if (!ready) {
+      sum.innerHTML = '아직 나눈 결과가 없어요. <b>③ 나누기</b>에서 <b>🎲 자동으로 나누기</b>를 먼저 눌러 주세요.';
+    } else {
+      var st = computeStats(S.placement.byId);
+      var names = st.names;
+      var transfers = S.students.filter(function (s) { return s.transfer; }).length;
+      sum.innerHTML = '<b>' + esc(S.settings.targetGrade) + '학년</b> · ' + esc(names[0]) + (st.K > 1 ? '~' + esc(names[st.K - 1]) : '') + ' (' + st.K + '반) · <b>' + st.totals.count + '명</b> (남 ' + st.totals.male + ' · 여 ' + st.totals.female + ')' + (transfers ? ' · 전출 제외 ' + transfers + '명' : '') +
+        '<br>인원 ' + st.diffs.count + '차 · 남 ' + st.diffs.male + '차 · 여 ' + st.diffs.female + '차 · 부담 ' + st.diffs.burden + '차 · ' +
+        (st.ok ? '✅ 걸어 둔 조건 모두 지킴' : '⚠️ 조건 ' + st.violations.length + '건 위반') +
+        (st.unplaced.length ? ' · 미배정 ' + st.unplaced.length + '명' : '');
+    }
+    renderPrintPreview();
+  }
+
+  /* ── 백업(JSON, 사진 포함) ── */
+  function backupDownload() {
+    var st = JSON.parse(JSON.stringify(S));
+    delete st.candidates; st.chosenCandidate = -1;
+    var data = { app: 'class-group', version: 1, exportedAt: new Date().toISOString(), state: st, photos: photos };
+    var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+    downloadBlob(blob, '반편성_백업_' + todayYMD() + '.json');
+    toast('백업 파일을 내려받았어요 (학생 ' + S.students.length + '명 · 사진 ' + Object.keys(photos).length + '장)', 'ok');
+  }
+  function handleBackupFile(file) {
+    file.text().then(function (txt) {
+      var data;
+      try { data = JSON.parse(txt); } catch (e) { toast('백업 파일을 읽지 못했어요 (JSON 형식이 아니에요)', 'err'); return; }
+      if (!data || data.app !== 'class-group' || !data.state) { toast('이 앱의 백업 파일이 아니에요', 'err'); return; }
+      modalState = { type: 'backupConfirm', data: data };
+      renderModal();
+    }).catch(function (e) { console.warn(e); toast('백업 파일을 읽지 못했어요', 'err'); });
+  }
+  function backupConfirmHtml() {
+    var d = modalState.data;
+    var st = d.state || {};
+    var ns = (st.students || []).length;
+    var nph = d.photos && typeof d.photos === 'object' ? Object.keys(d.photos).length : 0;
+    var sset = st.settings || {};
+    var body = '<div class="confirm-text">백업 파일에서 학생 <b>' + ns + '명</b> · 사진 <b>' + nph + '장</b> · 규칙 <b>' + ((st.rules || []).length) + '건</b>' +
+      ' · 설정 (' + esc(sset.grade || '?') + '→' + esc(sset.targetGrade || '?') + '학년, ' + esc(sset.targetClassCount || '?') + '반)' + (st.placement && st.placement.byId && Object.keys(st.placement.byId).length ? ' · 나눈 결과' : '') + '을 찾았어요.<br><br>' +
+      '지금 이 브라우저에 있는 <b>학생 ' + S.students.length + '명 · 사진 ' + Object.keys(photos).length + '장</b>은 지워지고 백업 내용으로 바뀝니다. 불러올까요?</div>';
+    return modalShellHtml('⬆ 백업 불러오기', body, '<button class="btn" data-modal-close>취소</button><button class="btn primary" data-act="backup-confirm">⬆ 백업 불러오기</button>', '');
+  }
+  function applyBackupRestore() {
+    if (!modalState || modalState.type !== 'backupConfirm') return;
+    var curTab = S.ui.tab;
+    var data = modalState.data;
+    var ns = normalizeState(data.state);
+    ns.ui.tab = curTab;
+    S = ns;
+    var newPhotos = {};
+    if (data.photos && typeof data.photos === 'object') {
+      Object.keys(data.photos).forEach(function (id) {
+        var p = data.photos[id];
+        if (p && typeof p.data === 'string' && p.data.indexOf('data:image/') === 0 && ns.students.some(function (s) { return s.id === id; })) {
+          newPhotos[id] = { data: p.data, zoom: clamp(Number(p.zoom) || 1, 1, 2) };
+        }
+      });
+    }
+    photos = newPhotos;
+    Promise.all([idbClear('photos'), idbClear('kv')]).then(function () {
+      var jobs = [idbPut('kv', 'state', S)];
+      Object.keys(photos).forEach(function (id) { jobs.push(idbPut('photos', id, photos[id])); });
+      return Promise.all(jobs);
+    }).then(function () {
+      closeModal();
+      setTab(curTab, true);
+      refreshCurrentTab();
+      updateTabBadges();
+      toast('백업을 불러왔어요 — 학생 ' + S.students.length + '명 · 사진 ' + Object.keys(photos).length + '장', 'ok');
+    }).catch(function (e) { console.warn(e); toast('백업을 저장하지 못했어요', 'err'); });
+  }
+
+  /* ─────────── 모달 ─────────── */
+  var modalState = null;
+  function modalShellHtml(title, bodyHtml, footHtml, cls) {
+    return '<div class="modal-backdrop"><div class="modal ' + (cls || '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+      '<div class="modal-head"><h3>' + esc(title) + '</h3><button class="modal-close" data-modal-close aria-label="닫기">✕</button></div>' +
+      '<div class="modal-body">' + bodyHtml + '</div>' +
+      (footHtml ? '<div class="modal-foot">' + footHtml + '</div>' : '') + '</div></div>';
+  }
+  function pasteBodyHtml() {
+    var cls = modalState.cls || 5;
+    return '<div class="ta-note">한 줄에 한 명씩 넣어요. <b>「1 홍길동 남」</b>, <b>「2,김영희,여」</b>, 이름만 <b>「홍길동」</b> 도 돼요. <b>「5반 1번 홍길동 남」</b>처럼 반·번호를 함께 적어도 돼요.</div>' +
+      '<label class="fld">올해 반 <input id="pasteClass" type="number" min="1" max="15" value="' + cls + '" style="width:64px;height:32px;border:1px solid var(--line);border-radius:8px;text-align:center;font-weight:800" aria-label="붙여넣을 학생들의 올해 반"></label>' +
+      '<textarea id="pasteText" placeholder="1 홍길동 남&#10;2, 김영희, 여&#10;3 박지민" aria-label="학생 명단 붙여넣기">' + esc(modalState.text || '') + '</textarea>' +
+      '<div id="pasteInfo"></div><div id="pastePrev" class="parse-prev" hidden></div>';
+  }
+  function updatePastePreview() {
+    if (!modalState || modalState.type !== 'paste') return;
+    var res = parseRosterText(modalState.text || '', modalState.cls || 5);
+    var info = $('#pasteInfo'), prev = $('#pastePrev'), btn = $('#pasteConfirm');
+    if (!info || !btn) return;
+    var parts = [];
+    if (res.okRows.length) parts.push('<span class="parse-ok">✅ 넣을 수 있는 학생 ' + res.okRows.length + '명</span>');
+    else parts.push('<span class="hint">학생을 알아보지 못했어요.</span>');
+    if (res.dups.length) parts.push('<div class="parse-warn">⚠️ 중복 ' + res.dups.length + '줄은 건너뛰어요: ' + res.dups.slice(0, 4).map(function (d) { return esc(d.row.name + ' (' + d.why + ')'); }).join(', ') + (res.dups.length > 4 ? ' …' : '') + '</div>');
+    if (res.invalids.length) parts.push('<div class="parse-warn">⚠️ ' + res.invalids.length + '줄은 이름이 없어 건너뛰어요: ' + res.invalids.slice(0, 3).map(function (d) { return esc(d.line); }).join(' / ') + (res.invalids.length > 3 ? ' …' : '') + '</div>');
+    info.innerHTML = parts.join('');
+    if (res.rows.length) {
+      prev.hidden = false;
+      var show = res.okRows.slice(0, 8);
+      prev.innerHTML = '<div class="pp-row"><span>번호</span><span>이름</span><span>성별</span><span>반</span></div>' +
+        show.map(function (r) {
+          return '<div class="pp-row"><span>' + esc(r.num || '자동') + '</span><span>' + esc(r.name) + '</span><span>' + esc(r.gender || '—') + '</span><span>' + esc(r.fromClass) + '반</span></div>';
+        }).join('') +
+        (res.okRows.length > 8 ? '<div class="pp-row"><span></span><span>… 외 ' + (res.okRows.length - 8) + '명</span><span></span><span></span></div>' : '');
+    } else prev.hidden = true;
+    btn.disabled = res.okRows.length === 0;
+    btn.textContent = res.okRows.length ? ('명단 ' + res.okRows.length + '명 넣기') : '명단 넣기';
+  }
+  function pasteConfirm() {
+    if (!modalState || modalState.type !== 'paste') return;
+    var res = parseRosterText(modalState.text || '', modalState.cls || 5);
+    var rows = res.okRows;
+    if (!rows.length) { toast('넣을 학생이 없어요', 'err'); return; }
+    var maxNum = {};
+    S.students.forEach(function (s) { var n = parseInt(s.num, 10); if (isFinite(n)) maxNum[s.fromClass] = Math.max(maxNum[s.fromClass] || 0, n); });
+    rows.forEach(function (r) {
+      var num = r.num;
+      if (num === '') { maxNum[r.fromClass] = (maxNum[r.fromClass] || 0) + 1; num = String(maxNum[r.fromClass]); }
+      else { var n2 = parseInt(num, 10); if (isFinite(n2)) maxNum[r.fromClass] = Math.max(maxNum[r.fromClass] || 0, n2); }
+      S.students.push(normalizeStudent({ id: uid('s'), num: num, name: r.name, gender: r.gender, fromClass: r.fromClass, score: null, traits: {}, note: '', transfer: false }));
+    });
+    S.ui.filter = 'all';
+    closeModal();
+    saveNow(); renderRoster(); updateTabBadges();
+    toast('학생 ' + rows.length + '명을 넣었어요' + (res.dups.length ? ' (중복 ' + res.dups.length + '줄 건너뜀)' : ''), 'ok');
+  }
+
+  function bulkSummary() {
+    var items = modalState.items || [];
+    var assigned = {};
+    items.forEach(function (it) { if (it.studentId) assigned[it.studentId] = (assigned[it.studentId] || 0) + 1; });
+    var auto = 0, manual = 0, none = 0;
+    items.forEach(function (it) {
+      if (!it.studentId) none++;
+      else if (it.how === 'manual') manual++; else auto++;
+    });
+    var dupIds = Object.keys(assigned).filter(function (k) { return assigned[k] > 1; });
+    var willSave = items.filter(function (it) { return it.studentId && !(modalState.skipExisting && photos[it.studentId]); }).length;
+    var skippedExisting = items.filter(function (it) { return it.studentId && modalState.skipExisting && photos[it.studentId]; }).length;
+    return { auto: auto, manual: manual, none: none, dupIds: dupIds, willSave: willSave, skippedExisting: skippedExisting, assigned: assigned };
+  }
+  function bulkBodyHtml() {
+    var items = modalState.items || [];
+    var sm = bulkSummary();
+    var html = '<div class="bulk-summary">자동 매칭 ' + sm.auto + '장 · 직접 고른 사진 ' + sm.manual + '장 · 못 찾은 사진 ' + sm.none + '장' + (sm.skippedExisting ? ' · 이미 사진 있어 건너뜀 ' + sm.skippedExisting + '장' : '') + '</div>';
+    if (sm.dupIds.length) html += '<div class="parse-warn">⚠️ 같은 학생에게 사진이 2장 이상 배정됐어요 — 하나를 ‘선택 안 함’으로 바꿔 주세요.</div>';
+    html += '<label class="switch-ctl"><input type="checkbox" id="bulkSkipExisting"' + (modalState.skipExisting ? ' checked' : '') + '> 사진이 이미 있는 학생은 건너뛰기</label>';
+    html += '<div class="bulk-list">' + items.map(function (it, i) {
+      var status, cls = '';
+      if (it.studentId) {
+        if (it.how === 'manual') status = '✏️ 직접 선택';
+        else status = '✅ 자동 매칭' + (it.how === 'name' ? ' (이름)' : it.how === 'classnum' ? ' (반·번호)' : ' (번호)');
+      } else { status = (it.how === 'ambiguous' ? '⚠️ ' : '❓ ') + (it.note || '학생을 골라 주세요'); cls = ' unmatched'; }
+      if (it.studentId && sm.assigned[it.studentId] > 1) cls += ' dup';
+      return '<div class="bulk-row' + cls + '" data-idx="' + i + '">' +
+        '<img src="' + it.preview + '" alt="">' +
+        '<div class="b-file"><b>' + esc(it.file.name) + '</b><span>' + esc(status) + '</span></div>' +
+        '<span aria-hidden="true">→</span>' +
+        '<select class="bulk-select" data-idx="' + i + '" aria-label="' + esc(it.file.name) + ' 학생 고르기">' + studentOptionsHtml(it.studentId || '') + '</select>' +
+        '</div>';
+    }).join('') + '</div>';
+    return html;
+  }
+  function bulkFootHtml() {
+    var sm = bulkSummary();
+    var dis = (sm.willSave === 0 || sm.dupIds.length > 0) ? ' disabled' : '';
+    return '<button class="btn" data-modal-close>취소</button><button class="btn primary" id="bulkConfirm" data-act="bulk-confirm"' + dis + '>사진 ' + sm.willSave + '장 저장</button>';
+  }
+  function bulkConfirm() {
+    if (!modalState || modalState.type !== 'bulkPhoto') return;
+    var items = modalState.items, skip = modalState.skipExisting;
+    var jobs = items.filter(function (it) { return it.studentId; });
+    var done = 0, skipped = 0, failed = 0;
+    var chain = Promise.resolve();
+    jobs.forEach(function (it) {
+      chain = chain.then(function () {
+        if (skip && photos[it.studentId]) { skipped++; return; }
+        return compressImage(it.file).then(function (data) {
+          var prev = photos[it.studentId];
+          photos[it.studentId] = { data: data, zoom: prev ? prev.zoom : 1 };
+          return idbPut('photos', it.studentId, photos[it.studentId]).then(function () { done++; });
+        }).catch(function (e) { console.warn(e); failed++; });
+      });
+    });
+    return chain.then(function () {
+      closeModal();
+      refreshCurrentTab();
+      toast(done + '명 사진 저장 완료' + (skipped ? ' · 건너뜀 ' + skipped + '명' : '') + (failed ? ' · 실패 ' + failed + '장' : ''), (done || skipped) ? 'ok' : 'err');
+    });
+  }
+  function openBulkFromFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []).filter(isImageFile);
+    if (!files.length) { toast('이미지 파일을 골라 주세요', 'err'); return; }
+    if (!S.students.length) { toast('먼저 ① 학생 모으기에서 학생 명단을 만들어 주세요', 'err'); return; }
+    modalState = { type: 'bulkPhoto', items: files.map(matchPhotoFile), skipExisting: false };
+    renderModal();
+  }
+
+  function importConfirmHtml() {
+    var p = modalState.parsed;
+    var text = '엑셀에서 학생 <b>' + p.students.length + '명</b>' + (p.sheetSummary.length ? ' (' + esc(p.sheetSummary.join(', ')) + ')' : '') +
+      (p.rules.length ? '과 규칙 <b>' + p.rules.length + '건</b>' : '') + '을 찾았어요.<br>지금 명단은 <b>' + S.students.length + '명</b>이에요. 어떻게 넣을까요?';
+    if (p.unresolved.length) text += '<br><span class="parse-warn" style="display:inline-block;margin-top:8px">규칙 대상을 찾지 못한 칸 ' + p.unresolved.length + '개: ' + esc(p.unresolved.slice(0, 5).join(', ')) + (p.unresolved.length > 5 ? ' …' : '') + '</span>';
+    return modalShellHtml('⬆ 엑셀 서식 불러오기', '<div class="confirm-text">' + text + '</div>',
+      '<button class="btn" data-modal-close>취소</button><button class="btn" data-act="import-append">기존 명단에 추가</button><button class="btn primary" data-act="import-replace">기존 명단 바꾸기</button>', '');
+  }
+  function qmSubText(s) {
+    var names = classNames();
+    var cur = (S.placement && S.placement.byId && S.placement.byId[s.id] !== undefined) ? S.placement.byId[s.id] : '';
+    return s.fromClass + '반 ' + s.num + '번' + (s.transfer ? ' · 전출 예정' : '') + (cur !== '' ? ' · 편성 ' + names[cur] : ' · 미배정');
+  }
+  function updateBulkState() {
+    if (!modalState || modalState.type !== 'bulkPhoto') return;
+    var foot = $('#modalRoot .modal-foot');
+    var sm = bulkSummary();
+    if (foot) foot.innerHTML = bulkFootHtml();
+  }
+  function renderModal(preserveScroll) {
+    var root = $('#modalRoot');
+    if (!modalState) { root.hidden = true; root.innerHTML = ''; document.body.classList.remove('lock'); return; }
+    var prevBody = root.querySelector('.modal-body'); var st = preserveScroll && prevBody ? prevBody.scrollTop : 0;
+    var html = '';
+    if (modalState.type === 'paste') {
+      html = modalShellHtml('📋 명단 붙여넣기', pasteBodyHtml(), '<button class="btn" data-modal-close>취소</button><button class="btn primary" id="pasteConfirm" data-act="paste-confirm" disabled>명단 넣기</button>', 'wide');
+    } else if (modalState.type === 'bulkPhoto') {
+      html = modalShellHtml('🖼 일괄 사진 올리기', bulkBodyHtml(), bulkFootHtml(), 'wide');
+    } else if (modalState.type === 'confirm') {
+      html = modalShellHtml(modalState.title || '확인', '<div class="confirm-text">' + (modalState.text || '') + '</div>',
+        '<button class="btn" data-modal-close>취소</button><button class="btn ' + (modalState.danger ? 'danger-ghost' : 'primary') + '" data-act="confirm-ok">' + esc(modalState.confirmLabel || '확인') + '</button>', '');
+    } else if (modalState.type === 'importConfirm') {
+      html = importConfirmHtml();
+    } else if (modalState.type === 'backupConfirm') {
+      html = backupConfirmHtml();
+    } else if (modalState.type === 'quickEdit') {
+      html = quickEditHtml();
+    } else if (modalState.type === 'photoView') {
+      html = photoViewHtml();
+    }
+    root.innerHTML = html; root.hidden = false;
+    document.body.classList.add('lock');
+    if (modalState.type === 'paste') {
+      updatePastePreview();
+      var ta = $('#pasteText'); if (ta) { try { ta.focus(); } catch (e) {} }
+    }
+    if (preserveScroll) { var b = root.querySelector('.modal-body'); if (b) b.scrollTop = st; }
+  }
+  function closeModal() {
+    if (modalState && modalState.type === 'bulkPhoto') {
+      (modalState.items || []).forEach(function (it) { try { URL.revokeObjectURL(it.preview); } catch (e) {} });
+    }
+    modalState = null;
+    renderModal();
+    refreshCurrentTab();
+  }
+  function openConfirm(opts) {
+    modalState = Object.assign({ type: 'confirm' }, opts);
+    renderModal();
+  }
+  function openClearConfirm() {
+    if (!S.students.length) { toast('이미 명단이 비어 있어요'); return; }
+    var pcount = Object.keys(photos).length;
+    openConfirm({
+      title: '모두 빼기', confirmLabel: '모두 빼기', danger: true,
+      text: '학생 <b>' + S.students.length + '명</b>' + (pcount ? '과 얼굴 사진 <b>' + pcount + '장</b>' : '') + ', 분리·동반 규칙, 나눈 결과가 모두 지워져요.<br>되돌릴 수 없어요.',
+      onConfirm: doClearAll
+    });
+  }
+  function doClearAll() {
+    S.students = []; S.rules = []; S.placement = null; S.candidates = null; S.chosenCandidate = -1;
+    S.ui.filter = 'all';
+    photos = {};
+    idbClear('photos').catch(function () {});
+    saveNow(); renderRoster(); updateTabBadges();
+    toast('명단을 모두 비웠어요');
+  }
+
+  /* ─────────── 이벤트 처리 ─────────── */
+  var dragStuId = null, lastDragAt = 0;
+
+  function handleAct(act, el) {
+    var id, s, tid, t;
+    switch (act) {
+      case 'set-filter': S.ui.filter = el.dataset.filter || 'all'; saveSoon(); renderRoster(); break;
+      case 'add-one': addOne(); break;
+      case 'open-paste': modalState = { type: 'paste', text: '', cls: clamp(parseInt($('#addClass').value, 10) || 5, 1, 15) }; renderModal(); break;
+      case 'open-bulk-photo': $('#bulkPhotoInput').value = ''; $('#bulkPhotoInput').click(); break;
+      case 'download-template': downloadTemplate(); break;
+      case 'upload-template': $('#templateInput').value = ''; $('#templateInput').click(); break;
+      case 'clear-all': openClearConfirm(); break;
+      case 'pick-photo':
+        id = el.dataset.id; photoFocusId = id; singlePhotoTargetId = id;
+        $('#singlePhotoInput').value = ''; $('#singlePhotoInput').click(); break;
+      case 'delete-photo': deletePhoto(el.dataset.id); break;
+      case 'toggle-gender':
+        s = byId(el.dataset.id);
+        if (s) { s.gender = s.gender === '여' ? '남' : s.gender === '남' ? '여' : '여'; saveSoon(); renderRoster(); updateTabBadges(); }
+        break;
+      case 'toggle-transfer':
+        s = byId(el.dataset.id);
+        if (s) {
+          s.transfer = !s.transfer;
+          if (s.transfer) {
+            if (S.placement && S.placement.byId && S.placement.byId[s.id] !== undefined) {
+              s._prevClass = S.placement.byId[s.id];
+              delete S.placement.byId[s.id];
+              if (!Object.keys(S.placement.byId).length) S.placement = null;
+            }
+          } else if (S.placement && S.placement.byId && S.placement.byId[s.id] === undefined && s._prevClass != null && s._prevClass < S.settings.targetClassCount) {
+            S.placement.byId[s.id] = s._prevClass;
+            delete s._prevClass;
+          } else delete s._prevClass;
+          if (S.placement && S.chosenCandidate >= 0) S.chosenCandidate = -1;
+          saveSoon(); renderRoster(); updateTabBadges();
+        }
+        break;
+      case 'remove-student': removeStudent(el.dataset.id); break;
+      case 'open-trait-pop': openTraitPop(el.dataset.id, el); break;
+      case 'pop-trait':
+        if (popState) {
+          s = byId(popState.studentId); tid = el.dataset.tid;
+          if (s) {
+            if (s.traits[tid]) delete s.traits[tid]; else s.traits[tid] = 1;
+            saveSoon(); renderRoster(); renderTraitPop();
+          }
+        }
+        break;
+      case 'pop-level':
+        if (popState) {
+          s = byId(popState.studentId); tid = el.dataset.tid;
+          if (s) { s.traits[tid] = Number(el.dataset.lv) || 1; saveSoon(); renderRoster(); renderTraitPop(); }
+        }
+        break;
+      case 'tr-toggle':
+        t = findTrait(el.dataset.tid);
+        if (t) { t[el.dataset.trtoggle] = !t[el.dataset.trtoggle]; saveSoon(); renderTraitRows(); updateApplySummary(); }
+        break;
+      case 'tr-del':
+        tid = el.dataset.tid; t = findTrait(tid);
+        if (t && !t.builtin) {
+          S.settings.traits = S.settings.traits.filter(function (x) { return x.id !== tid; });
+          S.students.forEach(function (st) { if (st.traits) delete st.traits[tid]; });
+          saveSoon(); renderTraitRows(); updateApplySummary();
+        }
+        break;
+      case 'add-preset': {
+        var p = PRESET_TRAITS.filter(function (x) { return x.name === el.dataset.name; })[0]; if (!p) break;
+        if (S.settings.traits.some(function (x) { return x.name === p.name; })) { toast('이미 있는 특성이에요'); break; }
+        S.settings.traits.push({ id: uid('t'), icon: p.icon, name: p.name, active: true, useGrades: false, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3 });
+        saveSoon(); renderTraitRows(); updateApplySummary();
+        toast(p.icon + ' ' + p.name + ' 특성을 추가했어요', 'ok');
+        break;
+      }
+      case 'add-custom-trait': {
+        var nmEl = $('#customTraitName'), icEl = $('#customTraitIcon');
+        var nm = (nmEl.value || '').trim(), ic = (icEl.value || '').trim() || '🏷️';
+        if (!nm) { toast('특성 이름을 적어 주세요', 'err'); nmEl.focus(); break; }
+        if (S.settings.traits.some(function (x) { return x.name === nm; })) { toast('같은 이름의 특성이 이미 있어요', 'err'); break; }
+        S.settings.traits.push({ id: uid('t'), icon: ic, name: nm.slice(0, 16), active: true, useGrades: false, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3 });
+        nmEl.value = ''; saveSoon(); renderTraitRows(); updateApplySummary();
+        toast(ic + ' ' + nm + ' 특성을 추가했어요', 'ok');
+        break;
+      }
+      case 'apply-settings': applySettings(); break;
+      case 'add-separate': addRule('separate'); break;
+      case 'add-pair': addRule('pair'); break;
+      case 'separate-all-on':
+        S.rules.forEach(function (r) { if (r.type === 'separate') r.on = true; });
+        saveNow(); renderRules(); renderBoard(); toast('떼어 놓기 규칙을 모두 켰어요', 'ok'); break;
+      case 'rule-del':
+        S.rules = S.rules.filter(function (r) { return r.id !== el.dataset.rule; });
+        saveNow(); renderRules(); renderBoard(); break;
+      case 'auto-divide': runAutoDivide(); break;
+      case 'compare-three': makeThreeCandidates(); break;
+      case 'pick-candidate': pickCandidate(Number(el.dataset.idx)); break;
+      case 'export-xlsx': exportXlsx(); break;
+      case 'export-hwpx': exportHwpx(); break;
+      case 'backup-download': backupDownload(); break;
+      case 'backup-upload': $('#backupInput').value = ''; $('#backupInput').click(); break;
+      case 'open-print': doPrint(); break;
+      case 'paste-confirm': pasteConfirm(); break;
+      case 'bulk-confirm': bulkConfirm(); break;
+      case 'confirm-ok': {
+        var fn = modalState && modalState.onConfirm;
+        closeModal();
+        if (typeof fn === 'function') fn();
+        break;
+      }
+      case 'import-append': applyImport('append'); break;
+      case 'import-replace': applyImport('replace'); break;
+      case 'backup-confirm': applyBackupRestore(); break;
+      case 'photo-view-back':
+        if (modalState && modalState.type === 'photoView') { modalState = { type: 'quickEdit', studentId: modalState.studentId }; renderModal(); }
+        break;
+      case 'qm-photo-pick':
+        if (modalState && modalState.studentId) { id = modalState.studentId; photoFocusId = id; singlePhotoTargetId = id; $('#singlePhotoInput').value = ''; $('#singlePhotoInput').click(); }
+        break;
+      case 'qm-photo-view':
+        if (modalState && modalState.type === 'quickEdit') { modalState = { type: 'photoView', studentId: modalState.studentId }; renderModal(); }
+        break;
+      case 'qm-photo-del': if (modalState && modalState.studentId) deletePhoto(modalState.studentId); break;
+      case 'qm-gender':
+        s = modalState && byId(modalState.studentId);
+        if (s) { s.gender = el.dataset.g; saveNow(); renderModal(true); renderBoard(); updateTabBadges(); }
+        break;
+      case 'qm-trait':
+        s = modalState && byId(modalState.studentId);
+        if (s) { tid = el.dataset.tid; if (s.traits[tid]) delete s.traits[tid]; else s.traits[tid] = 1; saveNow(); renderModal(true); renderBoard(); }
+        break;
+      case 'qm-level':
+        s = modalState && byId(modalState.studentId);
+        if (s) { s.traits[el.dataset.tid] = Number(el.dataset.lv) || 1; saveNow(); renderModal(true); renderBoard(); }
+        break;
+      default: break;
+    }
+  }
+
+  function bindEvents() {
+    // 단계 탭
+    $('#stepTabs').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.step') : null; if (!b) return;
+      setTab(Number(b.dataset.tab));
+    });
+
+    // 전역 클릭: 모달 바깥 · data-modal-close · data-act · 특성 팝오버 바깥
+    document.addEventListener('click', function (e) {
+      var tgt = e.target;
+      if (!tgt || !tgt.closest) return;
+      if (tgt.classList && tgt.classList.contains('modal-backdrop')) { closeModal(); return; }
+      var closeEl = tgt.closest('[data-modal-close]');
+      if (closeEl) {
+        if (modalState && modalState.type === 'photoView') { modalState = { type: 'quickEdit', studentId: modalState.studentId }; photoFocusId = modalState.studentId; renderModal(); }
+        else closeModal();
+        return;
+      }
+      var actEl = tgt.closest('[data-act]');
+      if (actEl) {
+        if (actEl.tagName === 'A') e.preventDefault();
+        handleAct(actEl.dataset.act, actEl, e);
+        return;
+      }
+      if (popState && !tgt.closest('#traitPop')) closeTraitPop();
+    });
+
+    // 올해 반 입력
+    $('#addClass').addEventListener('input', function () { S.ui.addClass = clamp(parseInt(this.value, 10) || 1, 1, 15); saveSoon(); });
+
+    // ② 설정 입력
+    $('#setGrade').addEventListener('change', function () { S.settings.grade = clamp(parseInt(this.value, 10) || 1, 1, 6); saveSoon(); updateApplySummary(); });
+    $('#setTargetGrade').addEventListener('change', function () { S.settings.targetGrade = clamp(parseInt(this.value, 10) || 1, 1, 6); saveSoon(); updateApplySummary(); });
+    $('#setClassCount').addEventListener('input', function () { S.settings.classCount = clamp(parseInt(this.value, 10) || 1, 1, 15); saveSoon(); updateApplySummary(); });
+    $('#setTargetClassCount').addEventListener('input', function () {
+      var v = clamp(parseInt(this.value, 10) || 2, 2, 15);
+      S.settings.targetClassCount = v;
+      while (S.settings.classNames.length < v) S.settings.classNames.push((S.settings.classNames.length + 1) + '반');
+      S.settings.classNames.length = v;
+      renderClassNameInputs(); saveSoon(); updateApplySummary();
+    });
+    $('#tab1').addEventListener('input', function (e) {
+      var t = e.target;
+      if (t.matches && t.matches('input[data-class-name]')) {
+        S.settings.classNames[Number(t.dataset.className)] = t.value; saveSoon(); updateApplySummary();
+      } else if (t.matches && t.matches('input[data-trweight]')) {
+        var tr = findTrait(t.dataset.tid), f = t.dataset.trweight;
+        if (tr && (f === 'w1' || f === 'w2' || f === 'w3')) { tr[f] = t.value === '' ? 0 : Number(t.value); saveSoon(); updateApplySummary(); }
+      }
+    });
+    $('#tab1').addEventListener('change', function (e) {
+      var t = e.target;
+      if (t.matches && t.matches('input[data-trtoggle="active"]')) {
+        var tr = findTrait(t.dataset.tid);
+        if (tr) { tr.active = t.checked; saveSoon(); renderTraitRows(); updateApplySummary(); }
+      } else if (t.matches && t.matches('select[data-trweight="headWeight"]')) {
+        var tr2 = findTrait(t.dataset.tid);
+        if (tr2) { tr2.headWeight = Number(t.value) || 1; saveSoon(); updateApplySummary(); }
+      }
+    });
+
+    // ① 명단 입력
+    var rosterList = $('#rosterList');
+    rosterList.addEventListener('input', function (e) {
+      var inp = e.target.closest ? e.target.closest('input[data-field]') : null; if (!inp) return;
+      var row = inp.closest('.stu-row'); var s = row ? byId(row.dataset.id) : null; if (!s) return;
+      var f = inp.dataset.field;
+      if (f === 'score') s.score = inp.value.trim() === '' ? null : Number(inp.value);
+      else if (f === 'fromClass') s.fromClass = inp.value.trim() === '' ? (s.fromClass || 1) : (parseInt(inp.value, 10) || s.fromClass || 1);
+      else if (f === 'num') s.num = inp.value;
+      else s[f] = inp.value;
+      saveSoon(); updateRosterCountsOnly(); updateTabBadges();
+    });
+    rosterList.addEventListener('change', function (e) {
+      var inp = e.target.closest ? e.target.closest('input[data-field]') : null; if (!inp) return;
+      updateRosterCountsOnly();
+    });
+
+    // 사진 끌어다 놓기 (명단 줄)
+    rosterList.addEventListener('dragover', function (e) {
+      var row = e.target.closest ? e.target.closest('.stu-row') : null; if (!row) return;
+      var dt = e.dataTransfer;
+      var hasFiles = dt && dt.types && Array.prototype.indexOf.call(dt.types, 'Files') >= 0;
+      if (hasFiles) { e.preventDefault(); row.classList.add('drag-photo-over'); }
+    });
+    rosterList.addEventListener('dragleave', function (e) {
+      var row = e.target.closest ? e.target.closest('.stu-row') : null; if (row) row.classList.remove('drag-photo-over');
+    });
+    rosterList.addEventListener('drop', function (e) {
+      var row = e.target.closest ? e.target.closest('.stu-row') : null; if (!row) return;
+      var files = e.dataTransfer ? Array.prototype.slice.call(e.dataTransfer.files || []) : [];
+      var img = files.filter(isImageFile)[0]; if (!img) return;
+      e.preventDefault(); row.classList.remove('drag-photo-over');
+      handleSinglePhoto(img, row.dataset.id);
+    });
+
+    // 숨은 파일 입력들
+    $('#singlePhotoInput').addEventListener('change', function () {
+      var file = this.files && this.files[0]; var target = singlePhotoTargetId; this.value = '';
+      if (file && target) handleSinglePhoto(file, target);
+    });
+    $('#bulkPhotoInput').addEventListener('change', function () {
+      var files = Array.prototype.slice.call(this.files || []); this.value = '';
+      if (files.length) openBulkFromFiles(files);
+    });
+    $('#templateInput').addEventListener('change', function () {
+      var file = this.files && this.files[0]; this.value = '';
+      if (file) handleTemplateFile(file);
+    });
+    $('#backupInput').addEventListener('change', function () {
+      var file = this.files && this.files[0]; this.value = '';
+      if (file) handleBackupFile(file);
+    });
+
+    // ③ 규칙 선택
+    $('#pairA').addEventListener('change', function () { pairSelA = this.value; renderPairPreviews(); });
+    $('#pairB').addEventListener('change', function () { pairSelB = this.value; renderPairPreviews(); });
+    $$('input[name="method"]').forEach(function (r) {
+      r.addEventListener('change', function () { if (this.checked) { S.ui.method = this.value; saveSoon(); } });
+    });
+    $('#ruleList').addEventListener('change', function (e) {
+      var cb = e.target.closest ? e.target.closest('input[data-rule-toggle]') : null; if (!cb) return;
+      var r = null; for (var i = 0; i < S.rules.length; i++) if (S.rules[i].id === cb.dataset.ruleToggle) { r = S.rules[i]; break; }
+      if (!r) return;
+      r.on = cb.checked; saveNow(); renderRules(); renderBoard();
+    });
+
+    // ③ 보드 컨트롤
+    $('#orderSelect').addEventListener('change', function () { S.ui.order = this.value; saveSoon(); renderBoard(); });
+    $('#perRowSelect').addEventListener('change', function () { S.ui.perRow = this.value; saveSoon(); renderBoard(); });
+    $('#showPhotosToggle').addEventListener('change', function () { S.ui.showPhotos = this.checked; saveSoon(); renderBoard(); });
+
+    // ③ 보드 끌어다 옮기기
+    var board = $('#board'), boardWrapEl = $('#boardWrap');
+    board.addEventListener('dragstart', function (e) {
+      var card = e.target.closest ? e.target.closest('.stu-card') : null; if (!card) return;
+      dragStuId = card.dataset.id; lastDragAt = Date.now();
+      try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragStuId); } catch (err) {}
+      setTimeout(function () { card.classList.add('dragging'); }, 0);
+    });
+    board.addEventListener('dragend', function (e) {
+      var card = e.target.closest ? e.target.closest('.stu-card') : null; if (card) card.classList.remove('dragging');
+      $$('.cls-col.dragover').forEach(function (c) { c.classList.remove('dragover'); });
+      dragStuId = null;
+    });
+    boardWrapEl.addEventListener('dragover', function (e) {
+      var col = e.target.closest ? e.target.closest('.cls-col') : null; if (!col || !dragStuId) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+      $$('.cls-col.dragover', boardWrapEl).forEach(function (c) { if (c !== col) c.classList.remove('dragover'); });
+      col.classList.add('dragover');
+    });
+    boardWrapEl.addEventListener('dragleave', function (e) {
+      var col = e.target.closest ? e.target.closest('.cls-col') : null;
+      if (col && !(e.relatedTarget && col.contains(e.relatedTarget))) col.classList.remove('dragover');
+    });
+    boardWrapEl.addEventListener('drop', function (e) {
+      var col = e.target.closest ? e.target.closest('.cls-col') : null; if (!col) return;
+      e.preventDefault();
+      var id = dragStuId;
+      if (!id) { try { id = e.dataTransfer.getData('text/plain'); } catch (err) {} }
+      col.classList.remove('dragover');
+      if (!id) return;
+      lastDragAt = Date.now();
+      moveStudentToClass(id, Number(col.dataset.class));
+    });
+    boardWrapEl.addEventListener('click', function (e) {
+      var card = e.target.closest ? e.target.closest('.stu-card') : null; if (!card) return;
+      if (Date.now() - lastDragAt < 350) return;
+      openQuickEdit(card.dataset.id);
+    });
+
+    // ④ 내보내기 컨트롤
+    $('#exportOrderSelect').addEventListener('change', function () { S.ui.exportOrder = this.value; saveSoon(); renderPrintPreview(); });
+    $('#printPerRowSelect').addEventListener('change', function () { S.ui.printPerRow = this.value; saveSoon(); renderPrintPreview(); });
+    $('#printPhotosToggle').addEventListener('change', function () { S.ui.printPhotos = this.checked; saveSoon(); renderPrintPreview(); });
+
+    // 모달 안 입력
+    var modalRoot = $('#modalRoot');
+    modalRoot.addEventListener('input', function (e) {
+      if (!modalState) return;
+      var t = e.target;
+      if (modalState.type === 'paste') {
+        if (t.id === 'pasteText') { modalState.text = t.value; updatePastePreview(); }
+        else if (t.id === 'pasteClass') { modalState.cls = clamp(parseInt(t.value, 10) || 1, 1, 15); updatePastePreview(); }
+      } else if (modalState.type === 'quickEdit') {
+        var s = byId(modalState.studentId); if (!s) return;
+        if (t.id === 'qmZoom') {
+          var ph = photos[s.id];
+          if (ph) {
+            ph.zoom = clamp((Number(t.value) || 100) / 100, 1, 2);
+            clearTimeout(photoSaveTimer);
+            photoSaveTimer = setTimeout(function () { idbPut('photos', s.id, ph).catch(function () {}); }, 150);
+            var img = $('#qmImg'); if (img) img.style.transform = 'scale(' + ph.zoom + ')';
+            var zv = $('#qmZoomVal'); if (zv) zv.textContent = Math.round(ph.zoom * 100) + '%';
+          }
+          return;
+        }
+        if (t.matches && t.matches('[data-qm]') && t.dataset.qm !== 'classIdx') {
+          var f = t.dataset.qm;
+          if (f === 'score') s.score = t.value.trim() === '' ? null : Number(t.value);
+          else if (f === 'fromClass') s.fromClass = parseInt(t.value, 10) || s.fromClass || 1;
+          else if (f === 'num') s.num = t.value;
+          else s[f] = t.value;
+          saveSoon();
+          var nmEl = $('#qmName'), sbEl = $('#qmSub');
+          if (nmEl) nmEl.textContent = s.name || '이름 없음';
+          if (sbEl) sbEl.textContent = qmSubText(s);
+        }
+      }
+    });
+    modalRoot.addEventListener('change', function (e) {
+      if (!modalState) return;
+      var t = e.target;
+      if (modalState.type === 'bulkPhoto') {
+        if (t.classList && t.classList.contains('bulk-select')) {
+          var idx = Number(t.dataset.idx), it = modalState.items[idx];
+          if (it) { it.studentId = t.value || null; it.how = t.value ? 'manual' : ''; it.note = ''; }
+          renderModal(true); return;
+        }
+        if (t.id === 'bulkSkipExisting') { modalState.skipExisting = t.checked; renderModal(true); return; }
+      } else if (modalState.type === 'quickEdit') {
+        var s = byId(modalState.studentId); if (!s) return;
+        if (t.id === 'qmTransfer') {
+          s.transfer = t.checked;
+          if (s.transfer) {
+            if (S.placement && S.placement.byId && S.placement.byId[s.id] !== undefined) {
+              s._prevClass = S.placement.byId[s.id];
+              delete S.placement.byId[s.id];
+              if (!Object.keys(S.placement.byId).length) S.placement = null;
+            }
+          } else if (S.placement && S.placement.byId && S.placement.byId[s.id] === undefined && s._prevClass != null && s._prevClass < S.settings.targetClassCount) {
+            S.placement.byId[s.id] = s._prevClass;
+            delete s._prevClass;
+          } else delete s._prevClass;
+          saveNow(); renderModal(true); renderBoard(); updateTabBadges(); return;
+        }
+        if (t.id === 'qmZoom') {
+          var ph = photos[s.id];
+          if (ph) { ph.zoom = clamp((Number(t.value) || 100) / 100, 1, 2); idbPut('photos', s.id, ph).catch(function () {}); renderBoard(); }
+          return;
+        }
+        if (t.matches && t.matches('[data-qm="classIdx"]')) {
+          var v = t.value;
+          if (v === '') {
+            if (S.placement && S.placement.byId) { delete S.placement.byId[s.id]; if (!Object.keys(S.placement.byId).length) S.placement = null; }
+          } else {
+            if (s.transfer) s.transfer = false;
+            delete s._prevClass;
+            if (!S.placement) S.placement = { byId: {}, method: 'manual', at: Date.now() };
+            S.placement.byId[s.id] = Number(v);
+            if (S.chosenCandidate >= 0) S.chosenCandidate = -1;
+          }
+          saveNow(); renderModal(true); renderBoard(); renderCompare(); updateTabBadges(); return;
+        }
+        if (t.matches && t.matches('[data-qm]')) {
+          var sbEl = $('#qmSub'); if (sbEl) sbEl.textContent = qmSubText(s);
+          renderBoard(); updateTabBadges();
+        }
+      }
+    });
+
+    // 클립보드 사진 붙여넣기 (Ctrl+V)
+    document.addEventListener('paste', function (e) {
+      var cd = e.clipboardData; if (!cd || !cd.items) return;
+      var it = null;
+      for (var i = 0; i < cd.items.length; i++) { if (/^image\//.test(cd.items[i].type)) { it = cd.items[i]; break; } }
+      if (!it) return;
+      var file = it.getAsFile(); if (!file) return;
+      e.preventDefault();
+      var target = null;
+      if (modalState && modalState.type === 'quickEdit') target = modalState.studentId;
+      else if (photoFocusId && byId(photoFocusId)) target = photoFocusId;
+      if (!target) { toast('사진을 넣을 학생의 사진 칸을 먼저 누른 뒤 붙여넣어 주세요.', 'err'); return; }
+      handleSinglePhoto(file, target);
+    });
+
+    // ESC 닫기 · 스크롤 시 팝오버 닫기
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (popState) closeTraitPop();
+        else if (modalState) { if (modalState.type === 'photoView') { modalState = { type: 'quickEdit', studentId: modalState.studentId }; renderModal(); } else closeModal(); }
+      }
+    });
+    window.addEventListener('scroll', function () { if (popState && Date.now() - popState.openedAt > 400) closeTraitPop(); }, true);
+    window.addEventListener('resize', function () { if (popState) closeTraitPop(); });
+
+    window.addEventListener('beforeprint', preparePrintStage);
+    window.addEventListener('pagehide', function () { if (db && S) { try { idbPut('kv', 'state', S); } catch (e) {} } });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && db && S) { try { idbPut('kv', 'state', S); } catch (e) {} } });
+  }
+
+  /* ─────────── 설치 · 서비스 워커 · 시작 ─────────── */
+  var deferredPrompt = null;
+  function initInstallPrompt() {
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault(); deferredPrompt = e;
+      var b = $('#installBtn'); if (b) b.hidden = false;
+    });
+    var b = $('#installBtn');
+    if (b) b.addEventListener('click', function () {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function () { deferredPrompt = null; b.hidden = true; }).catch(function () { deferredPrompt = null; b.hidden = true; });
+    });
+  }
+  function registerSW() {
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function (e) { console.warn('SW 등록 실패', e); });
+      });
+    }
+  }
+  function boot() {
+    initInstallPrompt();
+    registerSW();
+    openDB().then(function (d) {
+      db = d;
+      return Promise.all([idbGet('kv', 'state'), loadAllPhotos()]);
+    }).then(function (res) {
+      S = normalizeState(res[0]);
+      photos = res[1] || {};
+      Object.keys(photos).forEach(function (id) {
+        var p = photos[id];
+        if (!p || typeof p.data !== 'string' || p.data.indexOf('data:image/') !== 0 || !byId(id)) delete photos[id];
+        else p.zoom = clamp(Number(p.zoom) || 1, 1, 2);
+      });
+      bindEvents();
+      var tab = clamp(S.ui.tab || 0, 0, 3);
+      $$('.tab-pane').forEach(function (el, idx) { el.hidden = idx !== tab; });
+      updateTabBadges();
+      renderTab(tab);
+    }).catch(function (err) {
+      console.warn('초기화 실패', err);
+      S = defaultState();
+      try { bindEvents(); updateTabBadges(); renderTab(0); } catch (e) {}
+      toast('저장소를 열지 못했어요. 페이지를 새로고침해 보세요.', 'err');
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+})();

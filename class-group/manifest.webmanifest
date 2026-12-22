@@ -1,0 +1,48 @@
+{
+  "id": "/class-group/",
+  "name": "반편성 — 얼굴 사진으로 나누는 우리 반",
+  "short_name": "반편성",
+  "description": "학생 명단과 얼굴 사진으로 새 학년 반을 고르게 나누는 교사용 도구. 모든 자료와 얼굴 사진은 내 브라우저 안에만 저장됩니다.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/class-group/",
+  "scope": "/class-group/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "theme_color": "#EF6C3B",
+  "background_color": "#FBF8F3",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

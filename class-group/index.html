@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>반편성 — 얼굴 사진으로 나누는 우리 반</title>
+<meta name="description" content="학생 명단과 얼굴 사진으로 새 학년 반을 고르게 나누는 교사용 도구. 모든 자료와 얼굴 사진은 내 브라우저 안에만 저장됩니다.">
+<meta name="theme-color" content="#EF6C3B">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="반편성">
+<meta name="application-name" content="반편성">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="topbar">
+    <div class="brand">
+      <img class="brand-icon" src="icon-192.png" alt="" width="40" height="40">
+      <div>
+        <h1>반편성</h1>
+        <p class="tag">얼굴 사진으로 기억하는 우리 반</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="local-badge" title="학생 자료와 얼굴 사진은 이 브라우저(IndexedDB)에만 저장되고 서버로 보내지 않습니다.">🔒 이 기기에만 저장</span>
+      <button class="btn sm ghost" id="installBtn" hidden>📲 앱 설치</button>
+    </div>
+  </div>
+  <nav class="steps" id="stepTabs" role="tablist" aria-label="단계">
+    <button class="step on" role="tab" data-tab="0" aria-selected="true"><span class="s-num">①</span><span class="s-txt">학생 모으기</span><span class="s-badge" id="tabBadge0">0명</span></button>
+    <button class="step" role="tab" data-tab="1" aria-selected="false"><span class="s-num">②</span><span class="s-txt">설정</span><span class="s-badge" id="tabBadge1">5→6</span></button>
+    <button class="step" role="tab" data-tab="2" aria-selected="false"><span class="s-num">③</span><span class="s-txt">나누기</span><span class="s-badge" id="tabBadge2">아직</span></button>
+    <button class="step" role="tab" data-tab="3" aria-selected="false"><span class="s-num">④</span><span class="s-txt">내보내기</span><span class="s-badge" id="tabBadge3">—</span></button>
+  </nav>
+</header>
+
+<main class="wrap">
+
+  <!-- ① 학생 모으기 -->
+  <section id="tab0" class="tab-pane" role="tabpanel">
+    <div class="card pad">
+      <div class="row-head">
+        <h2>① 학생 모으기</h2>
+        <p class="hint">명단을 붙여넣거나 엑셀 서식으로 한꺼번에 넣고, 학생마다 <b>얼굴 사진</b>을 붙여요. 모든 자료는 이 브라우저 안에만 저장돼요.</p>
+      </div>
+      <div class="toolbar">
+        <label class="field">올해 반 <input id="addClass" type="number" min="1" max="15" value="5" inputmode="numeric" aria-label="올해 반"> 반</label>
+        <button class="btn primary" data-act="add-one" id="addOneBtn">＋ 한 명씩</button>
+        <button class="btn" data-act="open-paste">📋 명단 붙여넣기</button>
+        <button class="btn" data-act="open-bulk-photo" id="bulkPhotoBtn">🖼 일괄 사진 올리기</button>
+        <button class="btn" data-act="download-template">⬇ 빈 서식 내려받기</button>
+        <button class="btn" data-act="upload-template">⬆ 채운 서식 올리기</button>
+        <button class="btn danger-ghost" data-act="clear-all">모두 빼기</button>
+      </div>
+      <div class="photo-idea">💡 <b>얼굴 사진</b>은 학생 줄의 사진 칸을 누르거나, 사진 파일을 그 줄에 끌어다 놓으면 들어가요. 사진을 복사(<b>Ctrl+V</b>)해서 칸을 누른 뒤 붙여넣어도 돼요. 사진은 240×240 JPEG 로 줄여 이 브라우저에만 저장돼요.</div>
+    </div>
+
+    <div class="card roster-card">
+      <div class="roster-top">
+        <div class="filter-tabs" id="rosterFilters"></div>
+        <div class="counts" id="rosterCounts">0명</div>
+      </div>
+      <div class="roster-head" aria-hidden="true">
+        <span>사진</span><span>번호</span><span>이름</span><span>성별</span><span>반</span><span>성적</span><span>특성</span><span>비고</span><span>전출</span><span></span>
+      </div>
+      <div class="roster-list" id="rosterList"></div>
+      <div class="empty" id="rosterEmpty">아직 학생이 없어요.<br>위의 <b>＋ 한 명씩</b> · <b>📋 명단 붙여넣기</b> · <b>⬆ 채운 서식 올리기</b> 중 편한 방법으로 시작해 보세요.</div>
+    </div>
+  </section>
+
+  <!-- ② 설정 -->
+  <section id="tab1" class="tab-pane" role="tabpanel" hidden>
+    <div class="card pad">
+      <div class="row-head">
+        <h2>② 설정</h2>
+        <p class="hint">올해와 편성할 학년·반 수, 반 이름, 쓸 특성을 정해요. 바꾼 내용은 <b>✅ 설정 적용</b>을 누르면 확정돼요.</p>
+      </div>
+
+      <div class="set-grid">
+        <div class="set-box">
+          <h3>① 올해</h3>
+          <label class="fld">학년
+            <select id="setGrade" aria-label="올해 학년">
+              <option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option>
+              <option value="4">4학년</option><option value="5">5학년</option><option value="6">6학년</option>
+            </select>
+          </label>
+          <label class="fld">반 수
+            <input id="setClassCount" type="number" min="1" max="15" value="5" inputmode="numeric" aria-label="올해 반 수">
+          </label>
+        </div>
+        <div class="set-box">
+          <h3>② 편성 대상</h3>
+          <label class="fld">학년
+            <select id="setTargetGrade" aria-label="편성 대상 학년">
+              <option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option>
+              <option value="4">4학년</option><option value="5">5학년</option><option value="6">6학년</option>
+            </select>
+          </label>
+          <label class="fld">편성할 반 수
+            <input id="setTargetClassCount" type="number" min="2" max="15" value="5" inputmode="numeric" aria-label="편성할 반 수">
+          </label>
+        </div>
+        <div class="set-box wide">
+          <h3>반 이름</h3>
+          <div class="class-name-inputs" id="classNameInputs"></div>
+        </div>
+      </div>
+
+      <div class="set-head-row">
+        <h3 class="sub-h">쓸 특성 고르기</h3>
+        <span class="hint">켜 둔 특성이 명단·편성·내보내기에 쓰여요. <b>등급</b>=1·2·3단계, <b>⚖️ 균형</b>=자동 배치 반영, <b>📤 내보내기</b>=엑셀 출력 포함.</span>
+      </div>
+      <div class="trait-table">
+        <div class="trait-head" aria-hidden="true">
+          <span>활성</span><span>특성</span><span>등급</span><span>⚖️ 균형</span><span>📤 내보내기</span><span>👥 인원</span><span>무게</span><span></span>
+        </div>
+        <div id="traitRows" class="trait-table"></div>
+      </div>
+
+      <div class="preset-wrap">
+        <div class="preset-title">원클릭 추가 특성</div>
+        <div class="preset-chips" id="presetChips"></div>
+        <div class="custom-trait">
+          <input id="customTraitIcon" maxlength="4" value="🏷️" aria-label="새 특성 아이콘">
+          <input id="customTraitName" placeholder="직접 만들기 — 특성 이름 (예: 시력 관리)" aria-label="새 특성 이름">
+          <button class="btn sm" data-act="add-custom-trait" id="addCustomTraitBtn">＋ 특성 추가</button>
+        </div>
+      </div>
+
+      <div class="apply-row">
+        <button class="btn primary lg" data-act="apply-settings" id="applySettingsBtn">✅ 설정 적용</button>
+        <span class="apply-summary" id="applySummary">✅ 5→6학년 · 올해 5반 → 편성 5반 · 특성 5개</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 나누기 -->
+  <section id="tab2" class="tab-pane" role="tabpanel" hidden>
+    <div class="card pad">
+      <div class="row-head">
+        <h2>③ 나누기</h2>
+        <p class="hint">같은 반에 있으면 안 되는 학생(<b>↔ 떼어 놓기</b>)과 꼭 같이 있어야 하는 학생(<b>＋ 붙이기</b>)을 먼저 묶어요.</p>
+      </div>
+      <div class="pair-picker">
+        <div class="pick-a">
+          <label for="pairA">학생 A</label>
+          <select id="pairA" aria-label="학생 A"></select>
+          <div class="pair-preview" id="pairPrevA"></div>
+        </div>
+        <div class="pair-mid">
+          <button class="btn sep" data-act="add-separate" id="addSepBtn">↔ 떼어 놓기</button>
+          <button class="btn pair" data-act="add-pair" id="addPairBtn">＋ 붙이기</button>
+        </div>
+        <div class="pick-b">
+          <label for="pairB">학생 B</label>
+          <select id="pairB" aria-label="학생 B"></select>
+          <div class="pair-preview" id="pairPrevB"></div>
+        </div>
+      </div>
+
+      <div class="rule-summary">
+        <span id="ruleSummary">떼어 놓기 0건 · 붙이기 0건</span>
+        <button class="btn sm" data-act="separate-all-on" id="sepAllOnBtn">떼어 놓기 모두 켜기</button>
+      </div>
+      <div id="ruleWarnings"></div>
+      <div class="rule-list" id="ruleList"></div>
+    </div>
+
+    <div class="card pad">
+      <h3 class="sub-h">나누는 방법</h3>
+      <div class="method-grid">
+        <label class="method-card">
+          <input type="radio" name="method" value="balanced" id="methodBalanced" checked>
+          <div>
+            <b>⚖️ 고르게 맞추기 — 성별·특성·친구 관계</b>
+            <span>인원·남녀·특성 부담을 고르게 맞추고 떼어 놓기·붙이기 조건을 지켜요. 누를 때마다 다른 안을 찾아요.</span>
+          </div>
+        </label>
+        <label class="method-card">
+          <input type="radio" name="method" value="snake" id="methodSnake">
+          <div>
+            <b>🐍 성적순 ㄹ자 — 올해 반마다 남녀 따로</b>
+            <span>올해 반·성별로 성적순을 ㄹ자(뱀처럼 왔다 갔다)로 차례로 나눈 뒤, 조건에 맞게 자리를 고쳐요.</span>
+          </div>
+        </label>
+      </div>
+      <div class="divide-actions">
+        <button class="btn primary lg" data-act="auto-divide" id="autoDivideBtn">🎲 자동으로 나누기</button>
+        <button class="btn lg" data-act="compare-three" id="compareThreeBtn">📊 세 가지 안 만들어 견주기</button>
+      </div>
+      <div id="candidateCompare"></div>
+    </div>
+
+    <div class="card pad board-card">
+      <div class="board-head">
+        <h3 class="sub-h">나눈 결과</h3>
+        <div class="board-controls">
+          <label class="ctl">번호 순서
+            <select id="orderSelect" aria-label="번호 순서">
+              <option value="num">번호순</option>
+              <option value="name">가나다순</option>
+              <option value="girl">여자 먼저</option>
+              <option value="boy">남자 먼저</option>
+            </select>
+          </label>
+          <label class="ctl">한 줄에
+            <select id="perRowSelect" aria-label="한 줄에 몇 반">
+              <option value="auto">자동</option>
+              <option value="2">2반</option><option value="3">3반</option><option value="4">4반</option>
+              <option value="5">5반</option><option value="6">6반</option><option value="7">7반</option>
+              <option value="8">8반</option><option value="9">9반</option><option value="10">10반</option>
+            </select>
+          </label>
+          <label class="switch-ctl"><input type="checkbox" id="showPhotosToggle" checked> 얼굴 사진 보기</label>
+        </div>
+      </div>
+      <div id="balanceBanner" class="banner" hidden></div>
+      <div class="board-wrap" id="boardWrap" hidden><div class="board" id="board"></div></div>
+      <div id="transferStrip" class="transfer-strip" hidden></div>
+      <div id="boardEmpty" class="empty" style="margin-top:12px;">학생을 모으고 위의 <b>🎲 자동으로 나누기</b>를 누르면 여기에 반별로 나뉜 결과가 나와요.</div>
+    </div>
+  </section>
+
+  <!-- ④ 내보내기 -->
+  <section id="tab3" class="tab-pane" role="tabpanel" hidden>
+    <div class="card pad">
+      <div class="row-head">
+        <h2>④ 내보내기</h2>
+        <p class="hint">나눈 결과를 엑셀·한글·인쇄(PDF)·백업 파일로 꺼내요.</p>
+      </div>
+      <div class="export-summary" id="exportSummary"></div>
+      <div class="export-controls">
+        <label class="ctl">번호 순서
+          <select id="exportOrderSelect" aria-label="내보내기 번호 순서">
+            <option value="num">번호순</option>
+            <option value="name">가나다순</option>
+            <option value="girl">여자 먼저</option>
+            <option value="boy">남자 먼저</option>
+          </select>
+        </label>
+      </div>
+      <div class="export-grid">
+        <div class="export-item">
+          <div class="ex-icon">📊</div>
+          <div class="ex-body">
+            <b>엑셀 파일 (.xlsx)</b>
+            <p>반별명렬표 · 반별 명렬표(1반~) · 균형통계 시트가 한 파일에 들어가요.</p>
+            <button class="btn primary sm" data-act="export-xlsx" id="exportXlsxBtn">📊 엑셀 파일 내려받기</button>
+          </div>
+        </div>
+        <div class="export-item">
+          <div class="ex-icon">📄</div>
+          <div class="ex-body">
+            <b>한글 파일 (.hwpx)</b>
+            <p>반별 명렬표와 균형 통계·조건 확인 표를 한글에서 열어 고칠 수 있어요.</p>
+            <button class="btn primary sm" data-act="export-hwpx" id="exportHwpxBtn">📄 한글 파일 내려받기</button>
+            <span class="ex-note">얼굴 사진은 한글 파일에 들어가지 않아요 — 사진은 아래 인쇄(PDF 저장)로 확인하세요.</span>
+          </div>
+        </div>
+        <div class="export-item">
+          <div class="ex-icon">💾</div>
+          <div class="ex-body">
+            <b>사진 포함 백업 파일 (.json)</b>
+            <p>학생·설정·규칙·결과·얼굴 사진을 모두 한 파일에 담아 다른 PC나 학년 동료에게 옮길 수 있어요.</p>
+            <div class="ex-row">
+              <button class="btn sm" data-act="backup-download" id="backupDownloadBtn">💾 백업 내려받기</button>
+              <button class="btn sm" data-act="backup-upload" id="backupUploadBtn">⬆ 백업 불러오기</button>
+            </div>
+            <span class="ex-note">백업 파일에는 얼굴 사진이 함께 들어 있어요. 보관·전달할 때 조심히 다뤄 주세요.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card pad">
+      <h3 class="sub-h">🖨 종이로 인쇄 (PDF 저장)</h3>
+      <p class="hint" style="margin-top:3px;">학년 협의회에서 얼굴로 학생을 알아볼 수 있게 사진·성별 색·특성 표를 함께 인쇄해요. 인쇄 창에서 <b>PDF로 저장</b>을 고르면 파일로 받을 수 있어요.</p>
+      <div class="print-controls">
+        <label class="ctl">한 줄에 몇 반
+          <select id="printPerRowSelect" aria-label="인쇄 한 줄에 몇 반">
+            <option value="auto">자동</option>
+            <option value="2">2반</option><option value="3">3반</option><option value="4">4반</option>
+            <option value="5">5반</option><option value="6">6반</option>
+          </select>
+        </label>
+        <label class="switch-ctl"><input type="checkbox" id="printPhotosToggle" checked> 얼굴 사진 포함</label>
+        <button class="btn primary" data-act="open-print" id="printBtn">🖨 인쇄 / PDF로 저장</button>
+      </div>
+      <div class="print-preview-wrap" id="printPreviewWrap"><div id="printPreview"></div></div>
+    </div>
+  </section>
+</main>
+
+<div id="modalRoot" hidden></div>
+<div id="traitPop" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="printStage" aria-hidden="true"></div>
+
+<input type="file" id="singlePhotoInput" accept="image/*" hidden>
+<input type="file" id="bulkPhotoInput" accept="image/*" multiple hidden>
+<input type="file" id="templateInput" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
+<input type="file" id="backupInput" accept=".json,application/json" hidden>
+
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<script src="hwpx.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
