@@ -4347,6 +4347,7 @@ $("namesPull").addEventListener("click",()=>pullRoster(true));
     currentValue="";currentHref=null;
     result.hidden=true;textBox.textContent="";
     openLink.hidden=true;openLink.removeAttribute("href");
+    clearTimeout(copyBtn._h); /* 앞서 누른 복사 버튼의 글자 되돌림 예약이 남아 있지 않게 */
     copyBtn.textContent="주소 복사";
   }
   function showResult(value){
@@ -4354,6 +4355,7 @@ $("namesPull").addEventListener("click",()=>pullRoster(true));
     textBox.textContent=value;
     const href=httpHref(value);
     currentHref=href;
+    clearTimeout(copyBtn._h);
     if(href){
       openLink.href=href;openLink.hidden=false;
       labelEl.textContent="읽은 주소";copyBtn.textContent="주소 복사";
