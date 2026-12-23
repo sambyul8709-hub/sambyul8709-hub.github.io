@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>🚫 금지어 게임</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header id="topbar">
+  <h1 class="brand">🚫 <span>금지어 게임</span></h1>
+
+  <nav id="topicPills" class="pills" aria-label="주제 선택">
+    <button type="button" class="pill active" data-topic="all" aria-pressed="true">🎲 전체 랜덤</button>
+    <button type="button" class="pill" data-topic="winter" aria-pressed="false">🎄 크리스마스·겨울</button>
+    <button type="button" class="pill" data-topic="school" aria-pressed="false">🏫 학교생활</button>
+    <button type="button" class="pill" data-topic="habits" aria-pressed="false">💬 일상 말버릇</button>
+    <button type="button" class="pill" data-topic="food" aria-pressed="false">🍕 음식·취미</button>
+  </nav>
+
+  <span class="spacer"></span>
+
+  <div class="seg" id="modeSeg" role="group" aria-label="한 라운드 단어 수">
+    <button type="button" class="segbtn active" data-mode="1" aria-pressed="true">단어 1개</button>
+    <button type="button" class="segbtn" data-mode="2" aria-pressed="false">단어 2개</button>
+  </div>
+
+  <button type="button" id="hideBtn" class="tbtn" title="단어 가리기 (H)">👁 가리기</button>
+  <button type="button" id="soundBtn" class="tbtn ico" title="소리 켜기/끄기" aria-label="소리 켜기">🔊</button>
+  <button type="button" id="addBtn" class="tbtn accent" title="우리 반 단어 추가">＋ 단어 추가</button>
+</header>
+
+<main id="stage">
+  <section id="wordPanel" aria-live="polite">
+    <div class="badgeRow">
+      <span id="topicBadge" class="topicBadge" data-topic="all">🎲 전체 랜덤</span>
+      <span id="deckInfo" class="deckInfo"></span>
+    </div>
+
+    <div id="wordWrap">
+      <div id="words" class="words"></div>
+      <div id="hideCurtain" class="hideCurtain" hidden>
+        <div class="curtainEye">🙈</div>
+        <div class="curtainTitle">단어를 가렸어요</div>
+        <div class="curtainSub">H 키 또는 [👁 보이기]로 다시 보기</div>
+      </div>
+    </div>
+
+    <div id="hintRow" class="hintRow">
+      <span class="hintLabel">💬 추천 질문</span>
+      <div id="hints" class="hints"></div>
+      <button type="button" id="hintToggle" class="hintToggle" title="힌트 보이기/숨기기">숨기기</button>
+    </div>
+  </section>
+
+  <aside id="timerPanel" aria-label="타이머">
+    <div id="ringWrap" class="ringWrap">
+      <svg viewBox="0 0 200 200" id="ringSvg" aria-hidden="true">
+        <circle class="ringBg" cx="100" cy="100" r="86"></circle>
+        <circle class="ringFg" id="ringFg" cx="100" cy="100" r="86"></circle>
+      </svg>
+      <div class="ringCenter">
+        <div id="timerNum" class="timerNum">10</div>
+        <div id="timerUnit" class="timerUnit">초</div>
+      </div>
+    </div>
+
+    <div class="seg durSeg" id="durSeg" role="group" aria-label="제한 시간">
+      <button type="button" class="segbtn active" data-dur="10" aria-pressed="true">10초</button>
+      <button type="button" class="segbtn" data-dur="15" aria-pressed="false">15초</button>
+      <button type="button" class="segbtn" data-dur="0" aria-pressed="false">무제한</button>
+    </div>
+
+    <div class="timerBtns">
+      <button type="button" id="startBtn" class="tbtn primary big">▶ 시작</button>
+      <button type="button" id="resetBtn" class="tbtn big" title="타이머 초기화 (R)" aria-label="타이머 초기화">↺</button>
+    </div>
+  </aside>
+</main>
+
+<section id="actionBar" aria-label="진행 버튼">
+  <button type="button" id="prevBtn" class="act ghost">← 이전</button>
+  <button type="button" id="passBtn" class="act green">✅ 통과 (+1)</button>
+  <button type="button" id="outBtn" class="act red">❌ 아웃!</button>
+  <button type="button" id="nextBtn" class="act next">🔀 다음 단어 →</button>
+</section>
+
+<footer id="scoreboard">
+  <div class="scoreHead">
+    <span class="scoreTitle">🏆 모둠 점수</span>
+    <div class="seg sml" id="teamCountSeg" role="group" aria-label="모둠 수">
+      <button type="button" class="segbtn" data-count="4" aria-pressed="false">4모둠</button>
+      <button type="button" class="segbtn active" data-count="5" aria-pressed="true">5모둠</button>
+      <button type="button" class="segbtn" data-count="6" aria-pressed="false">6모둠</button>
+      <button type="button" class="segbtn" data-count="7" aria-pressed="false">7모둠</button>
+    </div>
+    <span class="spacer"></span>
+    <button type="button" id="resetScoresBtn" class="tbtn sml ghostDanger">점수 초기화</button>
+  </div>
+  <div id="teams" class="teams"></div>
+</footer>
+
+<div id="legend" aria-hidden="true">Space 시작/일시정지 · → 다음 · ← 이전 · H 가리기 · X 아웃 · R 타이머 리셋</div>
+
+<div id="outOverlay" class="outOverlay" aria-hidden="true">
+  <div class="outBox">
+    <div class="outTitle">아웃!</div>
+    <div class="outSub">금지어 발동! 🚫</div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- 단어 추가 모달 -->
+<div id="customModal" class="modal" aria-hidden="true">
+  <div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+    <h2 id="customTitle">＋ 우리 반 단어 추가</h2>
+    <p class="note">이 브라우저에만 저장돼요. 교실에서만 통하는 우리 반 말도 넣어 보세요!</p>
+    <label>금지어
+      <input id="customWord" type="text" maxlength="12" autocomplete="off" placeholder="예: 급식실">
+    </label>
+    <label>추천 질문 (선택)
+      <input id="customHint" type="text" maxlength="40" autocomplete="off" placeholder="예: 오늘 점심 뭐 먹었어?">
+    </label>
+    <label>주제
+      <select id="customTopic">
+        <option value="habits">💬 일상 말버릇</option>
+        <option value="school">🏫 학교생활</option>
+        <option value="winter">🎄 크리스마스·겨울</option>
+        <option value="food">🍕 음식·취미</option>
+        <option value="custom">✨ 기타 (전체 랜덤에만)</option>
+      </select>
+    </label>
+    <div class="customListTitle">내가 추가한 단어 <span id="customCount"></span></div>
+    <div id="customList" class="customList"></div>
+    <div class="modalBtns">
+      <button type="button" id="customClose" class="tbtn">닫기</button>
+      <button type="button" id="customSave" class="tbtn primary">추가하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 점수 초기화 확인 모달 -->
+<div id="confirmModal" class="modal" aria-hidden="true">
+  <div class="modalBox sml" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">점수 초기화</h2>
+    <p class="note">모둠 점수를 모두 0으로 되돌릴까요? 되돌릴 수 없어요.</p>
+    <div class="modalBtns">
+      <button type="button" id="confirmCancel" class="tbtn">취소</button>
+      <button type="button" id="confirmOk" class="tbtn danger">초기화</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
