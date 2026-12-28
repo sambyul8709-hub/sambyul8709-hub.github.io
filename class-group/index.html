@@ -21,6 +21,12 @@
 </head>
 <body>
 
+<div id="kakaoBanner" class="kakao-banner" role="note" hidden>
+  <span class="kb-ico" aria-hidden="true">💬</span>
+  <span class="kb-txt">카카오톡에서 열면 파일 저장이 막힐 수 있어요. 오른쪽 위 <b>⋮</b> → <b>다른 브라우저로 열기(크롬)</b>을 이용해 주세요.</span>
+  <button type="button" class="kb-x" data-act="kakao-banner-close" aria-label="안내 닫기">✕</button>
+</div>
+
 <header class="top">
   <div class="topbar">
     <div class="brand">
@@ -69,10 +75,17 @@
     <div class="card roster-card">
       <div class="roster-top">
         <div class="filter-tabs" id="rosterFilters"></div>
-        <div class="counts" id="rosterCounts">0명</div>
+        <div class="roster-side">
+          <div class="score-mode-ctl" id="scoreModeCtl" role="group" aria-label="성적 기준">
+            <button type="button" data-act="set-score-mode" data-mode="rank" aria-pressed="true" title="등수 — 작은 숫자가 상위 (남학생끼리·여학생끼리 각각 1등부터)">등수 <small>1=상위</small></button>
+            <button type="button" data-act="set-score-mode" data-mode="score" aria-pressed="false" title="점수 — 큰 숫자가 상위">점수 <small>큰 수=상위</small></button>
+          </div>
+          <div class="counts" id="rosterCounts">0명</div>
+        </div>
       </div>
+      <div class="rank-hint" id="rankHint">등수는 <b>남학생끼리 1,2,3…</b> / <b>여학생끼리 1,2,3…</b> 따로 매겨 적어도 돼요 — <b>작은 숫자가 상위</b>예요.</div>
       <div class="roster-head" aria-hidden="true">
-        <span>사진</span><span>번호</span><span>이름</span><span>성별</span><span>반</span><span>성적</span><span>특성</span><span>비고</span><span>전출</span><span></span>
+        <span>사진</span><span>번호</span><span>이름</span><span>성별</span><span>반</span><span id="rosterScoreHead" title="남학생끼리 1,2,3… · 여학생끼리 1,2,3… 따로 매겨요 (작은 숫자가 상위)">등수</span><span>특성</span><span>비고</span><span>전출</span><span></span>
       </div>
       <div class="roster-list" id="rosterList"></div>
       <div class="empty" id="rosterEmpty">아직 학생이 없어요.<br>위의 <b>＋ 한 명씩</b> · <b>📋 명단 붙여넣기</b> · <b>⬆ 채운 서식 올리기</b> 중 편한 방법으로 시작해 보세요.</div>
@@ -315,8 +328,8 @@
 <input type="file" id="singlePhotoInput" accept="image/*" hidden>
 <input type="file" id="bulkPhotoInput" accept="image/*" multiple hidden>
 <input type="file" id="templateInput" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" hidden>
-<input type="file" id="backupInput" accept=".json,application/json" hidden>
-<input type="file" id="mergeInput" accept=".json,application/json" multiple hidden>
+<input type="file" id="backupInput" accept=".json,.txt,application/json,text/plain" hidden>
+<input type="file" id="mergeInput" accept=".json,.txt,application/json,text/plain" multiple hidden>
 
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/jszip.min.js"></script>

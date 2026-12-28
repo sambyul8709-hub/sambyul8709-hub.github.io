@@ -55,7 +55,7 @@
   function defaultState() {
     return {
       v: APP_VERSION,
-      meta: { lifeGradesV3: true, girlFirstV5: true },
+      meta: { lifeGradesV3: true, girlFirstV5: true, scoreMode: 'rank' },
       settings: {
         grade: 5, classCount: 5, targetGrade: 6, targetClassCount: 5,
         classNames: ['1반', '2반', '3반', '4반', '5반'],
@@ -160,6 +160,8 @@
     });
     // 생활지도(t_life) 1·2·3단계 기본 켜기 — 예전 저장 상태는 이번에 한 번만 켜 주고, 이후 사용자가 직접 끄면 그대로 존중해요.
     out.meta = (st.meta && typeof st.meta === 'object' && !Array.isArray(st.meta)) ? Object.assign({}, st.meta) : {};
+    // 성적 기준 — 새 작업은 등수(1=상위)가 기본이지만, 예전 저장본(기준 없음)은 큰 숫자=상위인 '점수' 기준 그대로 두어 방향이 뒤집히지 않게 해요.
+    if (out.meta.scoreMode !== 'rank' && out.meta.scoreMode !== 'score') out.meta.scoreMode = 'score';
     if (!out.meta.lifeGradesV3) {
       s.traits.forEach(function (t) {
         if (t.id === 't_life' && t.useGrades === false) t.useGrades = true;
@@ -305,6 +307,71 @@
     });
   }
   function activeStudents() { return S.students.filter(function (s) { return !s.transfer; }); }
+
+  /* ─────────── 성적 기준: 등수(1=상위) ↔ 점수(큰 수=상위) ─────────── */
+  function scoreMode() { return (S && S.meta && S.meta.scoreMode === 'score') ? 'score' : 'rank'; }
+  function isRankMode() { return scoreMode() === 'rank'; }
+  function scoreWord(mode) { return (mode || scoreMode()) === 'score' ? '점수' : '등수'; }
+  function scoreWordRo(mode) { return (mode || scoreMode()) === 'score' ? '점수로' : '등수로'; }
+  function hasScoreVal(s) { return !!(s && s.score != null && s.score !== '' && isFinite(Number(s.score))); }
+  // 등수 모드: 한 성별(남·여·미정) 안에서 등수(작은 숫자가 위)를 0~1 강도로 바꿔요. 1등=1, 꼴등=0.
+  function rankStrengthMap(list) {
+    var out = {}, groups = { '남': [], '여': [], '': [] };
+    (list || []).forEach(function (s) {
+      if (!hasScoreVal(s)) return;
+      groups[(s.gender === '남' || s.gender === '여') ? s.gender : ''].push(s);
+    });
+    Object.keys(groups).forEach(function (g) {
+      var arr = groups[g].slice().sort(function (a, b) { return Number(a.score) - Number(b.score) || byNumCmp(a, b); });
+      var n = arr.length; if (!n) return;
+      var i = 0;
+      while (i < n) {
+        var j = i;
+        while (j + 1 < n && Number(arr[j + 1].score) === Number(arr[i].score)) j++;
+        var pos = (i + j) / 2;
+        var str = n > 1 ? 1 - pos / (n - 1) : 1;
+        for (var k = i; k <= j; k++) out[arr[k].id] = str;
+        i = j + 1;
+      }
+    });
+    return out;
+  }
+  // 점수(큰 수=상위) ↔ 등수(작은 수=상위)를 같은 성별 안에서 순서를 지키며 바꿔요.
+  function convertStudentScores(list, fromMode, toMode) {
+    if (!list || !list.length || fromMode === toMode) return 0;
+    var groups = { '남': [], '여': [], '': [] }, count = 0;
+    list.forEach(function (s) {
+      if (!hasScoreVal(s)) return;
+      groups[(s.gender === '남' || s.gender === '여') ? s.gender : ''].push(s);
+    });
+    Object.keys(groups).forEach(function (g) {
+      var arr = groups[g]; var n = arr.length; if (!n) return;
+      if (fromMode === 'score' && toMode === 'rank') {
+        arr.sort(function (a, b) { return Number(b.score) - Number(a.score) || byNumCmp(a, b); });
+        var prev = null, prevRank = 0;
+        arr.forEach(function (s, i) {
+          var v = Number(s.score);
+          var r = (prev !== null && v === prev) ? prevRank : (i + 1);
+          s.score = r; prev = v; prevRank = r; count++;
+        });
+      } else if (fromMode === 'rank' && toMode === 'score') {
+        arr.sort(function (a, b) { return Number(a.score) - Number(b.score) || byNumCmp(a, b); });
+        var prevR = null, prevScore = 0;
+        arr.forEach(function (s, i) {
+          var r = Number(s.score);
+          var sc = (prevR !== null && r === prevR) ? prevScore : (n - i);
+          s.score = sc; prevR = r; prevScore = sc; count++;
+        });
+      }
+    });
+    return count;
+  }
+  function backupScoreMode(data) {
+    var st = data && data.state ? data.state : {};
+    var m = st.meta ? st.meta.scoreMode : '';
+    if (m !== 'rank' && m !== 'score') m = data ? data.scoreMode : '';
+    return m === 'rank' ? 'rank' : 'score';   // 기준이 없는 예전 백업은 점수(큰 수=상위) 기준이에요.
+  }
   function onRules() {
     var ids = {};
     S.students.forEach(function (s) { ids[s.id] = true; });
@@ -438,7 +505,7 @@
       '<div class="c-name"><input class="in name" data-field="name" value="' + esc(s.name) + '" placeholder="이름" aria-label="이름"></div>' +
       '<div class="c-sex"><button class="sex-btn ' + (s.gender === '여' ? 'girl' : s.gender === '남' ? 'boy' : '') + '" data-act="toggle-gender" data-id="' + esc(s.id) + '" aria-label="성별 바꾸기">' + (s.gender || '?') + '</button></div>' +
       '<div class="c-cls"><input class="in cls" data-field="fromClass" type="number" min="1" max="15" inputmode="numeric" value="' + esc(s.fromClass) + '" aria-label="올해 반"></div>' +
-      '<div class="c-score"><input class="in score" data-field="score" type="number" step="0.1" inputmode="decimal" value="' + (s.score == null ? '' : esc(s.score)) + '" placeholder="—" aria-label="성적"></div>' +
+      '<div class="c-score"><input class="in score" data-field="score" type="number" step="0.1" inputmode="decimal" value="' + (s.score == null ? '' : esc(s.score)) + '" placeholder="' + (isRankMode() ? '1등' : '—') + '" aria-label="' + scoreWord() + '"></div>' +
       '<div class="c-traits" data-act="open-trait-pop" data-id="' + esc(s.id) + '">' +
         (chips || '<span class="trait-empty">특성 +</span>') +
         '<button class="trait-add" data-act="open-trait-pop" data-id="' + esc(s.id) + '" aria-label="특성 고르기">＋</button>' +
@@ -448,9 +515,24 @@
       '<div class="c-del"><button class="del-btn" data-act="remove-student" data-id="' + esc(s.id) + '" title="학생 빼기" aria-label="학생 빼기">✕</button></div>' +
       '</div>';
   }
+  function renderScoreModeUi() {
+    var rank = isRankMode();
+    var hd = $('#rosterScoreHead');
+    if (hd) {
+      hd.textContent = rank ? '등수' : '성적';
+      hd.title = rank ? '남학생끼리 1,2,3… · 여학생끼리 1,2,3… 따로 매겨요 (작은 숫자가 상위)' : '큰 숫자가 상위예요';
+    }
+    var hint = $('#rankHint'); if (hint) hint.hidden = !rank;
+    $$('#scoreModeCtl button[data-mode]').forEach(function (b) {
+      var on = b.dataset.mode === scoreMode();
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
   function renderRoster() {
     var addCls = $('#addClass');
     if (addCls && document.activeElement !== addCls) addCls.value = (S.ui.addClass != null ? S.ui.addClass : 5);
+    renderScoreModeUi();
     var dup = renderRosterFiltersAndCounts();
     var list = S.students.filter(function (s) { return S.ui.filter === 'all' || String(s.fromClass) === String(S.ui.filter); })
       .slice().sort(byNumCmp);
@@ -602,7 +684,7 @@
   }
 
   /* ── 명단 붙여넣기 파서 ── */
-  var GENDER_MAP = { '남': '남', '남자': '남', '남아': '남', 'm': '남', 'male': '남', 'boy': '남', '여': '여', '여자': '여', '여아': '여', 'f': '여', 'female': '여', 'girl': '여' };
+  var GENDER_MAP = { '남': '남', '남자': '남', '남아': '남', '남학생': '남', 'm': '남', 'male': '남', 'boy': '남', '여': '여', '여자': '여', '여아': '여', '여학생': '여', 'f': '여', 'female': '여', 'girl': '여' };
 
   function parseRosterLine(raw, defaultClass) {
     var line = String(raw == null ? '' : raw).replace(/\u00a0/g, ' ').trim();
@@ -665,7 +747,24 @@
   }
 
   /* ── 성적 붙여넣기 파서 · 매칭 ── */
-  var SCORE_TOKEN_RE = /^(\d+(?:\.\d+)?|\.\d+)\s*(?:점|%)?$/;
+  var SCORE_TOKEN_RE = /^(\d+(?:\.\d+)?|\.\d+)\s*(?:점|%|등)?$/;
+  var SCORE_HEADER_WORDS = { '번호': 1, '이름': 1, '성별': 1, '반': 1, '등수': 1, '순위': 1, '석차': 1, '점수': 1, '성적': 1, '남자': 1, '여자': 1, '남학생': 1, '여학생': 1, '남자등수': 1, '여자등수': 1, '남등수': 1, '여등수': 1, '남학생등수': 1, '여학생등수': 1, '비고': 1 };
+  // '남자등수' · '여학생 등수'처럼 성별 목록 제목인 줄 → 그 아래 줄은 그 성별로 봐요.
+  function scoreSectionGender(raw) {
+    var s = String(raw || '').replace(/\s+/g, '').replace(/[:：\-–—()\[\]（）]/g, '');
+    if (/^(남|남자|남학생|남학생들|남아)(등수|순위|석차|성적|점수)?$/.test(s)) return '남';
+    if (/^(여|여자|여학생|여학생들|여아)(등수|순위|석차|성적|점수)?$/.test(s)) return '여';
+    return '';
+  }
+  // '번호 이름 성별 등수' 같은 표 머리글 줄은 건너뛰어요.
+  function isScoreHeaderLine(raw) {
+    var toks = String(raw || '').replace(/[,\uFF0C()\[\]（）]/g, ' ').split(/\s+/).filter(Boolean);
+    if (toks.length < 2) return false;
+    for (var i = 0; i < toks.length; i++) {
+      if (!SCORE_HEADER_WORDS[toks[i]]) return false;
+    }
+    return true;
+  }
   function scoreNumEq(a, b) {
     var sa = String(a == null ? '' : a).trim(), sb = String(b == null ? '' : b).trim();
     if (sa === '' || sb === '') return false;
@@ -685,7 +784,7 @@
       if (GENDER_MAP[tok.toLowerCase()]) { if (!gender) gender = GENDER_MAP[tok.toLowerCase()]; continue; }
       if (SCORE_TOKEN_RE.test(tok)) {
         var mv = tok.match(SCORE_TOKEN_RE);
-        nums.push({ raw: tok, val: Number(mv[1]), decimal: mv[1].indexOf('.') >= 0, unit: /점\s*$/.test(tok) ? '점' : /%\s*$/.test(tok) ? '%' : '' });
+        nums.push({ raw: tok, val: Number(mv[1]), decimal: mv[1].indexOf('.') >= 0, unit: /점\s*$/.test(tok) ? '점' : /%\s*$/.test(tok) ? '%' : /등\s*$/.test(tok) ? '등' : '' });
         continue;
       }
       if (/\d/.test(tok)) { bad.push(tok); continue; }
@@ -693,10 +792,10 @@
     }
     var name = nameParts.join(' ').trim();
     var base = { line: line, name: name, gender: gender };
-    if (bad.length) return Object.assign(base, { error: '점수 형식 오류 (' + bad[0] + ')' });
+    if (bad.length) return Object.assign(base, { error: scoreWord() + ' 형식 오류 (' + bad[0] + ')' });
     if (!nums.length) {
-      if (name || numLabel != null) return Object.assign(base, { error: '점수 없음' });
-      return Object.assign(base, { error: '이름·번호·점수가 없어요' });
+      if (name || numLabel != null) return Object.assign(base, { error: scoreWord() + ' 없음' });
+      return Object.assign(base, { error: '이름·번호·' + scoreWord() + '이 없어요' });
     }
     if (numLabel != null) {
       if (nums.length > 1) return Object.assign(base, { error: '숫자가 너무 많아요' });
@@ -745,25 +844,40 @@
   }
   function parseScoreText(text, clsSel) {
     var lines = String(text || '').replace(/\r/g, '').split('\n');
-    var pool = S.students.filter(function (s) { return clsSel === 'all' || String(s.fromClass) === String(clsSel); });
+    var basePool = S.students.filter(function (s) { return clsSel === 'all' || String(s.fromClass) === String(clsSel); });
     var out = { total: 0, matched: [], notFound: [], ambiguous: [], badScore: [], duplicates: [] };
     var bySid = {};
+    var sectionGender = '';
     lines.forEach(function (ln, idx) {
+      var rawLine = ln.replace(/\u00a0/g, ' ').trim();
+      if (!rawLine) return;
+      var sec = scoreSectionGender(rawLine);
+      if (sec) { sectionGender = sec; return; }
+      if (isScoreHeaderLine(rawLine)) return;
       var p = parseScoreLine(ln);
       if (!p) return;
       out.total++;
       var lineNo = idx + 1;
       if (p.error) { out.badScore.push({ line: p.line, lineNo: lineNo, why: p.error }); return; }
       var nk = normNameKey(p.name), num = p.number != null ? String(p.number) : '';
+      var gHint = p.gender || sectionGender;
       var hits;
       if (nk) {
-        hits = pool.filter(function (s) { return normNameKey(s.name) === nk; });
+        hits = basePool.filter(function (s) { return normNameKey(s.name) === nk; });
         if (hits.length > 1 && num !== '') {
           var narrowed = hits.filter(function (s) { return scoreNumEq(s.num, num); });
           if (narrowed.length === 1) hits = narrowed;
         }
+        if (hits.length > 1 && gHint) {
+          var byG = hits.filter(function (s) { return s.gender === gHint; });
+          if (byG.length === 1) hits = byG;
+        }
         if (hits.length === 0) { out.notFound.push({ line: p.line, lineNo: lineNo, why: '이름 「' + p.name + '」 학생을 찾지 못했어요' }); return; }
         if (hits.length > 1) { out.ambiguous.push({ line: p.line, lineNo: lineNo, why: '같은 이름 「' + p.name + '」이 ' + hits.length + '명이에요' }); return; }
+        if (gHint && hits[0].gender && hits[0].gender !== gHint) {
+          out.notFound.push({ line: p.line, lineNo: lineNo, why: '성별 불일치 — ' + studentLabel(hits[0]) + '은(는) ' + hits[0].gender + '학생이에요 (붙여넣기 ' + gHint + ')' });
+          return;
+        }
         if (num !== '' && !scoreNumEq(hits[0].num, num)) {
           out.notFound.push({ line: p.line, lineNo: lineNo, why: '번호·이름 불일치 — ' + studentLabel(hits[0]) + ' (붙여넣기 번호 ' + num + ')' });
           return;
@@ -772,9 +886,10 @@
         return;
       }
       if (num !== '') {
+        var pool = gHint ? basePool.filter(function (s) { return s.gender === gHint; }) : basePool;
         hits = pool.filter(function (s) { return scoreNumEq(s.num, num); });
         if (hits.length === 1) { addScoreMatch(hits[0], p, ln, lineNo, out, bySid); return; }
-        if (hits.length === 0) { out.notFound.push({ line: p.line, lineNo: lineNo, why: (clsSel === 'all' ? '' : clsSel + '반에 ') + num + '번 학생이 없어요' }); return; }
+        if (hits.length === 0) { out.notFound.push({ line: p.line, lineNo: lineNo, why: (clsSel === 'all' ? '' : clsSel + '반에 ') + (gHint ? gHint + '학생 ' : '') + num + '번 학생이 없어요' }); return; }
         out.ambiguous.push({ line: p.line, lineNo: lineNo, why: num + '번이 ' + hits.length + '명이에요 — 기준 반을 골라 주세요' });
         return;
       }
@@ -846,7 +961,9 @@
     if (!window.XLSX) { toast('엑셀 라이브러리를 불러오지 못했어요', 'err'); return; }
     var sc = clamp(parseInt(S.settings.classCount, 10) || 1, 1, 15);
     var traits = activeTraits();
-    var header = ['번호', '이름', '성별', '성적'].concat(traits.map(function (t) { return t.icon + t.name; }), ['분리대상', '동반대상', '비고']);
+    var rankOn = isRankMode();
+    var scoreHead = rankOn ? '등수' : '성적';
+    var header = ['번호', '이름', '성별', scoreHead].concat(traits.map(function (t) { return t.icon + t.name; }), ['분리대상', '동반대상', '비고']);
     var nCol = header.length;
     var wb = XLSX.utils.book_new();
 
@@ -879,9 +996,13 @@
     var guide = [
       ['번호', '숫자만 입력 (비워 둬도 됩니다)', '1'],
       ['이름', '학생 이름 (필수 — 이름이 비어 있는 줄은 건너뜁니다)', '홍길동'],
-      ['성별', '남 또는 여', '남'],
-      ['성적', '숫자 점수 (큰 숫자가 상위권, 비워 둬도 됩니다)', '85']
+      ['성별', '남 또는 여', '남']
     ];
+    if (rankOn) {
+      guide.push(['등수', '남학생끼리 1, 2, 3… / 여학생끼리 1, 2, 3… 따로 1등부터 입력 (작은 숫자가 상위 · 비워 둬도 됩니다)', '1']);
+    } else {
+      guide.push(['성적', '숫자 점수 (큰 숫자가 상위권, 비워 둬도 됩니다)', '85']);
+    }
     traits.forEach(function (t) {
       if (t.useGrades) guide.push([t.icon + t.name, '1, 2, 3 입력 (숫자가 클수록 무거움)', '2']);
       else guide.push([t.icon + t.name, 'O, 1, 있음 입력 (비워 두면 해당 없음)', 'O']);
@@ -899,7 +1020,12 @@
     g.push(blankRow());
     addMerged(g.length, '▶ 입력 예시 (실제 명단은 1반, 2반… 시트에 넣어 주세요)', 0, nCol - 1);
     g.push(header.slice());
-    var exRows = [
+    var exRows = rankOn ? [
+      { num: 1, name: '이하늘', gender: '남', score: 1, sep: '박서준, 2반 윤하람', pair: '', note: '' },
+      { num: 2, name: '박서준', gender: '남', score: 2, sep: '', pair: '', note: '' },
+      { num: 3, name: '김다은', gender: '여', score: 1, sep: '', pair: '최유진, 2-5', note: '' },
+      { num: 4, name: '최유진', gender: '여', score: 2, sep: '', pair: '', note: '전출예정' }
+    ] : [
       { num: 1, name: '이하늘', gender: '남', score: 92, sep: '박서준, 2반 윤하람', pair: '', note: '' },
       { num: 2, name: '박서준', gender: '남', score: 71, sep: '', pair: '', note: '' },
       { num: 3, name: '김다은', gender: '여', score: 84, sep: '', pair: '최유진, 2-5', note: '' },
@@ -988,14 +1114,18 @@
       }
       if (hi < 0) return;
       var header = (rows[hi] || []).map(function (c) { return String(c == null ? '' : c).replace(/\s+/g, ''); });
-      var cols = { num: -1, name: -1, gender: -1, score: -1, sep: -1, pair: -1, note: -1 };
+      var cols = { num: -1, name: -1, gender: -1, score: -1, rank: -1, rankM: -1, rankF: -1, sep: -1, pair: -1, note: -1 };
       var traitCols = [];
       header.forEach(function (h, ci) {
         if (!h) return;
+        var hk = h.replace(/[()\[\]·\/\-]/g, '');
         if (cols.name < 0 && h === '이름') cols.name = ci;
         else if (cols.num < 0 && h === '번호') cols.num = ci;
         else if (cols.gender < 0 && (h === '성별' || h === '성별(남/여)')) cols.gender = ci;
-        else if (cols.score < 0 && (h === '성적' || h === '성적(점수)' || h === '점수')) cols.score = ci;
+        else if (cols.rankM < 0 && /^(남자등수|남등수|남학생등수|등수남|남자순위)$/.test(hk)) cols.rankM = ci;
+        else if (cols.rankF < 0 && /^(여자등수|여등수|여학생등수|등수여|여자순위)$/.test(hk)) cols.rankF = ci;
+        else if (cols.rank < 0 && /^(등수|순위|석차|등수남여|남여등수|등수남여각각)$/.test(hk)) cols.rank = ci;
+        else if (cols.score < 0 && (h === '성적' || h === '성적(점수)' || h === '점수' || hk === '성적점수')) cols.score = ci;
         else if (cols.sep < 0 && h.indexOf('분리') === 0) cols.sep = ci;
         else if (cols.pair < 0 && h.indexOf('동반') === 0) cols.pair = ci;
         else if (cols.note < 0 && h === '비고') cols.note = ci;
@@ -1006,6 +1136,8 @@
         }
       });
       if (cols.name < 0) return;
+      // 이 시트의 숫자가 등수 기준인지 점수 기준인지 — 머리글(등수 / 남자등수·여자등수 / 성적·점수)을 보고 정해요.
+      var sheetMode = (cols.rank >= 0 || cols.rankM >= 0 || cols.rankF >= 0) ? 'rank' : (cols.score >= 0 ? 'score' : '');
       var sheetCls = parseInt(sheetName.replace(/[^\d]/g, ''), 10);
       if (!isFinite(sheetCls) || sheetCls < 1) sheetCls = clamp(parseInt(S.ui.addClass, 10) || 1, 1, 15);
       var made = 0;
@@ -1019,7 +1151,14 @@
         if (/^\d+(\.0+)?$/.test(num)) num = String(parseInt(num, 10));
         var gRaw = cols.gender >= 0 ? String(row[cols.gender] == null ? '' : row[cols.gender]).trim().toLowerCase() : '';
         var gender = GENDER_MAP[gRaw] || '';
-        var scRaw = cols.score >= 0 ? row[cols.score] : '';
+        // 등수-남·등수-여 칸이 따로 있으면 그 학생 성별의 칸을 쓰고, 없으면 한 개짜리 등수·성적 칸을 써요.
+        var scRaw = '';
+        if (gender === '남' && cols.rankM >= 0) scRaw = row[cols.rankM];
+        else if (gender === '여' && cols.rankF >= 0) scRaw = row[cols.rankF];
+        else if (cols.rank >= 0) scRaw = row[cols.rank];
+        else if (cols.score >= 0) scRaw = row[cols.score];
+        else if (cols.rankM >= 0) scRaw = row[cols.rankM];
+        else if (cols.rankF >= 0) scRaw = row[cols.rankF];
         var score = (scRaw === '' || scRaw == null || !isFinite(Number(scRaw))) ? null : Number(scRaw);
         var tr = {};
         traitCols.forEach(function (tc) {
@@ -1037,6 +1176,7 @@
           id: uid('s'), num: num, name: name, gender: gender, fromClass: sheetCls, score: score, traits: tr,
           note: note, transfer: /전출/.test(note)
         });
+        if (sheetMode) stu._srcMode = sheetMode;
         stu._sepTokens = cols.sep >= 0 ? splitTokens(row[cols.sep]) : [];
         stu._pairTokens = cols.pair >= 0 ? splitTokens(row[cols.pair]) : [];
         sheetStudents.push(stu); imported.push(stu); made++;
@@ -1079,6 +1219,13 @@
     }).catch(function (e) { console.warn(e); toast('엑셀 파일을 읽지 못했어요.', 'err'); });
   }
 
+  function convertParsedScores(students, cur) {
+    var groups = {};
+    students.forEach(function (s) { if (s._srcMode && s._srcMode !== cur) (groups[s._srcMode] = groups[s._srcMode] || []).push(s); });
+    var n = 0;
+    Object.keys(groups).forEach(function (m) { n += convertStudentScores(groups[m], m, cur); });
+    return n;
+  }
   function applyImport(mode) {
     var parsed = modalState && modalState.parsed; if (!parsed) return;
     if (mode === 'replace') {
@@ -1088,12 +1235,31 @@
       Object.keys(photos).forEach(function (k) { idbDel('photos', k).catch(function () {}); });
       photos = {};
     }
+    // 서식의 숫자 기준(등수/점수)이 지금 앱과 다를 때 — 적혀 있는 학생이 없으면 서식 기준을 따라가고, 있으면 가져오는 숫자를 지금 기준에 맞춰 바꿔요.
+    var srcModes = {};
+    parsed.students.forEach(function (s) { if (s._srcMode) srcModes[s._srcMode] = true; });
+    var ml = Object.keys(srcModes);
+    var cur = scoreMode();
+    var note = '';
+    if (ml.length === 1 && ml[0] !== cur) {
+      if (!S.students.some(hasScoreVal)) {
+        S.meta.scoreMode = ml[0];
+        note = ' · ' + scoreWord(ml[0]) + ' 기준으로 맞춤';
+      } else {
+        var nConv = convertParsedScores(parsed.students, cur);
+        if (nConv) note = ' · ' + scoreWord(ml[0]) + ' → ' + scoreWordRo(cur) + ' 바꿈 ' + nConv + '명';
+      }
+    } else if (ml.length > 1) {
+      var nConv2 = convertParsedScores(parsed.students, cur);
+      if (nConv2) note = ' · ' + scoreWord(cur) + ' 기준에 맞춰 바꿈 ' + nConv2 + '명';
+    }
+    parsed.students.forEach(function (s) { delete s._srcMode; });
     parsed.students.forEach(function (s) { S.students.push(s); });
     parsed.rules.forEach(function (r) { S.rules.push(r); });
     S.ui.filter = 'all';
     closeModal();
     saveNow(); renderRoster(); updateTabBadges();
-    toast('학생 ' + parsed.students.length + '명' + (parsed.rules.length ? ' · 규칙 ' + parsed.rules.length + '건' : '') + '을 불러왔어요', 'ok');
+    toast('학생 ' + parsed.students.length + '명' + (parsed.rules.length ? ' · 규칙 ' + parsed.rules.length + '건' : '') + '을 불러왔어요' + note, 'ok');
   }
 
   /* ─────────── ② 설정 ─────────── */
@@ -1318,8 +1484,10 @@
     var names = classNames();
     var active = activeStudents();
     var traits = S.settings.traits.filter(function (t) { return t.active; });
+    var rankOn = isRankMode();
+    var strMap = rankOn ? rankStrengthMap(active) : null;
     var cls = [];
-    for (var i = 0; i < K; i++) cls.push({ idx: i, name: names[i], students: [], count: 0, male: 0, female: 0, unknown: 0, burden: 0, traitCounts: {} });
+    for (var i = 0; i < K; i++) cls.push({ idx: i, name: names[i], students: [], count: 0, male: 0, female: 0, unknown: 0, burden: 0, traitCounts: {}, rankM: 0, rankF: 0, strM: 0, strF: 0 });
     var unplaced = [], placedIds = {};
     active.forEach(function (s) {
       var ci = byIdMap ? byIdMap[s.id] : undefined;
@@ -1327,16 +1495,26 @@
       var c = cls[ci]; c.students.push(s); c.count++; placedIds[s.id] = ci;
       if (s.gender === '남') c.male++; else if (s.gender === '여') c.female++; else c.unknown++;
       c.burden += studentBurden(s);
+      if (strMap && hasScoreVal(s)) {
+        if (s.gender === '남') { c.rankM += Number(s.score); c.strM += (strMap[s.id] || 0); }
+        else if (s.gender === '여') { c.rankF += Number(s.score); c.strF += (strMap[s.id] || 0); }
+      }
       traits.forEach(function (t) { if (s.traits && s.traits[t.id]) c.traitCounts[t.id] = (c.traitCounts[t.id] || 0) + 1; });
     });
-    cls.forEach(function (c) { c.burden = round1(c.burden); });
+    cls.forEach(function (c) { c.burden = round1(c.burden); c.strM = Math.round(c.strM * 100) / 100; c.strF = Math.round(c.strF * 100) / 100; });
     function diff(arr) { if (!arr.length) return 0; return round1(Math.max.apply(null, arr) - Math.min.apply(null, arr)); }
+    function diff2(arr) { if (!arr.length) return 0; return Math.round((Math.max.apply(null, arr) - Math.min.apply(null, arr)) * 100) / 100; }
     var diffs = {
       count: diff(cls.map(function (c) { return c.count; })),
       male: diff(cls.map(function (c) { return c.male; })),
       female: diff(cls.map(function (c) { return c.female; })),
       burden: diff(cls.map(function (c) { return c.burden; }))
     };
+    var rankDiffs = { m: null, f: null };
+    if (rankOn) {
+      if (active.some(function (s) { return s.gender === '남' && hasScoreVal(s); })) rankDiffs.m = diff2(cls.map(function (c) { return c.strM; }));
+      if (active.some(function (s) { return s.gender === '여' && hasScoreVal(s); })) rankDiffs.f = diff2(cls.map(function (c) { return c.strF; }));
+    }
     var activeIds = {}; active.forEach(function (s) { activeIds[s.id] = true; });
     var rules = onRules().filter(function (r) { return activeIds[r.a] && activeIds[r.b]; });
     var violations = [];
@@ -1351,7 +1529,7 @@
     var totals = { count: active.length - unplaced.length, male: 0, female: 0, burden: 0 };
     cls.forEach(function (c) { totals.male += c.male; totals.female += c.female; totals.burden += c.burden; });
     totals.burden = round1(totals.burden);
-    return { K: K, names: names, cls: cls, diffs: diffs, violations: violations, unplaced: unplaced, rules: rules, traits: traits, totals: totals, ok: violations.length === 0 };
+    return { K: K, names: names, cls: cls, diffs: diffs, rankOn: rankOn, rankDiffs: rankDiffs, hasRank: (rankDiffs.m !== null || rankDiffs.f !== null), violations: violations, unplaced: unplaced, rules: rules, traits: traits, totals: totals, ok: violations.length === 0 };
   }
   function ruleResultRows(stats) {
     var rows = [];
@@ -1373,6 +1551,8 @@
     var active = activeStudents();
     var K = S.settings.targetClassCount;
     var traitsBal = S.settings.traits.filter(function (t) { return t.active && t.balance; });
+    var rankOn = isRankMode();
+    var strMap = rankOn ? rankStrengthMap(active) : null;
     var activeIds = {}; active.forEach(function (s) { activeIds[s.id] = true; });
     var rules = onRules().filter(function (r) { return activeIds[r.a] && activeIds[r.b]; });
     var parent = {};
@@ -1391,6 +1571,8 @@
         idx: idx, members: members, count: members.length,
         male: members.filter(function (s) { return s.gender === '남'; }).length,
         female: members.filter(function (s) { return s.gender === '여'; }).length,
+        strM: strMap ? members.reduce(function (sum, s) { return sum + ((s.gender === '남') ? (strMap[s.id] || 0) : 0); }, 0) : 0,
+        strF: strMap ? members.reduce(function (sum, s) { return sum + ((s.gender === '여') ? (strMap[s.id] || 0) : 0); }, 0) : 0,
         traitW: traitW,
         burden: members.reduce(function (sum, s) { return sum + studentBurden(s); }, 0)
       };
@@ -1406,15 +1588,19 @@
       var key = ia < ib ? ia + '-' + ib : ib + '-' + ia;
       if (seen[key]) return; seen[key] = true; sepEdges.push([ia, ib]);
     });
-    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules };
+    // 등수 모드에서만 남학생·여학생의 등수 강도 합을 반별로 고르게 맞춰요 (점수 모드는 기존 그대로).
+    var useRank = !!(rankOn && strMap && active.some(function (s) { return hasScoreVal(s) && (s.gender === '남' || s.gender === '여'); }));
+    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules, useRank: useRank, rankW: 70 };
   }
   function evalProblemCost(assign, prob) {
     var K = prob.K, nA = prob.atoms.length, T = prob.traitsBal.length;
     var count = new Array(K).fill(0), male = new Array(K).fill(0), female = new Array(K).fill(0), burden = new Array(K).fill(0);
+    var sm = prob.useRank ? new Array(K).fill(0) : null, sf = prob.useRank ? new Array(K).fill(0) : null;
     var tw = []; for (var t = 0; t < T; t++) tw.push(new Array(K).fill(0));
     for (var i = 0; i < nA; i++) {
       var a = prob.atoms[i], c = assign[i];
       count[c] += a.count; male[c] += a.male; female[c] += a.female; burden[c] += a.burden;
+      if (prob.useRank) { sm[c] += a.strM; sf[c] += a.strF; }
       for (var tt = 0; tt < T; tt++) tw[tt][c] += a.traitW[tt];
     }
     var viol = prob.hardConflicts;
@@ -1428,6 +1614,7 @@
     var cost = viol * 1e7;
     cost += 12 * variance(count) + 8 * variance(male) + 8 * variance(female) + 2.5 * variance(burden);
     for (var t2 = 0; t2 < T; t2++) cost += 3 * variance(tw[t2]);
+    if (prob.useRank) cost += prob.rankW * (variance(sm) + variance(sf));
     return cost;
   }
   function optimizeBalanced(prob, seed) {
@@ -1504,11 +1691,16 @@
       if (!forward) arr.reverse();
       return arr;
     }
+    var rankOn = isRankMode();
     keyList.forEach(function (key) {
       var list = groupsMap[key].slice().sort(function (a, b) {
-        var sa = (a.score == null || a.score === '') ? -Infinity : Number(a.score);
-        var sb = (b.score == null || b.score === '') ? -Infinity : Number(b.score);
-        if (sb !== sa) return sb - sa;
+        var sa = (a.score == null || a.score === '') ? null : Number(a.score);
+        var sb = (b.score == null || b.score === '') ? null : Number(b.score);
+        if (sa !== sb) {
+          if (sa === null) return 1;
+          if (sb === null) return -1;
+          return rankOn ? (sa - sb) : (sb - sa);   // 등수: 작은 숫자가 위 / 점수: 큰 숫자가 위
+        }
         return byNumCmp(a, b);
       });
       // ㄹ자(한 줄에 K명씩 갔다가 되돌아오는 뱀 모양): 한 줄 = 반마다 1명씩 → 반별 인원이 고르게 유지
@@ -1544,6 +1736,7 @@
     var K = prob.K, active = prob.active, rules = prob.rules;
     if (!active.length) return;
     var idMap = {}; active.forEach(function (s) { idMap[s.id] = s; });
+    var strMap = prob.useRank ? rankStrengthMap(active) : null;
     function violList(assign) {
       var out = [];
       for (var i = 0; i < rules.length; i++) {
@@ -1591,10 +1784,16 @@
               var vv = violCount(cand);
               if (vv > curV) continue;
               var sm = idMap[mover], sy = y;
-              var diff = (sm.score != null && sm.score !== '' && sy.score != null && sy.score !== '') ? Math.abs(Number(sm.score) - Number(sy.score)) : 3;
+              var dScore;
+              if (strMap) {
+                dScore = Math.abs((strMap[sm.id] || 0) - (strMap[sy.id] || 0)) * 2;
+              } else {
+                var diff = (sm.score != null && sm.score !== '' && sy.score != null && sy.score !== '') ? Math.abs(Number(sm.score) - Number(sy.score)) : 3;
+                dScore = diff * 0.05;
+              }
               var genderPen = (sm.gender && sy.gender && sm.gender !== sy.gender) ? 2 : 0;
               var classPen = (String(sm.fromClass) !== String(sy.fromClass)) ? 0.4 : 0;
-              var d = diff * 0.05 + genderPen + classPen + (vv < curV ? 0 : 5);
+              var d = dScore + genderPen + classPen + (vv < curV ? 0 : 5);
               if (!bestSwap || vv < bestSwap.vv || (vv === bestSwap.vv && d < bestSwap.d)) bestSwap = { cand: cand, vv: vv, d: d };
             }
           }
@@ -1620,12 +1819,14 @@
     var Kc = K;
     function scoreOf(asg) {
       var count = new Array(Kc).fill(0), male = new Array(Kc).fill(0), female = new Array(Kc).fill(0), burden = new Array(Kc).fill(0);
+      var sm3 = strMap ? new Array(Kc).fill(0) : null, sf3 = strMap ? new Array(Kc).fill(0) : null;
       active.forEach(function (s) {
         var c = asg[s.id]; count[c]++; if (s.gender === '남') male[c]++; else if (s.gender === '여') female[c]++;
         burden[c] += studentBurden(s);
+        if (strMap && hasScoreVal(s)) { if (s.gender === '남') sm3[c] += (strMap[s.id] || 0); else if (s.gender === '여') sf3[c] += (strMap[s.id] || 0); }
       });
       function va(arr) { var m = 0, ss = 0; for (var i = 0; i < arr.length; i++) m += arr[i]; m /= arr.length; for (var j = 0; j < arr.length; j++) ss += (arr[j] - m) * (arr[j] - m); return ss; }
-      return 10 * va(count) + 8 * va(male) + 8 * va(female) + 2 * va(burden);
+      return 10 * va(count) + 8 * va(male) + 8 * va(female) + 2 * va(burden) + (strMap ? prob.rankW * (va(sm3) + va(sf3)) : 0);
     }
     var curS = scoreOf(assign), curViol = violCount(assign);
     for (var t2 = 0; t2 < 450; t2++) {
@@ -1788,7 +1989,14 @@
     stats.cls.forEach(function (c) { c.sorted = sortStudents(c.students, order); });
 
     // 배너
-    var statsLine = '<span class="b-stats">인원 ' + stats.diffs.count + '차 · 남 ' + stats.diffs.male + '차 · 여 ' + stats.diffs.female + '차 · 부담 ' + stats.diffs.burden + '차</span>';
+    var rankStat = '';
+    if (stats.hasRank) {
+      var rbits = [];
+      if (stats.rankDiffs.m !== null) rbits.push('남 ' + stats.rankDiffs.m + '차');
+      if (stats.rankDiffs.f !== null) rbits.push('여 ' + stats.rankDiffs.f + '차');
+      rankStat = ' · <span class="b-rank">등수 ' + rbits.join(' · ') + '</span>';
+    }
+    var statsLine = '<span class="b-stats">인원 ' + stats.diffs.count + '차 · 남 ' + stats.diffs.male + '차 · 여 ' + stats.diffs.female + '차 · 부담 ' + stats.diffs.burden + '차' + rankStat + '</span>';
     if (stats.violations.length === 0) {
       banner.className = 'banner';
       banner.innerHTML = '✅ 걸어 둔 조건을 모두 지켰어요' + (stats.rules.length ? '' : ' <span style="font-weight:700;opacity:.85">(걸어 둔 분리·동반 조건은 없어요)</span>') + statsLine;
@@ -1818,7 +2026,8 @@
       return '<div class="cls-col" data-class="' + c.idx + '">' +
         '<div class="cls-head">' +
           '<div class="cls-title"><span class="cls-name">' + esc(c.name) + '</span><span class="cls-count">남 ' + c.male + ' · 여 ' + c.female + ' · 계 ' + c.count + '</span></div>' +
-          '<div class="cls-badges"><span class="badge ' + (gb.ok ? 'ok' : 'warn') + '">' + esc(gb.label) + '</span><span class="badge neutral">부담 ' + c.burden + '</span></div>' +
+          '<div class="cls-badges"><span class="badge ' + (gb.ok ? 'ok' : 'warn') + '">' + esc(gb.label) + '</span><span class="badge neutral">부담 ' + c.burden + '</span>' +
+          (stats.hasRank ? '<span class="badge neutral rank-badge" title="그 반 남학생·여학생의 등수 균형 점수 합 (각 성별 1등=1, 꼴등=0)">등수 남 ' + c.strM.toFixed(1) + ' · 여 ' + c.strF.toFixed(1) + '</span>' : '') + '</div>' +
           (tc ? '<div class="cls-traits">' + tc + '</div>' : '') +
         '</div>' +
         '<div class="cls-drop" data-class="' + c.idx + '">' + (cards || '<div class="drop-hint">여기로 끌어다 놓아 보세요</div>') + '</div>' +
@@ -2065,6 +2274,10 @@
         addStatRow(t.icon + ' ' + t.name, stats.cls.map(function (c) { return c.traitCounts[t.id] || 0; }));
       });
       addStatRow('부담 점수', stats.cls.map(function (c) { return c.burden; }));
+      if (stats.hasRank) {
+        if (stats.rankDiffs.m !== null) addStatRow('남 등수 합', stats.cls.map(function (c) { return c.rankM; }));
+        if (stats.rankDiffs.f !== null) addStatRow('여 등수 합', stats.cls.map(function (c) { return c.rankF; }));
+      }
       statAoa.push([]);
       statAoa.push(['조건 확인']);
       statAoa.push(['구분', '학생 1', '학생 2', '결과']);
@@ -2117,6 +2330,10 @@
       statsRows.push(mkRow(t.icon + ' ' + t.name, stats.cls.map(function (c) { return c.traitCounts[t.id] || 0; })));
     });
     statsRows.push(mkRow('부담', stats.cls.map(function (c) { return c.burden; })));
+    if (stats.hasRank) {
+      if (stats.rankDiffs.m !== null) statsRows.push(mkRow('남 등수 합', stats.cls.map(function (c) { return c.rankM; })));
+      if (stats.rankDiffs.f !== null) statsRows.push(mkRow('여 등수 합', stats.cls.map(function (c) { return c.rankF; })));
+    }
     var totalM = 0, totalF = 0;
     stats.cls.forEach(function (c) { totalM += c.male; totalF += c.female; });
     var subtitle = todayYMD() + ' · 총 ' + stats.totals.count + '명 (남 ' + totalM + ' · 여 ' + totalF + ') · 인원 ' + stats.diffs.count + '차 · 남 ' + stats.diffs.male + '차 · 여 ' + stats.diffs.female + '차 · 부담 ' + stats.diffs.burden + '차';
@@ -2247,15 +2464,15 @@
   function backupDownload() {
     var st = JSON.parse(JSON.stringify(S));
     delete st.candidates; st.chosenCandidate = -1;
-    var data = { app: 'class-group', version: 1, exportedAt: new Date().toISOString(), state: st, photos: photos };
+    var data = { app: 'class-group', version: 1, exportedAt: new Date().toISOString(), scoreMode: scoreMode(), state: st, photos: photos };
     var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
     downloadBlob(blob, '반편성_백업_' + todayYMD() + '.json');
-    toast('백업 파일을 내려받았어요 (학생 ' + S.students.length + '명 · 사진 ' + Object.keys(photos).length + '장)', 'ok');
+    toast('백업 파일을 내려받았어요 (학생 ' + S.students.length + '명 · 사진 ' + Object.keys(photos).length + '장 · ' + scoreWord() + ' 기준)', 'ok');
   }
   function handleBackupFile(file) {
     file.text().then(function (txt) {
       var data;
-      try { data = JSON.parse(txt); } catch (e) { toast('백업 파일을 읽지 못했어요 (JSON 형식이 아니에요)', 'err'); return; }
+      try { data = JSON.parse(txt); } catch (e) { toast('백업 파일을 읽지 못했어요 (백업 파일 형식이 아니에요)', 'err'); return; }
       if (!data || data.app !== 'class-group' || !data.state) { toast('이 앱의 백업 파일이 아니에요', 'err'); return; }
       modalState = { type: 'backupConfirm', data: data };
       renderModal();
@@ -2267,9 +2484,11 @@
     var ns = (st.students || []).length;
     var nph = d.photos && typeof d.photos === 'object' ? Object.keys(d.photos).length : 0;
     var sset = st.settings || {};
+    var bMode = backupScoreMode(d);
     var body = '<div class="confirm-text">백업 파일에서 학생 <b>' + ns + '명</b> · 사진 <b>' + nph + '장</b> · 규칙 <b>' + ((st.rules || []).length) + '건</b>' +
       ' · 설정 (' + esc(sset.grade || '?') + '→' + esc(sset.targetGrade || '?') + '학년, ' + esc(sset.targetClassCount || '?') + '반)' + (st.placement && st.placement.byId && Object.keys(st.placement.byId).length ? ' · 나눈 결과' : '') + '을 찾았어요.<br><br>' +
       '지금 이 브라우저에 있는 <b>학생 ' + S.students.length + '명 · 사진 ' + Object.keys(photos).length + '장</b>은 지워지고 백업 내용으로 바뀝니다. 불러올까요?<br><br>' +
+      '<span class="hint">이 백업의 성적 기준: <b>' + scoreWord(bMode) + '</b> (' + (bMode === 'rank' ? '1등=상위' : '큰 숫자=상위') + ')' + (bMode !== scoreMode() ? ' — 불러오면 이 앱도 ' + scoreWord(bMode) + ' 기준으로 바뀌어요.' : '') + '</span><br>' +
       '<span class="hint">여러 반 파일을 이어 합치려면 ④ 내보내기의 <b>➕ 다른 반 파일 이어 합치기</b>를 눌러 주세요.</span></div>';
     return modalShellHtml('⬆ 백업 불러오기 (덮어쓰기)', body, '<button class="btn" data-modal-close>취소</button><button class="btn primary" data-act="backup-confirm">⬆ 덮어쓰기</button>', '');
   }
@@ -2277,7 +2496,16 @@
     if (!modalState || modalState.type !== 'backupConfirm') return;
     var curTab = S.ui.tab;
     var data = modalState.data;
-    var ns = normalizeState(data.state);
+    // 예전 백업(state.meta.scoreMode 없음)은 파일의 scoreMode 또는 '점수' 기준 그대로 복원해요.
+    var rawState = data.state;
+    if (rawState && typeof rawState === 'object') {
+      var hasMetaMode = rawState.meta && (rawState.meta.scoreMode === 'rank' || rawState.meta.scoreMode === 'score');
+      if (!hasMetaMode) {
+        var bm = (data.scoreMode === 'rank' || data.scoreMode === 'score') ? data.scoreMode : 'score';
+        rawState = Object.assign({}, rawState, { meta: Object.assign({}, rawState.meta || {}, { scoreMode: bm }) });
+      }
+    }
+    var ns = normalizeState(rawState);
     ns.ui.tab = curTab;
     S = ns;
     var newPhotos = {};
@@ -2376,7 +2604,7 @@
       var seenTraitKeys = {};
       S.settings.traits.forEach(function (t) { seenTraitKeys['id:' + t.id] = true; seenTraitKeys['nm:' + normMergeName(t.name)] = true; });
       read.forEach(function (rd) {
-        var fr = { name: rd.name, ok: false, err: rd.err || '', data: null, students: 0, photos: 0, rules: 0, newTraits: [], placed: 0, plMin: -1, plMax: -1, fileK: 0 };
+        var fr = { name: rd.name, ok: false, err: rd.err || '', data: null, students: 0, photos: 0, rules: 0, newTraits: [], placed: 0, plMin: -1, plMax: -1, fileK: 0, srcMode: '', convCount: 0 };
         if (!fr.err) {
           var data = null;
           try { data = JSON.parse(rd.txt); } catch (e) { fr.err = 'JSON 형식이 아니에요'; }
@@ -2388,6 +2616,9 @@
             var impStudents = st.students.filter(function (x) { return x && typeof x === 'object'; });
             var impPhotos = (data.photos && typeof data.photos === 'object') ? data.photos : {};
             fr.students = impStudents.length;
+            // 파일의 성적 기준(등수/점수)이 지금 앱과 다르면 몇 명을 바꿔야 하는지 미리 알려 줘요.
+            fr.srcMode = backupScoreMode(data);
+            if (fr.srcMode !== scoreMode()) fr.convCount = impStudents.filter(hasScoreVal).length;
             fr.photos = impStudents.filter(function (x) { var p = impPhotos[String(x.id)]; return p && typeof p.data === 'string' && p.data.indexOf('data:image/') === 0; }).length;
             fr.rules = (Array.isArray(st.rules) ? st.rules : []).filter(function (r) { return r && (r.type === 'separate' || r.type === 'pair'); }).length;
             var impTraits = (st.settings && Array.isArray(st.settings.traits)) ? st.settings.traits : [];
@@ -2426,13 +2657,26 @@
   }
   function mergeOneBackup(data, idx, photoJobs, opts) {
     opts = opts || {};
-    var stats = { added: 0, addedIds: [], photos: 0, photoFilled: 0, memoFilled: 0, rules: 0, ruleDup: 0, ruleUnresolved: 0, skipped: 0, traits: [], maxClass: 0, placed: 0, placedSkipped: 0, rawPlaced: 0, fileK: 0, plMin: -1, plMax: -1 };
+    var stats = { added: 0, addedIds: [], photos: 0, photoFilled: 0, memoFilled: 0, rules: 0, ruleDup: 0, ruleUnresolved: 0, skipped: 0, traits: [], maxClass: 0, placed: 0, placedSkipped: 0, rawPlaced: 0, fileK: 0, plMin: -1, plMax: -1, scoreFrom: '', scoreConverted: 0 };
     var st = data.state || {};
     var impStudents = Array.isArray(st.students) ? st.students : [];
     var impRules = Array.isArray(st.rules) ? st.rules : [];
     var impTraits = (st.settings && Array.isArray(st.settings.traits)) ? st.settings.traits : [];
     var impPhotos = (data.photos && typeof data.photos === 'object') ? data.photos : {};
     var impPlMap = mergePlacementMap(st);
+    // 파일의 성적 기준이 지금 앱과 다르면(점수 파일 ↔ 등수 앱) 방향이 뒤집히지 않게 같은 성별 안에서 순서를 지키며 바꿔요.
+    var srcMode = backupScoreMode(data), dstMode = scoreMode();
+    var convMap = null;
+    if (srcMode !== dstMode) {
+      var tmpS = [];
+      impStudents.forEach(function (raw) {
+        if (!raw || typeof raw !== 'object' || !hasScoreVal(raw)) return;
+        tmpS.push({ id: String(raw.id == null ? '' : raw.id), num: raw.num, gender: (raw.gender === '남' || raw.gender === '여') ? raw.gender : '', fromClass: raw.fromClass, score: Number(raw.score) });
+      });
+      convertStudentScores(tmpS, srcMode, dstMode);
+      convMap = {};
+      tmpS.forEach(function (t) { convMap[t.id] = t.score; });
+    }
 
     // 1) 특성: id 또는 이름이 같은 기존 특성에 맞추고(기존 설정은 그대로), 없던 특성만 새로 더해요.
     var traitMap = {};
@@ -2474,6 +2718,7 @@
         if (newTid) trOut[newTid] = clamp(Number(lv) || 1, 1, 3);
       });
       var oldId = String(raw.id == null ? '' : raw.id);
+      var convScore = (convMap && oldId && Object.prototype.hasOwnProperty.call(convMap, oldId)) ? convMap[oldId] : ns0.score;
       var dupId = findMergeDup(idx, ns0);
       var impPh = (oldId && impPhotos[oldId] && typeof impPhotos[oldId].data === 'string' && impPhotos[oldId].data.indexOf('data:image/') === 0) ? impPhotos[oldId] : null;
       var fc = parseInt(ns0.fromClass, 10);
@@ -2497,11 +2742,12 @@
         while (byId(newId)) newId = uid('s');
         var ns = {
           id: newId, num: ns0.num, name: ns0.name, gender: ns0.gender, fromClass: ns0.fromClass,
-          score: ns0.score, traits: trOut, note: ns0.note, transfer: !!ns0.transfer
+          score: convScore, traits: trOut, note: ns0.note, transfer: !!ns0.transfer
         };
         S.students.push(ns);
         mergeIdxAdd(idx, ns);
         if (oldId) idMap[oldId] = newId;
+        if (convMap && hasScoreVal(ns)) { stats.scoreConverted++; stats.scoreFrom = srcMode; }
         if (impPh) {
           var ph1 = { data: impPh.data, zoom: clamp(Number(impPh.zoom) || 1, 1, 2) };
           photos[newId] = ph1;
@@ -2573,12 +2819,13 @@
     };
     var addedIds = [], rawPlacedTotal = 0, plMin = 99, plMax = -1;
     pv.files.forEach(function (pf) {
-      var fr = { name: pf.name, ok: false, err: pf.err || '', added: 0, photos: 0, rules: 0, skipped: 0, ruleDup: 0, ruleUnresolved: 0, photoFilled: 0, memoFilled: 0, traits: [], placed: 0 };
+      var fr = { name: pf.name, ok: false, err: pf.err || '', added: 0, photos: 0, rules: 0, skipped: 0, ruleDup: 0, ruleUnresolved: 0, photoFilled: 0, memoFilled: 0, traits: [], placed: 0, scoreFrom: '', scoreConverted: 0 };
       if (!pf.ok) { out.files.push(fr); return; }
       var stt = mergeOneBackup(pf.data, idx, photoJobs, { keepPlacement: keepPlacement });
       fr.ok = true; fr.added = stt.added; fr.photos = stt.photos; fr.rules = stt.rules; fr.skipped = stt.skipped;
       fr.ruleDup = stt.ruleDup; fr.ruleUnresolved = stt.ruleUnresolved; fr.photoFilled = stt.photoFilled; fr.memoFilled = stt.memoFilled;
       fr.traits = stt.traits; fr.placed = stt.placed;
+      fr.scoreFrom = stt.scoreFrom; fr.scoreConverted = stt.scoreConverted;
       out.okFiles++; out.added += stt.added; out.photos += stt.photos; out.rules += stt.rules; out.skipped += stt.skipped;
       out.ruleDup += stt.ruleDup; out.ruleUnresolved += stt.ruleUnresolved; out.photoFilled += stt.photoFilled; out.memoFilled += stt.memoFilled;
       out.traits = out.traits.concat(stt.traits);
@@ -2629,6 +2876,7 @@
         var bits = ['학생 ' + f.students + '명', '사진 ' + f.photos + '장', '규칙 ' + f.rules + '건'];
         if (f.newTraits.length) bits.push('새 특성 +' + f.newTraits.length + '개 (' + f.newTraits.map(function (t) { return t.icon + ' ' + t.name; }).join(', ') + ')');
         if (f.placed > 0) bits.push('나눈 배치 ' + f.placed + '명 (' + mergeRangeText(f.plMin, f.plMax) + ')');
+        if (f.srcMode && f.srcMode !== scoreMode()) bits.push('성적 기준 ' + scoreWord(f.srcMode) + ' → ' + scoreWordRo() + ' 바꿔 합침' + (f.convCount ? ' (' + f.convCount + '명)' : ' (숫자 없음)'));
         return '<div class="merge-file ok"><b>' + esc(f.name) + '</b><span>✅ ' + esc(bits.join(' · ')) + '</span></div>';
       }).join('') + '</div>';
     if (pv.hasPlacement) {
@@ -2675,6 +2923,7 @@
       if (f.ruleDup) bits.push('중복 조건 건너뜀 ' + f.ruleDup + '건');
       if (f.traits.length) bits.push('특성 ＋' + f.traits.length + '개 (' + f.traits.map(function (t) { return t.icon + ' ' + t.name; }).join(', ') + ')');
       if (f.placed) bits.push('배치 +' + f.placed + '명');
+      if (f.scoreConverted) bits.push(scoreWord(f.scoreFrom || (scoreMode() === 'rank' ? 'score' : 'rank')) + ' → ' + scoreWordRo() + ' 바꿈 ' + f.scoreConverted + '명');
       return '<div class="merge-file ok"><b>' + esc(f.name) + '</b><span>✅ ' + esc(bits.join(' · ')) + '</span></div>';
     }).join('') + '</div>';
     return modalShellHtml('➕ 반 파일 합치기 결과', html, '<button class="btn primary" data-modal-close>확인</button>', '');
@@ -2748,11 +2997,20 @@
   function scoreBodyHtml() {
     var sel = modalState.cls || 'all';
     var list = scoreClassList();
+    var rank = isRankMode();
+    var w = scoreWord();
     var opts = '<option value="all"' + (sel === 'all' ? ' selected' : '') + '>전체(이름 우선)</option>' +
       list.map(function (c) { return '<option value="' + esc(c) + '"' + (String(sel) === String(c) ? ' selected' : '') + '>' + esc(c) + '반</option>'; }).join('');
-    return '<div class="ta-note">한 줄에 한 명씩 붙여넣어요.<br>• <b>번호 점수</b> — <b>1 85</b>, <b>1번 92.5</b><br>• <b>이름 점수</b> — <b>김서준 85</b>, <b>이하은 91.0</b><br>• <b>번호 이름 점수</b> — <b>1 김서준 85</b>, <b>1 김서준 남 85</b><br>쉼표(,)·탭·공백 모두 되고 <b>85점</b>·<b>93.3%</b>처럼 붙어도 숫자만 읽어요. <b>이미 있는 학생의 성적만</b> 바꾸고 사진·특성·비고·전출·관계 규칙·반 배치는 그대로 둬요.</div>' +
+    var basis = rank
+      ? '<div class="score-basis rank">지금 기준: <b>등수</b> — 작은 숫자가 상위예요 (1등이 가장 잘함) · 남학생끼리 1,2,3… / 여학생끼리 1,2,3… 따로 적어도 돼요</div>'
+      : '<div class="score-basis">지금 기준: <b>점수</b> — 큰 숫자가 상위예요</div>';
+    var note = rank
+      ? '<div class="ta-note">한 줄에 한 명씩 붙여넣어요.<br>• <b>번호 등수</b> — <b>1 3</b>, <b>1번 2등</b><br>• <b>이름 등수</b> — <b>김다은 1</b>, <b>이하늘 2등</b><br>• <b>성별 등수 이름</b> — <b>여 1 김다은</b>, <b>남 1 이하늘</b><br>• <b>번호 이름 등수</b> — <b>1 김다은 1</b><br>「남자등수」·「여자등수」 줄을 넣어 남·여를 나눠 붙여넣어도 돼요. 쉼표(,)·탭·공백 모두 되고 <b>3등</b>처럼 붙어도 숫자만 읽어요. <b>이미 있는 학생의 등수만</b> 바꾸고 사진·특성·비고·전출·관계 규칙·반 배치는 그대로 둬요.</div>'
+      : '<div class="ta-note">한 줄에 한 명씩 붙여넣어요.<br>• <b>번호 점수</b> — <b>1 85</b>, <b>1번 92.5</b><br>• <b>이름 점수</b> — <b>김서준 85</b>, <b>이하은 91.0</b><br>• <b>번호 이름 점수</b> — <b>1 김서준 85</b>, <b>1 김서준 남 85</b><br>쉼표(,)·탭·공백 모두 되고 <b>85점</b>·<b>93.3%</b>처럼 붙어도 숫자만 읽어요. <b>이미 있는 학생의 성적만</b> 바꾸고 사진·특성·비고·전출·관계 규칙·반 배치는 그대로 둬요.</div>';
+    var ph = rank ? '1 3&#10;김다은 1&#10;여 1 김다은&#10;1 이하늘 2등' : '1 85&#10;2 이하은 91.0&#10;3, 박시우, 남, 93.3%';
+    return basis + note +
       '<label class="fld">기준 반 <select id="scoreClass" class="score-class-sel" aria-label="성적을 붙여넣을 기준 반">' + opts + '</select></label>' +
-      '<textarea id="scoreText" placeholder="1 85&#10;2 이하은 91.0&#10;3, 박시우, 남, 93.3%" aria-label="성적 붙여넣기">' + esc(modalState.text || '') + '</textarea>' +
+      '<textarea id="scoreText" placeholder="' + ph + '" aria-label="성적 붙여넣기">' + esc(modalState.text || '') + '</textarea>' +
       '<div id="scoreInfo"></div><div id="scorePrev" class="parse-prev score-prev" hidden></div>';
   }
   function updateScorePreview() {
@@ -2761,14 +3019,15 @@
     var info = $('#scoreInfo'), prev = $('#scorePrev'), btn = $('#scoreConfirm');
     if (!info || !prev || !btn) return;
     var parts = [];
+    var sw = scoreWord();
     if (res.total === 0) {
-      parts.push('<span class="hint">성적을 붙여넣으면 여기에 바로 미리보기가 나와요.</span>');
+      parts.push('<span class="hint">' + (isRankMode() ? '등수를' : '점수를') + ' 붙여넣으면 여기에 바로 미리보기가 나와요.</span>');
     } else {
       parts.push('<div class="score-stats">' +
         '<span class="parse-ok">✅ 성적 반영 대상 ' + res.matched.length + '명</span>' +
         '<span class="score-stat">찾지 못함 <b>' + res.notFound.length + '</b></span>' +
         '<span class="score-stat">같은 이름·번호 겹침 <b>' + res.ambiguous.length + '</b></span>' +
-        '<span class="score-stat">점수 형식 오류 <b>' + res.badScore.length + '</b></span>' +
+        '<span class="score-stat">' + sw + ' 형식 오류 <b>' + res.badScore.length + '</b></span>' +
         '</div>');
       var bads = [];
       res.notFound.slice(0, 4).forEach(function (x) { bads.push('찾지 못함 — ' + esc(x.line) + ' (' + esc(x.why) + ')'); });
@@ -2785,7 +3044,7 @@
     if (res.matched.length) {
       prev.hidden = false;
       var show = res.matched.slice(0, 40);
-      prev.innerHTML = '<div class="sp-row sp-head"><span>학생</span><span>기존 점수</span><span></span><span>새 점수</span></div>' +
+      prev.innerHTML = '<div class="sp-row sp-head"><span>학생</span><span>기존 ' + sw + '</span><span></span><span>새 ' + sw + '</span></div>' +
         show.map(function (m) {
           return '<div class="sp-row" data-sid="' + esc(m.student.id) + '"><span class="sp-who">' + esc(studentLabel(m.student)) + (m.dupLines > 1 ? ' <span class="sp-dup">중복 ' + m.dupLines + '줄</span>' : '') + '</span>' +
             '<span class="sp-old">' + esc(fmtScoreVal(m.student.score)) + '</span><span class="sp-arrow" aria-hidden="true">→</span>' +
@@ -2899,6 +3158,20 @@
     var text = '엑셀에서 학생 <b>' + p.students.length + '명</b>' + (p.sheetSummary.length ? ' (' + esc(p.sheetSummary.join(', ')) + ')' : '') +
       (p.rules.length ? '과 규칙 <b>' + p.rules.length + '건</b>' : '') + '을 찾았어요.<br>지금 명단은 <b>' + S.students.length + '명</b>이에요. 어떻게 넣을까요?';
     if (p.unresolved.length) text += '<br><span class="parse-warn" style="display:inline-block;margin-top:8px">규칙 대상을 찾지 못한 칸 ' + p.unresolved.length + '개: ' + esc(p.unresolved.slice(0, 5).join(', ')) + (p.unresolved.length > 5 ? ' …' : '') + '</span>';
+    // 서식의 숫자가 지금 앱과 다른 기준(등수↔점수)일 때 안내해요.
+    var srcModes = {};
+    p.students.forEach(function (s) { if (s._srcMode) srcModes[s._srcMode] = true; });
+    var ml = Object.keys(srcModes);
+    var curMode = scoreMode();
+    if (ml.length === 1 && ml[0] !== curMode) {
+      var wSrc = scoreWord(ml[0]), wCur = scoreWord(curMode);
+      var msg = '서식 기준은 <b>' + wSrc + '</b>이에요 (지금 앱 기준: ' + wCur + ').';
+      if (S.students.some(hasScoreVal)) msg += ' ‘기존 명단에 추가’는 가져오는 학생의 숫자를 ' + scoreWordRo(curMode) + ' 바꿔 합치고, ‘기존 명단 바꾸기’는 ' + wSrc + ' 기준으로 바꿔요.';
+      else msg += ' 이 앱도 ' + wSrc + ' 기준으로 맞춰서 불러와요.';
+      text += '<br><span class="parse-warn" style="display:inline-block;margin-top:8px">' + msg + '</span>';
+    } else if (ml.length > 1) {
+      text += '<br><span class="parse-warn" style="display:inline-block;margin-top:8px">서식에 등수 칸과 점수 칸이 섞여 있어요 — 지금 앱 기준(' + scoreWord(curMode) + ')에 맞춰 바꿔서 불러와요.</span>';
+    }
     return modalShellHtml('⬆ 엑셀 서식 불러오기', '<div class="confirm-text">' + text + '</div>',
       '<button class="btn" data-modal-close>취소</button><button class="btn" data-act="import-append">기존 명단에 추가</button><button class="btn primary" data-act="import-replace">기존 명단 바꾸기</button>', '');
   }
@@ -2981,6 +3254,26 @@
     toast('명단을 모두 비웠어요');
   }
 
+  /* ─────────── 성적 기준 바꾸기 (① 학생 모으기) ─────────── */
+  function askScoreMode(mode) {
+    if (mode !== 'rank' && mode !== 'score') return;
+    if (mode === scoreMode()) return;
+    var n = S.students.filter(hasScoreVal).length;
+    var toRank = mode === 'rank';
+    var txt = toRank
+      ? ('앞으로 숫자를 <b>등수</b>로 읽어요 — <b>작은 숫자가 상위</b>(1등이 가장 잘함)이고, 남학생끼리 1,2,3… / 여학생끼리 1,2,3… 따로 매겨요.' +
+         (n ? '<br>지금 적힌 숫자 <b>' + n + '개</b>는 그대로 두니, 필요하면 <b>📊 성적 붙여넣기</b>로 등수를 다시 넣어 주세요.' : ''))
+      : ('앞으로 숫자를 <b>점수</b>로 읽어요 — <b>큰 숫자가 상위</b>예요.' +
+         (n ? '<br>지금 적힌 숫자 <b>' + n + '개</b>는 그대로 두니, 필요하면 <b>📊 성적 붙여넣기</b>로 점수를 다시 넣어 주세요.' : ''));
+    openConfirm({ title: '성적 기준 바꾸기', confirmLabel: toRank ? '등수로 바꾸기' : '점수로 바꾸기', text: txt, onConfirm: function () { applyScoreMode(mode); } });
+  }
+  function applyScoreMode(mode) {
+    S.meta.scoreMode = mode === 'score' ? 'score' : 'rank';
+    if (S.candidates) { S.candidates = null; S.chosenCandidate = -1; }
+    saveNow(); renderRoster(); renderBoard(); updateTabBadges();
+    toast(mode === 'rank' ? '성적 기준을 등수(1=상위)로 바꿨어요' : '성적 기준을 점수(큰 수=상위)로 바꿨어요', 'ok');
+  }
+
   /* ─────────── 이벤트 처리 ─────────── */
   var dragStuId = null, lastDragAt = 0;
 
@@ -2988,6 +3281,8 @@
     var id, s, tid, t;
     switch (act) {
       case 'set-filter': S.ui.filter = el.dataset.filter || 'all'; saveSoon(); renderRoster(); break;
+      case 'set-score-mode': askScoreMode(el.dataset.mode); break;
+      case 'kakao-banner-close': hideKakaoBanner(true); break;
       case 'add-one': addOne(); break;
       case 'open-paste': modalState = { type: 'paste', text: '', cls: clamp(parseInt($('#addClass').value, 10) || 5, 1, 15) }; renderModal(); break;
       case 'open-score-paste': openScorePasteModal(); break;
@@ -3440,6 +3735,20 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && db && S) { try { idbPut('kv', 'state', S); } catch (e) {} } });
   }
 
+  /* ─────────── 카카오톡 인앱브라우저 안내 ─────────── */
+  var KAKAO_KEY = 'class-group-kakao-banner-dismissed';
+  function hideKakaoBanner(remember) {
+    var el = $('#kakaoBanner'); if (el) el.hidden = true;
+    if (remember) { try { localStorage.setItem(KAKAO_KEY, '1'); } catch (e) {} }
+  }
+  function initKakaoBanner() {
+    var ua = (navigator.userAgent || '');
+    if (!/KAKAOTALK/i.test(ua)) return;
+    var el = $('#kakaoBanner'); if (!el) return;
+    try { if (localStorage.getItem(KAKAO_KEY) === '1') return; } catch (e) {}
+    el.hidden = false;
+  }
+
   /* ─────────── 설치 · 서비스 워커 · 시작 ─────────── */
   var deferredPrompt = null;
   function initInstallPrompt() {
@@ -3464,13 +3773,14 @@
   function boot() {
     initInstallPrompt();
     registerSW();
+    initKakaoBanner();
     openDB().then(function (d) {
       db = d;
       return Promise.all([idbGet('kv', 'state'), loadAllPhotos()]);
     }).then(function (res) {
       var rawState = res[0];
       S = normalizeState(rawState);
-      if (rawState && (!rawState.meta || !rawState.meta.girlFirstV5)) saveNow();
+      if (rawState && (!rawState.meta || !rawState.meta.girlFirstV5 || !rawState.meta.scoreMode)) saveNow();
       photos = res[1] || {};
       Object.keys(photos).forEach(function (id) {
         var p = photos[id];

@@ -126,6 +126,18 @@ select.in, select.ctl-sel{ background:#fff; }
 .counts{ font-size:12.5px; font-weight:800; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .counts .c-m{ color:var(--blue-ink); } .counts .c-f{ color:var(--pink-ink); } .counts .c-p{ color:var(--green-ink); }
 .counts .c-dup{ color:var(--amber-ink); }
+.roster-side{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:flex-end; }
+.score-mode-ctl{ display:inline-flex; align-items:center; gap:2px; padding:2px; border:1px solid var(--line); border-radius:999px; background:var(--card2); }
+.score-mode-ctl button{ border:0; background:transparent; border-radius:999px; padding:4px 10px; font-size:12px; font-weight:800; color:var(--muted); white-space:nowrap; line-height:1.25; }
+.score-mode-ctl button small{ font-size:10px; font-weight:800; opacity:.8; margin-left:2px; }
+.score-mode-ctl button.on{ background:var(--ink); color:#fff; }
+.rank-hint{ margin:-2px 0 8px; padding:7px 10px; border-radius:10px; background:var(--brand-soft); color:#7A4318; font-size:12px; font-weight:700; line-height:1.5; }
+
+/* 카카오톡 인앱브라우저 안내 배너 */
+.kakao-banner{ position:relative; display:flex; align-items:center; gap:8px; padding:9px 44px 9px 13px; background:#FEE500; color:#3B2B00; font-size:12.5px; font-weight:700; line-height:1.45; border-bottom:1px solid #E7CF00; }
+.kakao-banner .kb-ico{ font-size:15px; flex:0 0 auto; }
+.kakao-banner .kb-txt{ flex:1; min-width:0; }
+.kakao-banner .kb-x{ position:absolute; top:50%; right:8px; transform:translateY(-50%); width:28px; height:28px; border:0; border-radius:50%; background:rgba(0,0,0,.08); font-size:12px; font-weight:900; color:#3B2B00; }
 
 .roster-head, .stu-row{
   display:grid; align-items:center; gap:6px;
@@ -227,6 +239,8 @@ select.in, select.ctl-sel{ background:#fff; }
   line-height:1.55; resize:vertical; background:#fff;
 }
 .modal-body .ta-note{ font-size:12px; color:var(--muted); }
+.score-basis{ font-size:13px; font-weight:800; padding:8px 11px; border-radius:10px; background:var(--blue-soft); color:var(--blue-ink); line-height:1.5; }
+.score-basis.rank{ background:var(--green-soft); color:var(--green-ink); }
 .parse-ok{ font-size:13px; font-weight:800; color:var(--green-ink); }
 .parse-warn{ font-size:12.5px; font-weight:700; color:var(--amber-ink); background:var(--amber-soft); padding:8px 10px; border-radius:10px; line-height:1.5; }
 .parse-prev{ border:1px solid var(--line); border-radius:12px; overflow:hidden; }
@@ -412,6 +426,7 @@ select.in, select.ctl-sel{ background:#fff; }
 }
 .banner.bad{ background:var(--red-soft); color:var(--red-ink); border-color:#F0C4BF; }
 .banner .b-stats{ display:block; font-size:12.5px; font-weight:800; opacity:.9; margin-top:3px; font-variant-numeric:tabular-nums; }
+.banner .b-rank{ font-weight:800; }
 .banner ul{ margin:5px 0 0; padding-left:18px; font-weight:800; }
 .banner li{ margin:2px 0; }
 .banner.warn{ background:var(--amber-soft); color:var(--amber-ink); border-color:#EED9AE; }
