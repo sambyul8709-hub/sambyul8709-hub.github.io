@@ -43,11 +43,14 @@
   ];
 
   function defaultTraits() {
-    function mk(id, icon, name, useGrades) {
-      return { id: id, icon: icon, name: name, active: true, useGrades: !!useGrades, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3, builtin: true };
+    function mk(id, icon, name, useGrades, extra) {
+      var t = { id: id, icon: icon, name: name, active: true, useGrades: !!useGrades, maxLevel: 3, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3, builtin: true };
+      return Object.assign(t, extra || {});
     }
     return [
-      mk('t_learn_hi', '⭐', '학습우수'), mk('t_learn_lo', '📉', '학습부진'),
+      // v8: 학습우수 → 학습우수&유니콘(아주 괜찮은 친구) 0/1 · 학습부진 → 0·1·2단계
+      mk('t_learn_hi', '⭐', '학습우수&유니콘', false, { desc: '아주 괜찮은 친구' }),
+      mk('t_learn_lo', '📉', '학습부진', true, { maxLevel: 2 }),
       mk('t_life', '⚠️', '생활지도', true), mk('t_sped', '🧩', '특수교육'), mk('t_multi', '🌏', '다문화')
     ];
   }
@@ -55,7 +58,7 @@
   function defaultState() {
     return {
       v: APP_VERSION,
-      meta: { lifeGradesV3: true, girlFirstV5: true, scoreMode: 'rank' },
+      meta: { lifeGradesV3: true, girlFirstV5: true, unicornSlowV8: true, scoreMode: 'rank' },
       settings: {
         grade: 5, classCount: 5, targetGrade: 6, targetClassCount: 5,
         classNames: ['1반', '2반', '3반', '4반', '5반'],
@@ -156,7 +159,10 @@
     s.targetClassCount = clamp(parseInt(s.targetClassCount, 10) || 5, 2, 15);
     if (!Array.isArray(s.traits) || !s.traits.length) s.traits = defaultTraits();
     s.traits = s.traits.map(function (t) {
-      return Object.assign({ id: uid('t'), icon: '🏷️', name: '특성', active: true, useGrades: false, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3 }, t);
+      var o = Object.assign({ id: uid('t'), icon: '🏷️', name: '특성', active: true, useGrades: false, maxLevel: 3, balance: true, exportOn: true, headWeight: 1, w1: 1, w2: 2, w3: 3 }, t);
+      if (o.id === 't_learn_lo') o.maxLevel = 2;
+      else o.maxLevel = clamp(parseInt(o.maxLevel, 10) || 3, 2, 3);
+      return o;
     });
     // 생활지도(t_life) 1·2·3단계 기본 켜기 — 예전 저장 상태는 이번에 한 번만 켜 주고, 이후 사용자가 직접 끄면 그대로 존중해요.
     out.meta = (st.meta && typeof st.meta === 'object' && !Array.isArray(st.meta)) ? Object.assign({}, st.meta) : {};
@@ -167,6 +173,25 @@
         if (t.id === 't_life' && t.useGrades === false) t.useGrades = true;
       });
       out.meta.lifeGradesV3 = true;
+    }
+    // v8 1회성 이전 — 예전 저장본·백업(학습우수 / 학습부진 0·1)은 한 번만 새 특성 구분으로 옮기고,
+    // 이후 사용자가 ② 설정에서 등급·활성을 바꾸면 그대로 존중해요.
+    if (!out.meta.unicornSlowV8) {
+      var dft = defaultTraits();
+      var hiT = null, loT = null;
+      s.traits.forEach(function (t) { if (t.id === 't_learn_hi') hiT = t; if (t.id === 't_learn_lo') loT = t; });
+      if (!hiT) { hiT = dft[0]; s.traits.unshift(hiT); }
+      if (!loT) { loT = dft[1]; s.traits.push(loT); }
+      if (!hiT.name || hiT.name === '학습우수') hiT.name = '학습우수&유니콘';
+      if (!hiT.desc) hiT.desc = '아주 괜찮은 친구';
+      hiT.useGrades = false; hiT.maxLevel = 3;
+      if (loT.useGrades === false) {
+        loT.useGrades = true;
+        if (!isFinite(Number(loT.w1))) loT.w1 = 1;
+        if (!isFinite(Number(loT.w2))) loT.w2 = 2;
+      }
+      loT.maxLevel = 2;
+      out.meta.unicornSlowV8 = true;
     }
     if (!Array.isArray(s.classNames)) s.classNames = [];
     while (s.classNames.length < s.targetClassCount) s.classNames.push((s.classNames.length + 1) + '반');
@@ -232,12 +257,26 @@
     if (!s) return '(없음)';
     return (s.fromClass != null && s.fromClass !== '' ? s.fromClass + '반 ' : '') + (s.num !== '' ? s.num + ' ' : '') + (s.name || '(이름 없음)');
   }
+  // 단계 수 — 학습부진(t_learn_lo)은 0·1·2단계(최대 2), 생활지도(t_life) 등은 1·2·3단계.
+  function traitMaxLevel(t) {
+    if (!t) return 1;
+    if (t.id === 't_learn_lo') return 2;
+    var m = parseInt(t.maxLevel, 10);
+    if (!isFinite(m) || m < 2 || m > 3) m = 3;
+    return m;
+  }
+  function traitLevels(t) {
+    var out = [], maxL = t && t.useGrades ? traitMaxLevel(t) : 1;
+    for (var n = 1; n <= maxL; n++) out.push(n);
+    return out;
+  }
   function traitWeightOf(t, level) {
     if (!t) return 0;
     var hw = Number(t.headWeight); if (!isFinite(hw)) hw = 1;
     var w;
     if (t.useGrades) {
-      var lv = (Number(level) === 2 || Number(level) === 3) ? Number(level) : 1;
+      var maxL = traitMaxLevel(t);
+      var lv = clamp(Math.round(Number(level) || 1), 1, maxL);
       w = Number(lv === 1 ? t.w1 : lv === 2 ? t.w2 : t.w3);
     } else w = Number(t.w1);
     if (!isFinite(w)) w = 0;
@@ -253,19 +292,23 @@
     }
     return b;
   }
+  function traitTitle(t, lv) {
+    var lvl = t.useGrades ? clamp(Number(lv) || 1, 1, traitMaxLevel(t)) : 0;
+    return t.icon + ' ' + t.name + (t.desc ? '(' + t.desc + ')' : '') + (lvl ? ' ' + lvl + '단계' : '');
+  }
   function traitChipHtml(tid, level, shortMode) {
     var t = findTrait(tid); if (!t) return '';
     var lv = (t.useGrades && Number(level) > 1) ? '<b>' + Number(level) + '</b>' : '';
     var txt = shortMode ? '' : esc(t.name);
-    var title = t.icon + ' ' + t.name + (t.useGrades && level ? ' ' + level + '단계' : '');
+    var title = traitTitle(t, level);
     return '<span class="tchip" style="' + traitStyle(tid) + '" title="' + esc(title) + '">' + esc(t.icon) + lv + (txt ? ' ' + txt : '') + '</span>';
   }
   function traitSummaryText(s, traitList) {
     var out = [];
     (traitList || []).forEach(function (t) {
       if (s.traits && s.traits[t.id]) {
-        var lv = Number(s.traits[t.id]);
-        out.push(t.icon + ' ' + t.name + (t.useGrades && lv ? ' ' + lv + '단계' : ''));
+        var lv = t.useGrades ? clamp(Number(s.traits[t.id]) || 1, 1, traitMaxLevel(t)) : 0;
+        out.push(t.icon + ' ' + t.name + (lv ? ' ' + lv + '단계' : ''));
       }
     });
     return out.join(', ');
@@ -1004,8 +1047,15 @@
       guide.push(['성적', '숫자 점수 (큰 숫자가 상위권, 비워 둬도 됩니다)', '85']);
     }
     traits.forEach(function (t) {
-      if (t.useGrades) guide.push([t.icon + t.name, '1, 2, 3 입력 (숫자가 클수록 무거움)', '2']);
-      else guide.push([t.icon + t.name, 'O, 1, 있음 입력 (비워 두면 해당 없음)', 'O']);
+      if (t.id === 't_learn_hi') {
+        guide.push([t.icon + t.name, '0 또는 1 입력 — 1이면 학습우수&유니콘(아주 괜찮은 친구) · O, 1, 있음 입력 (비워 두면 해당 없음)', '1']);
+      } else if (t.id === 't_learn_lo') {
+        guide.push([t.icon + t.name, '0, 1, 2 입력 — 0=해당 없음, 1=1단계, 2=2단계 (숫자가 클수록 더 지원이 필요해요)', '1']);
+      } else if (t.useGrades) {
+        guide.push([t.icon + t.name, '1, 2, 3 입력 (숫자가 클수록 무거움)', '2']);
+      } else {
+        guide.push([t.icon + t.name, 'O, 1, 있음 입력 (비워 두면 해당 없음)', 'O']);
+      }
     });
     guide.push(['분리대상', '떨어뜨려 놓을 학생 이름 또는 번호 (여러 명은 쉼표 ,로 구분. 다른 반 학생은 2반 홍길동 또는 2-5)', '홍길동, 2-5']);
     guide.push(['동반대상', '같은 반으로 묶을 학생 이름 또는 번호 (여러 명은 쉼표 ,로 구분. 다른 반 학생은 2반 홍길동 또는 2-5)', '김철수']);
@@ -1033,10 +1083,10 @@
     ];
     function exTraitVal(t, idx) {
       if (t.id === 't_life') return idx === 0 ? (t.useGrades ? 3 : 'O') : '';
-      if (t.id === 't_learn_hi') return idx === 0 ? 'O' : '';
-      if (t.id === 't_learn_lo') return idx === 1 ? 'O' : '';
-      if (t.id === 't_sped') return idx === 2 ? 'O' : '';
-      if (t.id === 't_multi') return idx === 2 ? 'O' : '';
+      if (t.id === 't_learn_hi') return idx === 0 ? 1 : '';
+      if (t.id === 't_learn_lo') return idx === 1 ? 1 : (idx === 2 ? 2 : '');
+      if (t.id === 't_sped') return idx === 2 ? 1 : '';
+      if (t.id === 't_multi') return idx === 2 ? 1 : '';
       return '';
     }
     exRows.forEach(function (ex, idx) {
@@ -1099,6 +1149,15 @@
     return null;
   }
 
+  // 엑셀 머리글에서 특성 칸 찾기 — 새 이름은 물론 예전 서식의 이름도 인식해요.
+  function traitHeaderHit(t, h) {
+    var keys = [String(t.name || '').replace(/\s+/g, '')];
+    if (t.id === 't_learn_hi') keys.push('학습우수', '유니콘');
+    if (t.id === 't_learn_lo') keys.push('학습부진');
+    for (var i = 0; i < keys.length; i++) if (keys[i] && h.indexOf(keys[i]) >= 0) return true;
+    return false;
+  }
+
   function parseWorkbookRoster(wb) {
     var traits = activeTraits();
     var imported = [], sheetSummary = [], unresolved = [];
@@ -1131,7 +1190,7 @@
         else if (cols.note < 0 && h === '비고') cols.note = ci;
         else {
           for (var ti = 0; ti < traits.length; ti++) {
-            if (h.indexOf(traits[ti].name.replace(/\s+/g, '')) >= 0) { traitCols.push({ ci: ci, tid: traits[ti].id }); break; }
+            if (traitHeaderHit(traits[ti], h)) { traitCols.push({ ci: ci, tid: traits[ti].id }); break; }
           }
         }
       });
@@ -1166,10 +1225,18 @@
           if (v === '' || v == null || v === false) return;
           var t = findTrait(tc.tid); if (!t) return;
           var s = String(v).trim();
-          if (/^(x|X|×|-|없음|아니오|N|n|0)?$/.test(s)) return;
-          var lv = 1;
-          if (t.useGrades) { var mm = s.match(/[1-3]/); lv = mm ? Number(mm[0]) : 1; }
-          tr[tc.tid] = lv;
+          if (!s) return;
+          if (/^(x|X|×|-|없음|아니오|n|no|N|No)$/.test(s)) return;
+          if (/^0(\.0+)?$/.test(s)) return;                    // 0 = 해당 없음
+          if (t.useGrades) {
+            var mm = s.match(/[0-9]+/);
+            var lv = mm ? Number(mm[0]) : 1;                  // O·o·✔·✓·있음 → 1단계
+            if (!isFinite(lv) || lv <= 0) return;
+            lv = clamp(lv, 1, traitMaxLevel(t));              // 학습부진은 1~2, 생활지도는 1~3
+            tr[tc.tid] = lv;
+          } else {
+            tr[tc.tid] = 1;                                   // 0/1 특성: O·o·✔·✓·1·있음 → 1
+          }
         });
         var note = cols.note >= 0 ? String(row[cols.note] == null ? '' : row[cols.note]).trim() : '';
         var stu = normalizeStudent({
@@ -1271,7 +1338,7 @@
     var s = S.settings;
     return JSON.stringify({
       g: s.grade, tg: s.targetGrade, c: s.classCount, tc: s.targetClassCount,
-      n: classNames(), t: activeTraits().map(function (t) { return [t.id, t.useGrades, t.balance, t.exportOn, t.headWeight, t.w1, t.w2, t.w3]; })
+      n: classNames(), t: activeTraits().map(function (t) { return [t.id, t.name, t.useGrades, traitMaxLevel(t), t.balance, t.exportOn, t.headWeight, t.w1, t.w2, t.w3]; })
     });
   }
   function updateApplySummary() {
@@ -1292,18 +1359,21 @@
   function renderTraitRows() {
     var html = '';
     S.settings.traits.forEach(function (t) {
+      var maxL = traitMaxLevel(t);
       var wHtml = '';
       if (t.useGrades) {
-        wHtml = '<span class="wlab">1단계</span><input type="number" step="0.5" min="0" max="10" data-trweight="w1" data-tid="' + esc(t.id) + '" value="' + esc(t.w1) + '" aria-label="' + esc(t.name) + ' 1단계 무게">' +
-          '<span class="wlab">2</span><input type="number" step="0.5" min="0" max="10" data-trweight="w2" data-tid="' + esc(t.id) + '" value="' + esc(t.w2) + '" aria-label="' + esc(t.name) + ' 2단계 무게">' +
-          '<span class="wlab">3</span><input type="number" step="0.5" min="0" max="10" data-trweight="w3" data-tid="' + esc(t.id) + '" value="' + esc(t.w3) + '" aria-label="' + esc(t.name) + ' 3단계 무게">';
+        wHtml = traitLevels(t).map(function (n) {
+          return '<span class="wlab">' + (n === 1 ? '1단계' : String(n)) + '</span><input type="number" step="0.5" min="0" max="10" data-trweight="w' + n + '" data-tid="' + esc(t.id) + '" value="' + esc(n === 1 ? t.w1 : n === 2 ? t.w2 : t.w3) + '" aria-label="' + esc(t.name) + ' ' + n + '단계 무게">';
+        }).join('');
       } else {
         wHtml = '<span class="wlab">무게</span><input type="number" step="0.5" min="0" max="10" data-trweight="w1" data-tid="' + esc(t.id) + '" value="' + esc(t.w1) + '" aria-label="' + esc(t.name) + ' 무게">';
       }
+      var fullName = t.name + (t.desc ? '(' + t.desc + ')' : '');
+      var gradeTitle = maxL === 2 ? '등급(1·2단계) 사용' : '등급(1·2·3단계) 사용';
       html += '<div class="trait-row' + (t.active ? '' : ' off') + '" data-trait="' + esc(t.id) + '">' +
         '<div class="c-sw"><label class="sw" title="이 특성 쓰기"><input type="checkbox" data-trtoggle="active" data-tid="' + esc(t.id) + '"' + (t.active ? ' checked' : '') + ' aria-label="' + esc(t.name) + ' 쓰기"><span class="swbox"></span></label></div>' +
-        '<div class="tr-name"><span class="tr-emoji">' + esc(t.icon) + '</span><span class="tr-txt">' + esc(t.name) + '</span></div>' +
-        '<button class="tgl' + (t.useGrades ? ' on' : '') + '" data-act="tr-toggle" data-trtoggle="useGrades" data-tid="' + esc(t.id) + '" aria-pressed="' + (t.useGrades ? 'true' : 'false') + '" title="등급(1·2·3단계) 사용">등급</button>' +
+        '<div class="tr-name" title="' + esc(fullName) + '"><span class="tr-emoji">' + esc(t.icon) + '</span><span class="tr-txt">' + esc(t.name) + '</span>' + (t.desc ? '<span class="tr-desc">' + esc(t.desc) + '</span>' : '') + '</div>' +
+        '<button class="tgl' + (t.useGrades ? ' on' : '') + '" data-act="tr-toggle" data-trtoggle="useGrades" data-tid="' + esc(t.id) + '" aria-pressed="' + (t.useGrades ? 'true' : 'false') + '" title="' + esc(gradeTitle) + '">등급</button>' +
         '<button class="tgl' + (t.balance ? ' on' : '') + '" data-act="tr-toggle" data-trtoggle="balance" data-tid="' + esc(t.id) + '" aria-pressed="' + (t.balance ? 'true' : 'false') + '" title="자동 배치에 반영">⚖️ 균형</button>' +
         '<button class="tgl' + (t.exportOn ? ' on' : '') + '" data-act="tr-toggle" data-trtoggle="exportOn" data-tid="' + esc(t.id) + '" aria-pressed="' + (t.exportOn ? 'true' : 'false') + '" title="엑셀 출력에 포함">📤 내보내기</button>' +
         '<div class="tr-hw"><select data-trweight="headWeight" data-tid="' + esc(t.id) + '" aria-label="' + esc(t.name) + ' 인원 가중치">' +
@@ -2070,16 +2140,23 @@
     if (!popState) return;
     var s = byId(popState.studentId); if (!s) { closeTraitPop(); return; }
     var traits = activeTraits();
-    var anyGrades = traits.some(function (t) { return t.useGrades; });
-    var lvTitle = { 1: '1단계 (가벼움)', 2: '2단계', 3: '3단계 (가장 무거움)' };
+    var gradedTraits = traits.filter(function (t) { return t.useGrades; });
+    var anyGrades = gradedTraits.length > 0;
+    var maxLvAll = 0; gradedTraits.forEach(function (t) { maxLvAll = Math.max(maxLvAll, traitMaxLevel(t)); });
+    function lvTitleOf(n, maxL) {
+      if (n === 1) return '1단계 (가벼움)';
+      return n + '단계' + (n === maxL ? ' (가장 무거움)' : '');
+    }
     var html = '<div class="pop-card"><div class="pop-title">' + esc(s.name || '이름 없음') + ' · 특성 고르기</div>' +
-      (anyGrades ? '<div class="pop-hint">1·2·3단계 — 숫자가 클수록 무거움</div>' : '') +
+      (anyGrades ? '<div class="pop-hint">' + (maxLvAll >= 3 ? '1·2·3단계' : '1·2단계') + ' — 숫자가 클수록 무거움</div>' : '') +
       traits.map(function (t) {
         var lv = s.traits[t.id] ? Number(s.traits[t.id]) : 0;
+        var maxL = traitMaxLevel(t);
+        var btnTitle = t.useGrades ? (lv ? lvTitleOf(clamp(lv, 1, maxL), maxL) + ' · 누르면 끄기' : t.name + '') : (t.name + (t.desc ? '(' + t.desc + ')' : ''));
         return '<div class="pop-row">' +
-          '<button class="pop-trait' + (lv ? ' on' : '') + '" style="' + traitStyle(t.id) + '" data-act="pop-trait" data-tid="' + esc(t.id) + '"' + (t.useGrades && lv ? ' title="' + esc(lvTitle[lv] || (lv + '단계')) + '"' : '') + '>' + esc(t.icon) + ' ' + esc(t.name) + '</button>' +
-          (t.useGrades ? '<span class="lvl" role="group" aria-label="' + esc(t.name) + ' 단계">' + [1, 2, 3].map(function (n) {
-            return '<button class="' + (lv === n ? 'on' : '') + '" data-act="pop-level" data-tid="' + esc(t.id) + '" data-lv="' + n + '" title="' + esc(lvTitle[n]) + '" aria-label="' + esc(t.name) + ' ' + n + '단계" aria-pressed="' + (lv === n ? 'true' : 'false') + '">' + n + '</button>';
+          '<button class="pop-trait' + (lv ? ' on' : '') + '" style="' + traitStyle(t.id) + '" data-act="pop-trait" data-tid="' + esc(t.id) + '" title="' + esc(btnTitle) + '">' + esc(t.icon) + ' ' + esc(t.name) + '</button>' +
+          (t.useGrades ? '<span class="lvl" role="group" aria-label="' + esc(t.name) + ' 단계">' + traitLevels(t).map(function (n) {
+            return '<button class="' + (lv === n ? 'on' : '') + '" data-act="pop-level" data-tid="' + esc(t.id) + '" data-lv="' + n + '" title="' + esc(lvTitleOf(n, maxL)) + '" aria-label="' + esc(t.name) + ' ' + n + '단계" aria-pressed="' + (lv === n ? 'true' : 'false') + '">' + n + '</button>';
           }).join('') + '</span>' : '') +
           '</div>';
       }).join('') +
@@ -2138,10 +2215,11 @@
       '<div><div class="hint" style="margin-bottom:4px;font-weight:800;color:var(--ink)">특성</div><div class="qm-traits">' +
         traits.map(function (t) {
           var lv = s.traits[t.id] ? Number(s.traits[t.id]) : 0;
+          var fullName = t.name + (t.desc ? '(' + t.desc + ')' : '');
           return '<div class="qm-trow' + (lv ? ' on' : '') + '" style="' + traitStyle(t.id) + '" data-tid="' + esc(t.id) + '">' +
-            '<button class="qm-tgl" data-act="qm-trait" data-tid="' + esc(t.id) + '">' + esc(t.icon) + ' ' + esc(t.name) + '</button>' +
-            (t.useGrades ? '<span class="lvl">' + [1, 2, 3].map(function (n) {
-              return '<button data-act="qm-level" data-tid="' + esc(t.id) + '" data-lv="' + n + '" class="' + (lv === n ? 'on' : '') + '">' + n + '</button>';
+            '<button class="qm-tgl" data-act="qm-trait" data-tid="' + esc(t.id) + '" title="' + esc(fullName) + '">' + esc(t.icon) + ' ' + esc(t.name) + '</button>' +
+            (t.useGrades ? '<span class="lvl">' + traitLevels(t).map(function (n) {
+              return '<button data-act="qm-level" data-tid="' + esc(t.id) + '" data-lv="' + n + '" class="' + (lv === n ? 'on' : '') + '" title="' + esc(t.name + ' ' + n + '단계') + '">' + n + '</button>';
             }).join('') + '</span>' : '') +
             '</div>';
         }).join('') +
@@ -2387,7 +2465,7 @@
           var t = findTrait(tid);
           if (t && t.active && s.traits[tid]) {
             var lv = Number(s.traits[tid]);
-            pills += '<span class="ps-pill" style="' + traitStyle(tid) + '">' + esc(t.icon) + ' ' + esc(t.name) + (t.useGrades && lv ? ' ' + lv : '') + '</span>';
+            pills += '<span class="ps-pill" style="' + traitStyle(tid) + '">' + esc(t.icon) + ' ' + esc(t.name) + (t.useGrades && lv ? ' ' + lv + '단계' : '') + '</span>';
           }
         });
         return '<div class="ps-stu' + (violIds[s.id] ? ' ps-viol' : '') + '">' +
@@ -2687,14 +2765,21 @@
       var hit = null;
       if (oldId) { for (var i = 0; i < S.settings.traits.length; i++) { if (S.settings.traits[i].id === oldId) { hit = S.settings.traits[i]; break; } } }
       if (!hit && nmKey) { for (var j = 0; j < S.settings.traits.length; j++) { if (normMergeName(S.settings.traits[j].name) === nmKey) { hit = S.settings.traits[j]; break; } } }
+      // 예전 백업의 이름(학습우수 · 학습부진)은 지금 기본 특성으로 이어 붙여요.
+      if (!hit && (oldId === 't_learn_hi' || nmKey === '학습우수' || nmKey === '유니콘')) {
+        for (var a1 = 0; a1 < S.settings.traits.length; a1++) if (S.settings.traits[a1].id === 't_learn_hi') { hit = S.settings.traits[a1]; break; }
+      }
+      if (!hit && (oldId === 't_learn_lo' || nmKey === '학습부진')) {
+        for (var a2 = 0; a2 < S.settings.traits.length; a2++) if (S.settings.traits[a2].id === 't_learn_lo') { hit = S.settings.traits[a2]; break; }
+      }
       if (hit) {
         if (oldId) traitMap[oldId] = hit.id;
         return;
       }
       var nt = {
         id: uid('t'), icon: String(t.icon || '🏷️').slice(0, 4) || '🏷️', name: normMergeText(t.name).slice(0, 16) || '특성',
-        active: t.active !== false, useGrades: !!t.useGrades, balance: t.balance !== false, exportOn: t.exportOn !== false,
-        headWeight: isFinite(Number(t.headWeight)) && Number(t.headWeight) > 0 ? Number(t.headWeight) : 1,
+        active: t.active !== false, useGrades: !!t.useGrades, maxLevel: Number(t.maxLevel) === 2 ? 2 : 3, balance: t.balance !== false, exportOn: t.exportOn !== false,
+        desc: normMergeText(t.desc || ''), headWeight: isFinite(Number(t.headWeight)) && Number(t.headWeight) > 0 ? Number(t.headWeight) : 1,
         w1: isFinite(Number(t.w1)) ? Number(t.w1) : 1, w2: isFinite(Number(t.w2)) ? Number(t.w2) : 2, w3: isFinite(Number(t.w3)) ? Number(t.w3) : 3,
         builtin: false
       };
@@ -2715,7 +2800,7 @@
         var lv = rawTraits[oldTid];
         if (lv === '' || lv == null) return;
         var newTid = traitMap[oldTid] || (findTrait(oldTid) ? oldTid : null);
-        if (newTid) trOut[newTid] = clamp(Number(lv) || 1, 1, 3);
+        if (newTid) { var dstT = findTrait(newTid); trOut[newTid] = clamp(Math.round(Number(lv)) || 1, 1, dstT ? traitMaxLevel(dstT) : 3); }
       });
       var oldId = String(raw.id == null ? '' : raw.id);
       var convScore = (convMap && oldId && Object.prototype.hasOwnProperty.call(convMap, oldId)) ? convMap[oldId] : ns0.score;
@@ -3780,7 +3865,7 @@
     }).then(function (res) {
       var rawState = res[0];
       S = normalizeState(rawState);
-      if (rawState && (!rawState.meta || !rawState.meta.girlFirstV5 || !rawState.meta.scoreMode)) saveNow();
+      if (rawState && (!rawState.meta || !rawState.meta.girlFirstV5 || !rawState.meta.scoreMode || !rawState.meta.unicornSlowV8)) saveNow();
       photos = res[1] || {};
       Object.keys(photos).forEach(function (id) {
         var p = photos[id];
