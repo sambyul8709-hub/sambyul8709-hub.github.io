@@ -1628,6 +1628,26 @@
       if (active.some(function (s) { return s.gender === '남' && hasScoreVal(s); })) rankDiffs.m = diff2(cls.map(function (c) { return c.strM; }));
       if (active.some(function (s) { return s.gender === '여' && hasScoreVal(s); })) rankDiffs.f = diff2(cls.map(function (c) { return c.strF; }));
     }
+    // v11: 출신 반별 인원 균형 — 출신 반마다 ‘가장 많이 간 새 반 − 가장 적게 간 새 반’ 중 가장 큰 값(차)
+    var fromMaxDiff = null;
+    var fcSet = {};
+    active.forEach(function (s) { fcSet[String(s.fromClass)] = true; });
+    var fcKeys = Object.keys(fcSet);
+    if (fcKeys.length > 1) {
+      var fcCounts = {};
+      fcKeys.forEach(function (k) { fcCounts[k] = new Array(K).fill(0); });
+      active.forEach(function (s) {
+        var ci = byIdMap ? byIdMap[s.id] : undefined;
+        if (ci === undefined || ci === null || ci < 0 || ci >= K) return;
+        fcCounts[String(s.fromClass)][ci]++;
+      });
+      var worstFc = 0;
+      fcKeys.forEach(function (k) {
+        var arr = fcCounts[k], d = Math.max.apply(null, arr) - Math.min.apply(null, arr);
+        if (d > worstFc) worstFc = d;
+      });
+      fromMaxDiff = worstFc;
+    }
     var activeIds = {}; active.forEach(function (s) { activeIds[s.id] = true; });
     var rules = onRules().filter(function (r) { return activeIds[r.a] && activeIds[r.b]; });
     var violations = [];
@@ -1642,7 +1662,7 @@
     var totals = { count: active.length - unplaced.length, male: 0, female: 0, burden: 0 };
     cls.forEach(function (c) { totals.male += c.male; totals.female += c.female; totals.burden += c.burden; });
     totals.burden = round1(totals.burden);
-    return { K: K, names: names, cls: cls, diffs: diffs, rankOn: rankOn, rankDiffs: rankDiffs, hasRank: (rankDiffs.m !== null || rankDiffs.f !== null), violations: violations, unplaced: unplaced, rules: rules, traits: traits, totals: totals, ok: violations.length === 0 };
+    return { K: K, names: names, cls: cls, diffs: diffs, rankOn: rankOn, rankDiffs: rankDiffs, hasRank: (rankDiffs.m !== null || rankDiffs.f !== null), fromMaxDiff: fromMaxDiff, violations: violations, unplaced: unplaced, rules: rules, traits: traits, totals: totals, ok: violations.length === 0 };
   }
   function ruleResultRows(stats) {
     var rows = [];
@@ -1660,6 +1680,9 @@
   }
 
   /* ─────────── ③ 나누기 — 알고리즘 ─────────── */
+  // v11: 출신 반(올해 반)별 인원 균형 가중치 — 새 반마다 출신 반 아이들이 최대 1명 차로 흩어지게.
+  // (우선순위: 규칙 위반 > 반 총 인원 > ⭐ 학습우수&유니콘 > 출신 반 > 남·여·등수·부담·다른 특성)
+  var FROM_VAR_W = 500, FROM_RANGE_W = 1500;
   function buildProblem() {
     var active = activeStudents();
     var K = S.settings.targetClassCount;
@@ -1695,6 +1718,22 @@
         burden: members.reduce(function (sum, s) { return sum + studentBurden(s); }, 0)
       };
     });
+    // v11: 출신 반(올해 반)별 인원 균형 — 학생 묶음(붙이기 포함)마다 출신 반별 인원 수를 집계한다.
+    var fcIndex = {}, fcKeys = [];
+    atoms.forEach(function (a) {
+      a.members.forEach(function (s) {
+        var fk = String(s.fromClass);
+        if (fcIndex[fk] === undefined) { fcIndex[fk] = fcKeys.length; fcKeys.push(fk); }
+      });
+    });
+    var fromF = fcKeys.length;
+    atoms.forEach(function (a) {
+      var farr = new Array(fromF).fill(0);
+      a.members.forEach(function (s) { farr[fcIndex[String(s.fromClass)]]++; });
+      a.from = farr;
+    });
+    // 출신 반이 1개뿐이면 반 총 인원 균형과 같으므로 따로 계산하지 않는다.
+    var useFrom = fromF > 1;
     var idToAtom = {};
     atoms.forEach(function (a) { a.members.forEach(function (s) { idToAtom[s.id] = a.idx; }); });
     var sepEdges = [], seen = {}, hardConflicts = 0;
@@ -1708,7 +1747,10 @@
     });
     // 등수 모드에서만 남학생·여학생의 등수 강도 합을 반별로 고르게 맞춰요 (점수 모드는 기존 그대로).
     var useRank = !!(rankOn && strMap && active.some(function (s) { return hasScoreVal(s) && (s.gender === '남' || s.gender === '여'); }));
-    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules, useRank: useRank, rankW: 70, hiIdx: hiIdx, hiOn: hiIdx >= 0 };
+    // v11: 출신 반 균형 항이 들어오면 등수 가중치를 300으로 올려 등수 균형도 함께 지켜지게 한다.
+    // (출신 반이 1개뿐이면 예전 그대로 70 — 기존 동작 보존)
+    var rankW = useFrom ? 300 : 70;
+    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules, useRank: useRank, rankW: rankW, hiIdx: hiIdx, hiOn: hiIdx >= 0, fromF: fromF, fcIndex: fcIndex, useFrom: useFrom };
   }
   function evalProblemCost(assign, prob) {
     var K = prob.K, nA = prob.atoms.length, T = prob.traitsBal.length;
@@ -1716,12 +1758,15 @@
     var sm = prob.useRank ? new Array(K).fill(0) : null, sf = prob.useRank ? new Array(K).fill(0) : null;
     var tw = []; for (var t = 0; t < T; t++) tw.push(new Array(K).fill(0));
     var hiArr = prob.hiOn ? new Array(K).fill(0) : null;
+    var fromArr = null;
+    if (prob.useFrom) { fromArr = []; for (var f0 = 0; f0 < prob.fromF; f0++) fromArr.push(new Array(K).fill(0)); }
     for (var i = 0; i < nA; i++) {
       var a = prob.atoms[i], c = assign[i];
       count[c] += a.count; male[c] += a.male; female[c] += a.female; burden[c] += a.burden;
       if (prob.useRank) { sm[c] += a.strM; sf[c] += a.strF; }
       for (var tt = 0; tt < T; tt++) tw[tt][c] += a.traitW[tt];
       if (hiArr) hiArr[c] += a.hi;
+      if (fromArr) { for (var f1 = 0; f1 < prob.fromF; f1++) fromArr[f1][c] += a.from[f1]; }
     }
     var viol = prob.hardConflicts;
     for (var e = 0; e < prob.sepEdges.length; e++) { if (assign[prob.sepEdges[e][0]] === assign[prob.sepEdges[e][1]]) viol++; }
@@ -1731,7 +1776,7 @@
       for (var j2 = 0; j2 < n; j2++) { var d = arr[j2] - m; s += d * d; }
       return s;
     }
-    // 비용 우선순위(높을수록 먼저): 규칙 위반 > 반 인원(명수) > ⭐ 학습우수&유니콘 인원 균형 > 남·여·등수·부담·다른 특성.
+    // 비용 우선순위(높을수록 먼저): 규칙 위반 > 반 인원(명수) > ⭐ 학습우수&유니콘 인원 균형 > 출신 반별 인원 균형 > 남·여·등수·부담·다른 특성.
     // 학생 수가 150명·10반이어도 아래 간격이 유지되도록 배율을 크게 둔다. (부담 계산식 studentBurden 은 그대로)
     var cost = viol * 1e12;
     cost += 100000 * variance(count) + 8 * variance(male) + 8 * variance(female) + 2.5 * variance(burden);
@@ -1740,6 +1785,12 @@
       var hiMax = Math.max.apply(null, hiArr), hiMin = Math.min.apply(null, hiArr);
       cost += 1000 * variance(hiArr) + 2000 * Math.max(0, hiMax - hiMin - 1);
     }
+    if (fromArr) {
+      for (var f2 = 0; f2 < prob.fromF; f2++) {
+        var fa = fromArr[f2], faMax = Math.max.apply(null, fa), faMin = Math.min.apply(null, fa);
+        cost += FROM_VAR_W * variance(fa) + FROM_RANGE_W * Math.max(0, faMax - faMin - 1);
+      }
+    }
     if (prob.useRank) cost += prob.rankW * (variance(sm) + variance(sf));
     return cost;
   }
@@ -1747,8 +1798,13 @@
     var atoms = prob.atoms, n = atoms.length, K = prob.K;
     if (!n) return {};
     var rng = mulberry32(seed);
+    function sameFromArr(a, b) {
+      for (var q = 0; q < a.length; q++) if (a[q] !== b[q]) return false;
+      return true;
+    }
     var restarts = n <= 80 ? 8 : 6;
-    var iters = n <= 60 ? 2200 : 1200;
+    var iters = n <= 60 ? 2200 : (n <= 120 ? 1400 : (n <= 180 ? 2000 : 3200));
+    var patience = n <= 60 ? 800 : (n <= 180 ? 1400 : 2400);
     var bestAssign = null, bestCost = Infinity;
     for (var r = 0; r < restarts; r++) {
       var order = atoms.map(function (_, i) { return i; });
@@ -1766,9 +1822,62 @@
       }
       var cur = evalProblemCost(assign, prob);
       var sinceImp = 0;
-      for (var it = 0; it < iters && sinceImp < 800; it++) {
+      for (var it = 0; it < iters && sinceImp < patience; it++) {
         var cand;
-        if (rng() < 0.55) {
+        if (prob.useFrom && rng() < 0.25) {
+          // v11: 출신 반 균형을 노린 맞바꾸기 — 한 출신 반이 가장 많이 간 반(많)과 가장 적게 간 반(적)을 골라,
+          // ‘많’의 그 출신 학생과 ‘적’에서 ‘많’으로 옮기면 ‘적’의 출신 분포도 좋아지는 학생을 맞바꾼다.
+          var F = prob.fromF, fcC = [], fi;
+          for (fi = 0; fi < F; fi++) fcC.push(new Array(K).fill(0));
+          for (fi = 0; fi < n; fi++) {
+            var af = atoms[fi].from, ac = assign[fi];
+            for (var fk = 0; fk < F; fk++) if (af[fk]) fcC[fk][ac] += af[fk];
+          }
+          var fPick = Math.floor(rng() * F), cMax = 0, cMin = 0;
+          for (var cc = 1; cc < K; cc++) {
+            if (fcC[fPick][cc] > fcC[fPick][cMax]) cMax = cc;
+            if (fcC[fPick][cc] < fcC[fPick][cMin]) cMin = cc;
+          }
+          if (cMax === cMin) continue;
+          var xs = [];
+          for (var xi = 0; xi < n; xi++) if (assign[xi] === cMax && atoms[xi].from[fPick] > 0) xs.push(xi);
+          if (!xs.length) continue;
+          var xPick = xs[Math.floor(rng() * xs.length)], bestY = -1, bestGain = -Infinity;
+          for (var yi = 0; yi < n; yi++) {
+            if (assign[yi] !== cMin) continue;
+            var ay = atoms[yi].from, gain = 0;
+            for (var fk2 = 0; fk2 < F; fk2++) if (ay[fk2]) gain += (fcC[fk2][cMin] - fcC[fk2][cMax]) * ay[fk2];
+            if (gain > bestGain) { bestGain = gain; bestY = yi; }
+          }
+          if (bestY < 0) continue;
+          cand = assign.slice(); var tswap = cand[xPick]; cand[xPick] = cand[bestY]; cand[bestY] = tswap;
+        } else if (prob.useRank && rng() < 0.2) {
+          // v11: 등수 균형을 노린 맞바꾸기 — 등수 강도 합이 가장 높은 반(높)과 가장 낮은 반(낮)에서
+          // 출신 구성이 같은 학생끼리 맞바꿔, 출신 반 균형은 그대로 두고 등수만 고친다.
+          var useFem = rng() < 0.5;
+          var sums = new Array(K).fill(0), kk;
+          for (kk = 0; kk < n; kk++) sums[assign[kk]] += useFem ? atoms[kk].strF : atoms[kk].strM;
+          var hiC = 0, loC = 0;
+          for (kk = 1; kk < K; kk++) {
+            if (sums[kk] > sums[hiC]) hiC = kk;
+            if (sums[kk] < sums[loC]) loC = kk;
+          }
+          if (hiC === loC) continue;
+          var rxs = [], rys = [];
+          for (kk = 0; kk < n; kk++) {
+            var rv = useFem ? atoms[kk].strF : atoms[kk].strM;
+            if (!rv) continue;
+            if (assign[kk] === hiC) rxs.push(kk);
+            else if (assign[kk] === loC) rys.push(kk);
+          }
+          if (!rxs.length || !rys.length) continue;
+          var rxp = rxs[Math.floor(rng() * rxs.length)], ryp = -1;
+          var sameCand = [];
+          for (kk = 0; kk < rys.length; kk++) if (sameFromArr(atoms[rxp].from, atoms[rys[kk]].from)) sameCand.push(rys[kk]);
+          if (sameCand.length) ryp = sameCand[Math.floor(rng() * sameCand.length)];
+          else continue;
+          cand = assign.slice(); var tswap2 = cand[rxp]; cand[rxp] = cand[ryp]; cand[ryp] = tswap2;
+        } else if (rng() < 0.55) {
           var ai2 = Math.floor(rng() * n), from = assign[ai2];
           var to = Math.floor(rng() * K); if (to === from) to = (to + 1 + Math.floor(rng() * Math.max(1, K - 1))) % K;
           if (to === from) continue;
@@ -1789,6 +1898,26 @@
         } else sinceImp++;
       }
       if (cur < bestCost - 1e-9) { bestCost = cur; bestAssign = assign.slice(); }
+    }
+    // v11: 마무리 다듬기 — 출신 구성이 같은 학생끼리 맞바꿔 출신 반 균형을 해치지 않고서
+    // 등수·남·여·부담·다른 특성까지 더 고른다. (비용이 줄어드는 맞바꾸기만 반복)
+    if (bestAssign) {
+      var polishCost = evalProblemCost(bestAssign, prob), improved = true, passes = 0;
+      var pairCap = n <= 80 ? 99999 : 2500;
+      var tried = 0;
+      while (improved && passes < 8 && tried < pairCap) {
+        improved = false; passes++;
+        for (var px = 0; px < n && tried < pairCap; px++) {
+          for (var py = px + 1; py < n && tried < pairCap; py++) {
+            if (bestAssign[px] === bestAssign[py]) continue;
+            if (!sameFromArr(atoms[px].from, atoms[py].from)) continue;
+            tried++;
+            var c2 = bestAssign.slice(); var tt2 = c2[px]; c2[px] = c2[py]; c2[py] = tt2;
+            var cc2 = evalProblemCost(c2, prob);
+            if (cc2 < polishCost - 1e-9) { bestAssign = c2; polishCost = cc2; improved = true; }
+          }
+        }
+      }
     }
     var byIdMap = {};
     atoms.forEach(function (a, i) { a.members.forEach(function (s) { byIdMap[s.id] = bestAssign[i]; }); });
@@ -1947,18 +2076,28 @@
       var count = new Array(Kc).fill(0), male = new Array(Kc).fill(0), female = new Array(Kc).fill(0), burden = new Array(Kc).fill(0);
       var sm3 = strMap ? new Array(Kc).fill(0) : null, sf3 = strMap ? new Array(Kc).fill(0) : null;
       var hi3 = prob.hiOn ? new Array(Kc).fill(0) : null;
+      var from3 = null;
+      if (prob.useFrom) { from3 = []; for (var f0 = 0; f0 < prob.fromF; f0++) from3.push(new Array(Kc).fill(0)); }
       active.forEach(function (s) {
         var c = asg[s.id]; count[c]++; if (s.gender === '남') male[c]++; else if (s.gender === '여') female[c]++;
         burden[c] += studentBurden(s);
         if (hi3 && s.traits && s.traits.t_learn_hi) hi3[c]++;
+        if (from3) from3[prob.fcIndex[String(s.fromClass)]][c]++;
         if (strMap && hasScoreVal(s)) { if (s.gender === '남') sm3[c] += (strMap[s.id] || 0); else if (s.gender === '여') sf3[c] += (strMap[s.id] || 0); }
       });
       function va(arr) { var m = 0, ss = 0; for (var i = 0; i < arr.length; i++) m += arr[i]; m /= arr.length; for (var j = 0; j < arr.length; j++) ss += (arr[j] - m) * (arr[j] - m); return ss; }
+      var fromPen = 0;
+      if (from3) {
+        for (var f1 = 0; f1 < prob.fromF; f1++) {
+          var fa3 = from3[f1];
+          fromPen += FROM_VAR_W * va(fa3) + FROM_RANGE_W * Math.max(0, Math.max.apply(null, fa3) - Math.min.apply(null, fa3) - 1);
+        }
+      }
       return 10 * va(count) + 8 * va(male) + 8 * va(female) + 2 * va(burden) + (strMap ? prob.rankW * (va(sm3) + va(sf3)) : 0) +
-        (hi3 ? 1000 * va(hi3) + 2000 * Math.max(0, Math.max.apply(null, hi3) - Math.min.apply(null, hi3) - 1) : 0);
+        (hi3 ? 1000 * va(hi3) + 2000 * Math.max(0, Math.max.apply(null, hi3) - Math.min.apply(null, hi3) - 1) : 0) + fromPen;
     }
     var curS = scoreOf(assign), curViol = violCount(assign);
-    var balTries = prob.hiOn ? 1200 : 450;
+    var balTries = prob.useFrom ? 5000 : (prob.hiOn ? 1200 : 450);
     for (var t2 = 0; t2 < balTries; t2++) {
       var x2 = active[Math.floor(rng() * active.length)], y3 = active[Math.floor(rng() * active.length)];
       if (!x2 || !y3 || x2.id === y3.id || assign[x2.id] === assign[y3.id]) continue;
@@ -2127,7 +2266,8 @@
       if (stats.rankDiffs.f !== null) rbits.push('여 ' + stats.rankDiffs.f + '차');
       rankStat = ' · <span class="b-rank">등수 ' + rbits.join(' · ') + '</span>';
     }
-    var statsLine = '<span class="b-stats">인원 ' + stats.diffs.count + '차 · 남 ' + stats.diffs.male + '차 · 여 ' + stats.diffs.female + '차 · 부담 ' + stats.diffs.burden + '차' + rankStat + '</span>';
+    var fromStat = stats.fromMaxDiff != null ? (' · 출신 반 최대 ' + stats.fromMaxDiff + '차') : '';
+    var statsLine = '<span class="b-stats">인원 ' + stats.diffs.count + '차 · 남 ' + stats.diffs.male + '차 · 여 ' + stats.diffs.female + '차 · 부담 ' + stats.diffs.burden + '차' + rankStat + fromStat + '</span>';
     if (stats.violations.length === 0) {
       banner.className = 'banner';
       banner.innerHTML = '✅ 걸어 둔 조건을 모두 지켰어요' + (stats.rules.length ? '' : ' <span style="font-weight:700;opacity:.85">(걸어 둔 분리·동반 조건은 없어요)</span>') + statsLine;
