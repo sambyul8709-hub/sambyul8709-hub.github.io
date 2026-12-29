@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="반편성">
 <meta name="application-name" content="반편성">
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
 
@@ -243,7 +243,7 @@
       <div id="boardFilterBar" class="board-filter-bar" hidden>
         <div class="filter-tabs" id="boardFilters" role="group" aria-label="출신 반(올해 반)만 보기"></div>
         <span class="board-filter-note" id="boardFilterNote" hidden>반별 부담·등수 배지는 전체 학생 기준이에요</span>
-        <button class="btn sm" data-act="print-origin" id="boardPrintBtn" title="출신 반마다 1쪽씩 배정표를 인쇄해요">🖨 출신 반별 배정표 인쇄</button>
+        <button class="btn sm" data-act="print-origin" id="boardPrintBtn" title="모든 출신 반 아이들이 어디로 갔는지 A4 한 장 요약표로 한 번에 인쇄해요">🖨 출신 반 전체 한 장 인쇄</button>
       </div>
       <div class="board-wrap" id="boardWrap" hidden><div class="board" id="board"></div></div>
       <div id="transferStrip" class="transfer-strip" hidden></div>
@@ -325,11 +325,11 @@
 
     <div class="card pad" id="originPrintCard">
       <h3 class="sub-h">🖨 출신 반별 배정표 (우리 반 아이들 어디로 갔나)</h3>
-      <p class="hint" style="margin-top:3px;">올해 반(출신 반)마다 1쪽씩 — 우리 반 아이들이 새 1~N반 중 어디로 갔는지 이름·번호·성별로 정리해 인쇄해요. 인쇄 창에서 <b>PDF로 저장</b>을 고를 수도 있어요.</p>
+      <p class="hint" style="margin-top:3px;">우리 반(출신 반) 아이들이 새 1~N반 중 어디로 갔는지 이름·번호로 정리해 인쇄해요. <b>전체 — 한 장에 한눈에</b>는 모든 출신 반을 A4 한 장 표로, <b>전체 — 반별 1쪽씩</b>은 반마다 한 쪽씩, 반을 고르면 그 반만 한 쪽으로 인쇄해요. 인쇄 창에서 <b>PDF로 저장</b>을 고를 수도 있어요.</p>
       <div class="print-controls">
         <label class="ctl">출신 반
           <select id="originPrintClassSelect" aria-label="출신 반별 배정표 출신 반 선택">
-            <option value="all">전체 — 반마다 1쪽</option>
+            <option value="all">전체 — 한 장에 한눈에</option>
           </select>
         </label>
         <button class="btn primary" data-act="open-origin-print" id="originPrintBtn">🖨 출신 반별 배정표 인쇄 / PDF로 저장</button>
@@ -353,6 +353,6 @@
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/jszip.min.js"></script>
 <script src="hwpx.js"></script>
-<script src="js/app.js?v=14"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>

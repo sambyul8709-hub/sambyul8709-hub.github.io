@@ -162,7 +162,7 @@ select.in, select.ctl-sel{ background:#fff; }
 .photo-btn img{ width:100%; height:100%; object-fit:cover; display:block; }
 .photo-btn .ph-empty{ font-size:15px; color:#B9AB97; line-height:1; }
 .photo-btn .ph-avatar{
-  width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:900; color:#fff;
+  width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:900; color:var(--avfg, #fff);
   background:var(--av, #C9B8A4);
 }
 .photo-btn:hover{ border-color:var(--brand2); }
@@ -276,7 +276,7 @@ select.in, select.ctl-sel{ background:#fff; }
 .qm-top{ display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
 .qm-photo{ position:relative; width:104px; height:104px; border-radius:50%; overflow:hidden; background:var(--card2); border:2px solid var(--line); flex:0 0 auto; display:flex; align-items:center; justify-content:center; }
 .qm-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
-.qm-photo .ph-avatar{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:38px; font-weight:900; color:#fff; background:var(--av,#C9B8A4); }
+.qm-photo .ph-avatar{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:38px; font-weight:900; color:var(--avfg,#fff); background:var(--av,#C9B8A4); }
 .qm-photo-btns{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .qm-who{ flex:1; min-width:180px; display:flex; flex-direction:column; gap:6px; }
 .qm-name{ font-size:19px; font-weight:900; letter-spacing:-.03em; }
@@ -383,7 +383,7 @@ select.in, select.ctl-sel{ background:#fff; }
 .rule-row.pair .rule-type{ background:#E7F5EC; color:var(--green-ink); }
 .rthumb{ width:26px; height:26px; border-radius:50%; overflow:hidden; flex:0 0 auto; background:var(--av,#D9CBB8); display:inline-flex; align-items:center; justify-content:center; }
 .rthumb img{ width:100%; height:100%; object-fit:cover; display:block; }
-.rthumb .ph-avatar{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; color:#fff; }
+.rthumb .ph-avatar{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; color:var(--avfg,#fff); }
 .rname{ font-size:12.5px; font-weight:800; white-space:nowrap; }
 .rlink{ color:var(--muted); font-weight:900; }
 .rule-row .del-btn{ margin-left:auto; }
@@ -472,7 +472,7 @@ select.in, select.ctl-sel{ background:#fff; }
   display:flex; align-items:center; justify-content:center; border:1.5px solid #fff; box-shadow:0 1px 5px rgba(90,54,20,.16);
 }
 .sc-avatar img{ width:100%; height:100%; object-fit:cover; display:block; }
-.sc-avatar .ph-avatar{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:900; color:#fff; }
+.sc-avatar .ph-avatar{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:900; color:var(--avfg,#fff); }
 .sc-main{ flex:1; min-width:0; }
 .sc-top{ display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
 .sc-name{ font-size:14.5px; font-weight:900; letter-spacing:-.02em; overflow-wrap:anywhere; }
@@ -566,7 +566,7 @@ select.in, select.ctl-sel{ background:#fff; }
 .ps-stu:last-child{ border-bottom:0; }
 .ps-photo{ width:32px; height:32px; border-radius:50%; overflow:hidden; flex:0 0 auto; background:var(--av,#C9B8A4); display:flex; align-items:center; justify-content:center; border:1px solid #E3D8C7; }
 .ps-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
-.ps-photo .ph-avatar{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; color:#fff; }
+.ps-photo .ph-avatar{ width:100%; height:100%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; color:var(--avfg,#fff); }
 .ps-who{ display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; }
 .ps-line{ display:flex; align-items:center; flex-wrap:wrap; gap:2px 4px; min-width:0; }
 .ps-name{ font-size:12.5px; font-weight:900; letter-spacing:-.02em; white-space:nowrap; }
@@ -599,6 +599,29 @@ select.in, select.ctl-sel{ background:#fff; }
 .po-empty{ font-size:11px; font-weight:800; color:#B4A794; text-align:center; padding:12px 0 4px; }
 .po-zero .po-cls-head{ border-bottom-color:#D8CDBC; }
 .po-transfer{ margin-top:10px; font-size:10.5px; font-weight:800; color:#9C211A; }
+
+/* ── v15: 출신 반별 배정 한눈에 보기(전체 한 장 요약) — 세로줄 = 출신 반, 가로줄 = 새 반 ── */
+.po-mx{ width:100%; table-layout:fixed; border-collapse:collapse; margin-top:8px; }
+.po-mx th, .po-mx td{ border:1px solid #D9CEBC; vertical-align:top; }
+.po-mx thead{ display:table-header-group; }
+.po-mx thead th{ background:#F6EFE4; }
+.po-mx tr{ break-inside:avoid; page-break-inside:avoid; }
+.po-mx-corner{ width:54px; text-align:center; padding:5px 3px; font-size:9.5px; font-weight:800; color:#6b6257; line-height:1.3; }
+.po-mx-corner span{ display:block; }
+.po-mx-oh{ padding:5px 4px 5px; text-align:center; }
+.po-mx-obadge{ display:inline-block; min-width:30px; padding:2px 7px; border-radius:999px; background:var(--av,#C9B8A4); color:var(--avfg,#fff); font-size:11.5px; font-weight:900; letter-spacing:-.02em; line-height:1.3; }
+.po-mx-oc{ display:block; font-size:9px; font-weight:800; color:#5d554a; margin-top:2px; font-variant-numeric:tabular-nums; }
+.po-mx-rh{ width:60px; padding:5px; text-align:left; background:#FBF7F0; }
+.po-mx-rname{ display:block; font-size:12px; font-weight:900; letter-spacing:-.03em; }
+.po-mx-rc{ display:block; font-size:9px; font-weight:800; color:#5d554a; font-variant-numeric:tabular-nums; }
+.po-mx-cell{ padding:4px 5px 5px; min-width:0; }
+.po-mx-stu{ display:block; padding:1.5px 0; line-height:1.3; min-width:0; }
+.po-mx-num{ display:inline-block; min-width:13px; margin-right:3px; font-size:9px; font-weight:900; color:#7c7266; font-variant-numeric:tabular-nums; text-align:right; }
+.po-mx-name{ font-size:11px; font-weight:900; letter-spacing:-.02em; overflow-wrap:anywhere; }
+.po-mx-none{ background:#FCFAF6; }
+.po-mx-dash{ color:#C4B7A3; font-weight:800; }
+.po-mx-legend{ margin-top:6px; font-size:9.5px; font-weight:700; color:#7c7266; }
+#originPrintPreview .po-summary-sheet{ min-width:760px; }
 
 /* ─────────── 토스트 ─────────── */
 #toast{
@@ -697,6 +720,8 @@ select.in, select.ctl-sel{ background:#fff; }
     min-width:0; width:auto; padding:0; border-radius:0; box-shadow:none; font-size:9.5pt;
     -webkit-print-color-adjust:exact; print-color-adjust:exact;
   }
+  /* v15: 아바타·배지 색이 인쇄에서도 그대로(배경색 날아가지 않음) */
+  #printStage *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   #printStage .ps-head h1{ font-size:16pt; }
   #printStage .ps-grid{ grid-template-columns:repeat(var(--cols,3), minmax(0,1fr)); gap:4mm 4mm; }
   #printStage .ps-class{ border-color:#CFC3B0; }
@@ -711,15 +736,34 @@ select.in, select.ctl-sel{ background:#fff; }
   #printStage .po-name{ font-size:10.5pt; }
   #printStage .po-num, #printStage .po-cls-count{ font-size:8pt; }
   #printStage .po-empty, #printStage .po-transfer{ font-size:9pt; }
+  /* v15: 출신 반별 배정 한눈에 보기(전체 한 장 요약) */
+  #printStage .po-mx{ margin-top:2.2mm; }
+  #printStage .po-mx th, #printStage .po-mx td{ border-color:#CFC3B0; }
+  #printStage .po-mx thead th{ background:#F4ECE0 !important; }
+  #printStage .po-mx-rh{ width:15mm; padding:1.4mm; }
+  #printStage .po-mx-corner{ width:13mm; padding:1.4mm 0.8mm; font-size:7.5pt; }
+  #printStage .po-mx-oh{ padding:1.4mm 1mm; }
+  #printStage .po-mx-obadge{ min-width:9.5mm; padding:0.6mm 2mm; font-size:10pt; }
+  #printStage .po-mx-oc, #printStage .po-mx-rc{ font-size:8pt; margin-top:0.5mm; }
+  #printStage .po-mx-oh .po-mx-oc{ margin-top:0.5mm; }
+  #printStage .po-mx-rname{ font-size:10.5pt; }
+  #printStage .po-mx-cell{ padding:1.5mm 1.6mm 1.6mm; }
+  #printStage .po-mx-stu{ padding:0.5mm 0; line-height:1.3; }
+  #printStage .po-mx-num{ min-width:3.4mm; margin-right:0.9mm; font-size:8pt; }
+  #printStage .po-mx-name{ font-size:9.5pt; }
+  #printStage .po-mx-legend{ font-size:7.5pt; margin-top:1.5mm; }
+  #printStage .po-summary-sheet .ps-sub{ font-size:9pt; }
+  #printStage .po-mx-none{ background:#FCFAF6 !important; }
 }
 
-/* v14: 출신 반별 기본 아바타 색 — 1~6반 6색(7반 이상은 6색 순환), 같은 반은 늘 같은 색. 흰 글씨 대비 4.5:1 이상 */
-.av-c1{ --av:#2F6FD6; } /* 파랑 */
-.av-c2{ --av:#1E8050; } /* 초록 */
-.av-c3{ --av:#B55512; } /* 주황 */
-.av-c4{ --av:#7048B8; } /* 보라 */
-.av-c5{ --av:#0E7C86; } /* 청록 */
-.av-c6{ --av:#C23A5A; } /* 장미·빨강 */
+/* v15: 출신 반별 기본 아바타 색 — 노랑·빨강까지 확실히 구분되는 6색(7반 이상은 6색 순환), 같은 반은 늘 같은 색.
+   노랑처럼 밝은 바탕은 진한 글씨(--avfg:#111827), 나머지는 흰 글씨(--avfg:#FFFFFF). */
+.av-c1{ --av:#DC2626; --avfg:#FFFFFF; } /* 빨강 */
+.av-c2{ --av:#EA580C; --avfg:#FFFFFF; } /* 주황 */
+.av-c3{ --av:#FACC15; --avfg:#111827; } /* 노랑 — 진한 글씨 */
+.av-c4{ --av:#16A34A; --avfg:#FFFFFF; } /* 초록 */
+.av-c5{ --av:#2563EB; --avfg:#FFFFFF; } /* 파랑 */
+.av-c6{ --av:#7C3AED; --avfg:#FFFFFF; } /* 보라 */
 
 /* v13: 사진 없는 기본 아바타에 이름 첫 글자(성) 대신 출신 반 표시 (예: 5반) */
 .ph-avatar.av-cls{ white-space:nowrap; letter-spacing:-.03em; line-height:1; }

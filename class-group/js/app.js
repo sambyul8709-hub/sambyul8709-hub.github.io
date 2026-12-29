@@ -101,7 +101,7 @@
       ui: {
         tab: 0, filter: 'all', addClass: 5, order: 'girl', perRow: 'auto', showPhotos: true,
         method: 'balanced', exportOrder: 'girl', printPerRow: 'auto', printPhotos: true,
-        boardFilter: 'all', originPrintClass: 'all'
+        boardFilter: 'all', originPrintClass: 'all', originPrintLayout: 'one'
       }
     };
   }
@@ -271,6 +271,8 @@
     out.students.forEach(function (x) { if (!x.transfer) originSet[String(x.fromClass)] = true; });
     if (out.ui.boardFilter !== 'all' && !originSet[out.ui.boardFilter]) out.ui.boardFilter = 'all';
     if (out.ui.originPrintClass !== 'all' && !originSet[out.ui.originPrintClass]) out.ui.originPrintClass = 'all';
+    // v15: 출신 반별 배정표 인쇄 방식 — 'one' = 전체를 한 장에(한눈에 보기) · 'pages' = 반별 1쪽씩 (화면 상태만 — 저장 스키마 변화 없음)
+    out.ui.originPrintLayout = out.ui.originPrintLayout === 'pages' ? 'pages' : 'one';
     out.chosenCandidate = typeof out.chosenCandidate === 'number' ? out.chosenCandidate : -1;
     if (out.placement && out.placement.byId && typeof out.placement.byId === 'object') {
       var clean = {};
@@ -2622,8 +2624,8 @@
     var bfNote = $('#boardFilterNote'); if (bfNote) bfNote.hidden = !filterOn;
     var bfPrint = $('#boardPrintBtn');
     if (bfPrint) {
-      bfPrint.textContent = filterOn ? ('🖨 ' + bf + '반 배정표 인쇄') : '🖨 출신 반별 배정표 인쇄';
-      bfPrint.title = filterOn ? (bf + '반 아이들이 새 반 어디로 갔는지 A4 1쪽으로 인쇄해요') : '출신 반마다 1쪽씩 배정표를 인쇄해요';
+      bfPrint.textContent = filterOn ? ('🖨 ' + bf + '반 배정표 인쇄') : '🖨 출신 반 전체 한 장 인쇄';
+      bfPrint.title = filterOn ? (bf + '반 아이들이 새 반 어디로 갔는지 A4 1쪽으로 인쇄해요') : '모든 출신 반 아이들이 어디로 갔는지 A4 한 장 요약표로 한 번에 인쇄해요';
     }
 
     board.innerHTML = stats.cls.map(function (c) {
@@ -3137,10 +3139,55 @@
       '<div class="ps-foot"><span>' + esc(S.settings.grade) + '학년 ' + esc(g.label) + ' · ' + g.count + '명 중 ' + g.placed + '명 배정' + (g.transfers.length ? ' · 전출 ' + g.transfers.length + '명' : '') + '</span><span>반편성 웹앱 · ' + todayYMD() + '</span></div>' +
       '</div>';
   }
+  /* ── v15: 출신 반별 배정 한눈에 보기 — 모든 출신 반을 A4 한 장 표로 (세로줄 = 출신 반, 가로줄 = 새 반, 칸 안 = 올해 번호+이름) ── */
+  function originSummarySheetHtml(rep) {
+    var stats = rep.stats;
+    var origins = rep.groups;
+    var placed = origins.reduce(function (n, g) { return n + (g.placed || 0); }, 0);
+    var unplaced = origins.reduce(function (n, g) { return n + (g.unplaced || 0); }, 0);
+    var head = '<tr>' +
+      '<th class="po-mx-corner" scope="col"><span>새 반 ↓</span><span>출신 반 →</span></th>' +
+      origins.map(function (g) {
+        var no = fromClassColorNo({ fromClass: g.key });
+        return '<th class="po-mx-oh" scope="col" data-origin="' + esc(g.key) + '">' +
+          '<span class="po-mx-obadge' + (no ? ' av-c' + no : '') + '">' + esc(g.label) + '</span>' +
+          '<span class="po-mx-oc">' + g.count + '명</span></th>';
+      }).join('') + '</tr>';
+    var rows = stats.cls.map(function (c) {
+      var cells = origins.map(function (g) {
+        var grp = null;
+        g.groups.forEach(function (x) { if (x.idx === c.idx) grp = x; });
+        var list = grp ? grp.students : [];
+        var items = list.map(function (s) {
+          return '<span class="po-mx-stu"><span class="po-mx-num">' + esc(s.num) + '</span><span class="po-mx-name">' + esc(s.name || '이름 없음') + '</span></span>';
+        }).join('');
+        return '<td class="po-mx-cell' + (list.length ? '' : ' po-mx-none') + '" data-origin="' + esc(g.key) + '" data-new-class="' + c.idx + '">' +
+          (items || '<span class="po-mx-dash">—</span>') + '</td>';
+      }).join('');
+      return '<tr>' +
+        '<th class="po-mx-rh" scope="row"><span class="po-mx-rname">' + esc(c.name) + '</span><span class="po-mx-rc">' + c.count + '명</span></th>' +
+        cells + '</tr>';
+    }).join('');
+    var trans = origins.filter(function (g) { return g.transfers.length; }).map(function (g) {
+      return esc(g.label) + ' ' + g.transfers.map(function (s) { return esc(s.num + '번 ' + (s.name || '이름 없음')); }).join(', ');
+    });
+    return '<div class="print-sheet po-sheet po-summary-sheet" data-origin="summary" data-layout="one">' +
+      '<div class="ps-head">' +
+        '<h1>' + esc(S.settings.grade) + '학년 → ' + esc(S.settings.targetGrade) + '학년 출신 반별 배정 한눈에 보기</h1>' +
+        '<div class="ps-sub">' + todayYMD() + ' · 출신 반 ' + origins.length + '개 → ' + esc(S.settings.targetGrade) + '학년 ' + stats.K + '개 반 · ' + stats.totals.count + '명 (남 ' + stats.totals.male + ' · 여 ' + stats.totals.female + ') · 배정 ' + placed + '명' + (unplaced ? ' · 미배정 ' + unplaced + '명' : '') + '</div>' +
+      '</div>' +
+      '<table class="po-mx"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table>' +
+      (trans.length ? '<div class="po-transfer">🚪 전출 예정(편성 제외): ' + trans.join(' · ') + '</div>' : '') +
+      '<div class="po-mx-legend">세로줄 = 올해(출신) 반 · 가로줄 = 새 반 · 칸 안 숫자 = 올해 번호 · 출신 반 색은 앱의 6색과 같아요</div>' +
+      '<div class="ps-foot"><span>' + esc(S.settings.grade) + '학년 ' + origins.map(function (g) { return esc(g.label) + ' ' + g.placed + '명'; }).join(' · ') + '</span><span>반편성 웹앱 · ' + todayYMD() + '</span></div>' +
+      '</div>';
+  }
   function buildOriginPrintSheetsHtml() {
     if (!S.placement) return '';
     var rep = buildOriginReport();
     var key = S.ui.originPrintClass == null ? 'all' : String(S.ui.originPrintClass);
+    var layout = S.ui.originPrintLayout === 'pages' ? 'pages' : 'one';
+    if (key === 'all' && layout === 'one') return originSummarySheetHtml(rep);   // v15: 전체 = 한 장에 한눈에
     var list = rep.groups;
     if (key !== 'all') list = list.filter(function (g) { return g.key === key; });
     if (!list.length) {
@@ -3154,11 +3201,14 @@
     var origins = originClassList();
     var cur = S.ui.originPrintClass == null ? 'all' : String(S.ui.originPrintClass);
     if (cur !== 'all' && !origins.some(function (o) { return o.key === cur; })) { cur = 'all'; S.ui.originPrintClass = 'all'; }
+    var layout = S.ui.originPrintLayout === 'pages' ? 'pages' : 'one';
     if (sel) {
-      sel.innerHTML = '<option value="all">전체 — 반마다 1쪽</option>' + origins.map(function (o) {
-        return '<option value="' + esc(o.key) + '">' + esc(o.label) + ' (' + o.count + '명)</option>';
-      }).join('');
-      sel.value = cur;
+      sel.innerHTML = '<option value="all">전체 — 한 장에 한눈에</option>' +
+        '<option value="all:pages">전체 — 반별 1쪽씩 (' + origins.length + '쪽)</option>' +
+        origins.map(function (o) {
+          return '<option value="' + esc(o.key) + '">' + esc(o.label) + ' (' + o.count + '명)</option>';
+        }).join('');
+      sel.value = cur === 'all' ? (layout === 'pages' ? 'all:pages' : 'all') : cur;
     }
     var ready = !!S.placement && Object.keys(S.placement.byId || {}).length > 0;
     var btn = $('#originPrintBtn'); if (btn) btn.disabled = !ready;
@@ -3178,6 +3228,7 @@
     if (!requirePlacement()) return;
     var bf = S.ui.boardFilter == null ? 'all' : String(S.ui.boardFilter);
     S.ui.originPrintClass = bf;
+    if (bf === 'all') S.ui.originPrintLayout = 'one';   // v15: 필터 '전체'에서 인쇄 버튼 → 출신 반 전체를 한 장에
     saveSoon();
     renderOriginPrintPreview();
     doOriginPrint();
@@ -4359,7 +4410,13 @@
     $('#exportOrderSelect').addEventListener('change', function () { S.ui.exportOrder = this.value; saveSoon(); renderPrintPreview(); renderOriginPrintPreview(); });
     $('#printPerRowSelect').addEventListener('change', function () { S.ui.printPerRow = this.value; saveSoon(); renderPrintPreview(); });
     $('#printPhotosToggle').addEventListener('change', function () { S.ui.printPhotos = this.checked; saveSoon(); renderPrintPreview(); });
-    $('#originPrintClassSelect').addEventListener('change', function () { S.ui.originPrintClass = this.value || 'all'; saveSoon(); renderOriginPrintPreview(); });
+    $('#originPrintClassSelect').addEventListener('change', function () {
+      var v = this.value || 'all';
+      if (v === 'all:pages') { S.ui.originPrintClass = 'all'; S.ui.originPrintLayout = 'pages'; }
+      else if (v === 'all') { S.ui.originPrintClass = 'all'; S.ui.originPrintLayout = 'one'; }
+      else { S.ui.originPrintClass = v; }
+      saveSoon(); renderOriginPrintPreview();
+    });
 
     // 모달 안 입력
     var modalRoot = $('#modalRoot');
