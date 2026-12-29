@@ -1713,6 +1713,10 @@
   // v11: 출신 반(올해 반)별 인원 균형 가중치 — 새 반마다 출신 반 아이들이 최대 1명 차로 흩어지게.
   // (우선순위: 규칙 위반 > 동명이인 같은 반 충돌 > 반 총 인원 > ⭐ 학습우수&유니콘 > 출신 반 > 남·여·등수·부담·다른 특성)
   var FROM_VAR_W = 500, FROM_RANGE_W = 1500;
+  // v12: 출신 반 × 성별 균형 가중치 — 한 출신 반의 남학생·여학생이 각각 새 반마다 최대 1명 차로 흩어지게.
+  // ('여 1·남 3' 같은 쏠림 방지. 범위 페널티(600)는 등수(300)보다 위에 두어 1명 차를 지키고,
+  //  분산(150)은 등수 균형을 해치지 않도록 등수(300)보다 아래에 둔다.)
+  var FROM_GENDER_VAR_W = 150, FROM_GENDER_RANGE_W = 600;
   // v11: 성을 뺀 이름(동명이인) 같은 반 충돌 가중치 — 규칙은 1e12로 더 높고, 반 인원(100000)보다 훨씬 높다.
   // 여러 명이 같은 이름일 때는 한 반에 ceil(이름 인원 ÷ 반 수)명까지만 허용하고, 그 위로 몰릴수록 크게 올라간다.
   var SAME_NAME_W = 1e8, SAME_NAME_VAR_W = 200;
@@ -1761,9 +1765,13 @@
     });
     var fromF = fcKeys.length;
     atoms.forEach(function (a) {
-      var farr = new Array(fromF).fill(0);
-      a.members.forEach(function (s) { farr[fcIndex[String(s.fromClass)]]++; });
-      a.from = farr;
+      var farr = new Array(fromF).fill(0), fmarr = new Array(fromF).fill(0), ffarr = new Array(fromF).fill(0);
+      a.members.forEach(function (s) {
+        var fi0 = fcIndex[String(s.fromClass)];
+        farr[fi0]++;
+        if (s.gender === '남') fmarr[fi0]++; else if (s.gender === '여') ffarr[fi0]++;
+      });
+      a.from = farr; a.fromM = fmarr; a.fromF = ffarr;
     });
     // 출신 반이 1개뿐이면 반 총 인원 균형과 같으므로 따로 계산하지 않는다.
     var useFrom = fromF > 1;
@@ -1818,8 +1826,11 @@
     var sm = prob.useRank ? new Array(K).fill(0) : null, sf = prob.useRank ? new Array(K).fill(0) : null;
     var tw = []; for (var t = 0; t < T; t++) tw.push(new Array(K).fill(0));
     var hiArr = prob.hiOn ? new Array(K).fill(0) : null;
-    var fromArr = null;
-    if (prob.useFrom) { fromArr = []; for (var f0 = 0; f0 < prob.fromF; f0++) fromArr.push(new Array(K).fill(0)); }
+    var fromArr = null, fromMArr = null, fromFArr = null;
+    if (prob.useFrom) {
+      fromArr = []; fromMArr = []; fromFArr = [];
+      for (var f0 = 0; f0 < prob.fromF; f0++) { fromArr.push(new Array(K).fill(0)); fromMArr.push(new Array(K).fill(0)); fromFArr.push(new Array(K).fill(0)); }
+    }
     var gnArr = null;
     if (prob.useName) { gnArr = []; for (var n0 = 0; n0 < prob.nameG; n0++) gnArr.push(new Array(K).fill(0)); }
     for (var i = 0; i < nA; i++) {
@@ -1828,7 +1839,7 @@
       if (prob.useRank) { sm[c] += a.strM; sf[c] += a.strF; }
       for (var tt = 0; tt < T; tt++) tw[tt][c] += a.traitW[tt];
       if (hiArr) hiArr[c] += a.hi;
-      if (fromArr) { for (var f1 = 0; f1 < prob.fromF; f1++) fromArr[f1][c] += a.from[f1]; }
+      if (fromArr) { for (var f1 = 0; f1 < prob.fromF; f1++) { fromArr[f1][c] += a.from[f1]; fromMArr[f1][c] += a.fromM[f1]; fromFArr[f1][c] += a.fromF[f1]; } }
       if (gnArr) { for (var n1 = 0; n1 < prob.nameG; n1++) if (a.gn[n1]) gnArr[n1][c] += a.gn[n1]; }
     }
     var viol = prob.hardConflicts;
@@ -1859,6 +1870,11 @@
       for (var f2 = 0; f2 < prob.fromF; f2++) {
         var fa = fromArr[f2], faMax = Math.max.apply(null, fa), faMin = Math.min.apply(null, fa);
         cost += FROM_VAR_W * variance(fa) + FROM_RANGE_W * Math.max(0, faMax - faMin - 1);
+        // v12: 출신 반 × 성별 — 그 출신 반 남학생·여학생이 각각 새 반마다 최대 1명 차.
+        var fmA = fromMArr[f2], fmMax = Math.max.apply(null, fmA), fmMin = Math.min.apply(null, fmA);
+        cost += FROM_GENDER_VAR_W * variance(fmA) + FROM_GENDER_RANGE_W * Math.max(0, fmMax - fmMin - 1);
+        var ffA = fromFArr[f2], ffMax = Math.max.apply(null, ffA), ffMin = Math.min.apply(null, ffA);
+        cost += FROM_GENDER_VAR_W * variance(ffA) + FROM_GENDER_RANGE_W * Math.max(0, ffMax - ffMin - 1);
       }
     }
     if (prob.useRank) cost += prob.rankW * (variance(sm) + variance(sf));
@@ -1894,29 +1910,52 @@
       var sinceImp = 0;
       for (var it = 0; it < iters && sinceImp < patience; it++) {
         var cand;
-        if (prob.useFrom && rng() < 0.25) {
-          // v11: 출신 반 균형을 노린 맞바꾸기 — 한 출신 반이 가장 많이 간 반(많)과 가장 적게 간 반(적)을 골라,
-          // ‘많’의 그 출신 학생과 ‘적’에서 ‘많’으로 옮기면 ‘적’의 출신 분포도 좋아지는 학생을 맞바꾼다.
-          var F = prob.fromF, fcC = [], fi;
-          for (fi = 0; fi < F; fi++) fcC.push(new Array(K).fill(0));
+        if (prob.useFrom && rng() < 0.3) {
+          // v12: 출신 반 × 성별 균형을 노린 맞바꾸기 — 한 출신 반·성별이 가장 많이 간 반(많)과
+          // 가장 적게 간 반(적)을 골라, ‘많’의 그 학생과 ‘적’에서 ‘많’의 분포도 좋아지는 학생을 맞바꾼다.
+          // (절반은 성별 지정, 절반은 기존처럼 출신 반 총인원 기준)
+          var F = prob.fromF, fcC = [], fcM = [], fcF = [], fi;
+          for (fi = 0; fi < F; fi++) { fcC.push(new Array(K).fill(0)); fcM.push(new Array(K).fill(0)); fcF.push(new Array(K).fill(0)); }
           for (fi = 0; fi < n; fi++) {
-            var af = atoms[fi].from, ac = assign[fi];
-            for (var fk = 0; fk < F; fk++) if (af[fk]) fcC[fk][ac] += af[fk];
+            var af = atoms[fi].from, afm = atoms[fi].fromM, aff = atoms[fi].fromF, ac = assign[fi];
+            for (var fk = 0; fk < F; fk++) {
+              if (af[fk]) fcC[fk][ac] += af[fk];
+              if (afm[fk]) fcM[fk][ac] += afm[fk];
+              if (aff[fk]) fcF[fk][ac] += aff[fk];
+            }
           }
           var fPick = Math.floor(rng() * F), cMax = 0, cMin = 0;
+          var gSpec = rng() < 0.5 ? (rng() < 0.5 ? 1 : 2) : 0;   // 1=남, 2=여, 0=출신 반 총인원
+          var pickArr = gSpec === 1 ? fcM : (gSpec === 2 ? fcF : fcC);
           for (var cc = 1; cc < K; cc++) {
-            if (fcC[fPick][cc] > fcC[fPick][cMax]) cMax = cc;
-            if (fcC[fPick][cc] < fcC[fPick][cMin]) cMin = cc;
+            if (pickArr[fPick][cc] > pickArr[fPick][cMax]) cMax = cc;
+            if (pickArr[fPick][cc] < pickArr[fPick][cMin]) cMin = cc;
           }
-          if (cMax === cMin) continue;
+          if (pickArr[fPick][cMax] === pickArr[fPick][cMin]) {
+            if (gSpec === 0) continue;
+            gSpec = 0; cMax = 0; cMin = 0;
+            for (var cc1 = 1; cc1 < K; cc1++) {
+              if (fcC[fPick][cc1] > fcC[fPick][cMax]) cMax = cc1;
+              if (fcC[fPick][cc1] < fcC[fPick][cMin]) cMin = cc1;
+            }
+            if (cMax === cMin) continue;
+          }
           var xs = [];
-          for (var xi = 0; xi < n; xi++) if (assign[xi] === cMax && atoms[xi].from[fPick] > 0) xs.push(xi);
+          for (var xi = 0; xi < n; xi++) {
+            if (assign[xi] !== cMax) continue;
+            var xv = gSpec === 1 ? atoms[xi].fromM[fPick] : (gSpec === 2 ? atoms[xi].fromF[fPick] : atoms[xi].from[fPick]);
+            if (xv > 0) xs.push(xi);
+          }
           if (!xs.length) continue;
           var xPick = xs[Math.floor(rng() * xs.length)], bestY = -1, bestGain = -Infinity;
           for (var yi = 0; yi < n; yi++) {
             if (assign[yi] !== cMin) continue;
-            var ay = atoms[yi].from, gain = 0;
-            for (var fk2 = 0; fk2 < F; fk2++) if (ay[fk2]) gain += (fcC[fk2][cMin] - fcC[fk2][cMax]) * ay[fk2];
+            var ay = atoms[yi].from, aym = atoms[yi].fromM, ayf = atoms[yi].fromF, gain = 0;
+            for (var fk2 = 0; fk2 < F; fk2++) {
+              if (ay[fk2]) gain += (fcC[fk2][cMin] - fcC[fk2][cMax]) * ay[fk2];
+              if (aym[fk2]) gain += (fcM[fk2][cMin] - fcM[fk2][cMax]) * aym[fk2];
+              if (ayf[fk2]) gain += (fcF[fk2][cMin] - fcF[fk2][cMax]) * ayf[fk2];
+            }
             if (gain > bestGain) { bestGain = gain; bestY = yi; }
           }
           if (bestY < 0) continue;
@@ -2146,15 +2185,22 @@
       var count = new Array(Kc).fill(0), male = new Array(Kc).fill(0), female = new Array(Kc).fill(0), burden = new Array(Kc).fill(0);
       var sm3 = strMap ? new Array(Kc).fill(0) : null, sf3 = strMap ? new Array(Kc).fill(0) : null;
       var hi3 = prob.hiOn ? new Array(Kc).fill(0) : null;
-      var from3 = null;
-      if (prob.useFrom) { from3 = []; for (var f0 = 0; f0 < prob.fromF; f0++) from3.push(new Array(Kc).fill(0)); }
+      var from3 = null, fromM3 = null, fromF3 = null;
+      if (prob.useFrom) {
+        from3 = []; fromM3 = []; fromF3 = [];
+        for (var f0 = 0; f0 < prob.fromF; f0++) { from3.push(new Array(Kc).fill(0)); fromM3.push(new Array(Kc).fill(0)); fromF3.push(new Array(Kc).fill(0)); }
+      }
       var gn3 = null;
       if (prob.useName) { gn3 = []; for (var n0 = 0; n0 < prob.nameG; n0++) gn3.push(new Array(Kc).fill(0)); }
       active.forEach(function (s) {
         var c = asg[s.id]; count[c]++; if (s.gender === '남') male[c]++; else if (s.gender === '여') female[c]++;
         burden[c] += studentBurden(s);
         if (hi3 && s.traits && s.traits.t_learn_hi) hi3[c]++;
-        if (from3) from3[prob.fcIndex[String(s.fromClass)]][c]++;
+        if (from3) {
+          var fci3 = prob.fcIndex[String(s.fromClass)];
+          from3[fci3][c]++;
+          if (s.gender === '남') fromM3[fci3][c]++; else if (s.gender === '여') fromF3[fci3][c]++;
+        }
         if (gn3 && prob.nameGroupOf[s.id] !== undefined) gn3[prob.nameGroupOf[s.id]][c]++;
         if (strMap && hasScoreVal(s)) { if (s.gender === '남') sm3[c] += (strMap[s.id] || 0); else if (s.gender === '여') sf3[c] += (strMap[s.id] || 0); }
       });
@@ -2164,6 +2210,10 @@
         for (var f1 = 0; f1 < prob.fromF; f1++) {
           var fa3 = from3[f1];
           fromPen += FROM_VAR_W * va(fa3) + FROM_RANGE_W * Math.max(0, Math.max.apply(null, fa3) - Math.min.apply(null, fa3) - 1);
+          // v12: 출신 반 × 성별 — 남학생·여학생 각각 새 반마다 최대 1명 차.
+          var fm3 = fromM3[f1], ff3 = fromF3[f1];
+          fromPen += FROM_GENDER_VAR_W * va(fm3) + FROM_GENDER_RANGE_W * Math.max(0, Math.max.apply(null, fm3) - Math.min.apply(null, fm3) - 1);
+          fromPen += FROM_GENDER_VAR_W * va(ff3) + FROM_GENDER_RANGE_W * Math.max(0, Math.max.apply(null, ff3) - Math.min.apply(null, ff3) - 1);
         }
       }
       var namePen = 0;
@@ -2203,6 +2253,23 @@
         if (!xs2.length || !ys2.length) continue;
         x2 = xs2[Math.floor(rng() * xs2.length)];
         y3 = ys2[Math.floor(rng() * ys2.length)];
+      } else if (prob.useFrom && rng() < 0.35) {
+        // v12: 출신 반 × 성별 맞바꾸기 — 그 출신 반·성별이 가장 많은 반(많)과 가장 적은 반(적)에서 하나씩.
+        var fgF = Math.floor(rng() * prob.fromF), fgG = rng() < 0.5 ? '남' : '여';
+        var fgC = new Array(Kc).fill(0), fgX = [], fgY = [];
+        for (var fgi = 0; fgi < active.length; fgi++) {
+          var fgS = active[fgi], fgCl = assign[fgS.id];
+          if (prob.fcIndex[String(fgS.fromClass)] === fgF && fgS.gender === fgG) { fgC[fgCl]++; fgX.push(fgS); }
+          fgY.push(fgS);
+        }
+        var fgMx = 0, fgMn = 0;
+        for (var fgq = 1; fgq < Kc; fgq++) { if (fgC[fgq] > fgC[fgMx]) fgMx = fgq; if (fgC[fgq] < fgC[fgMn]) fgMn = fgq; }
+        if (fgMx === fgMn) continue;
+        var fgXs = fgX.filter(function (s0) { return assign[s0.id] === fgMx; });
+        var fgYs = fgY.filter(function (s0) { return assign[s0.id] === fgMn; });
+        if (!fgXs.length || !fgYs.length) continue;
+        x2 = fgXs[Math.floor(rng() * fgXs.length)];
+        y3 = fgYs[Math.floor(rng() * fgYs.length)];
       } else {
         x2 = active[Math.floor(rng() * active.length)]; y3 = active[Math.floor(rng() * active.length)];
         if (!x2 || !y3 || x2.id === y3.id || assign[x2.id] === assign[y3.id]) continue;
