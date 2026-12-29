@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="반편성">
 <meta name="application-name" content="반편성">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 
@@ -240,6 +240,11 @@
         </div>
       </div>
       <div id="balanceBanner" class="banner" hidden></div>
+      <div id="boardFilterBar" class="board-filter-bar" hidden>
+        <div class="filter-tabs" id="boardFilters" role="group" aria-label="출신 반(올해 반)만 보기"></div>
+        <span class="board-filter-note" id="boardFilterNote" hidden>반별 부담·등수 배지는 전체 학생 기준이에요</span>
+        <button class="btn sm" data-act="print-origin" id="boardPrintBtn" title="출신 반마다 1쪽씩 배정표를 인쇄해요">🖨 출신 반별 배정표 인쇄</button>
+      </div>
       <div class="board-wrap" id="boardWrap" hidden><div class="board" id="board"></div></div>
       <div id="transferStrip" class="transfer-strip" hidden></div>
       <div id="boardEmpty" class="empty" style="margin-top:12px;">학생을 모으고 위의 <b>🎲 자동으로 나누기</b>를 누르면 여기에 반별로 나뉜 결과가 나와요.</div>
@@ -269,7 +274,7 @@
           <div class="ex-icon">📊</div>
           <div class="ex-body">
             <b>엑셀 파일 (.xlsx)</b>
-            <p>반별명렬표 · 반별 명렬표(1반~) · 균형통계 시트가 한 파일에 들어가요.</p>
+            <p>반별명렬표 · 반별 명렬표(1반~) · 균형통계 · 출신 반별 배정표 시트가 한 파일에 들어가요.</p>
             <button class="btn primary sm" data-act="export-xlsx" id="exportXlsxBtn">📊 엑셀 파일 내려받기</button>
           </div>
         </div>
@@ -317,6 +322,20 @@
       </div>
       <div class="print-preview-wrap" id="printPreviewWrap"><div id="printPreview"></div></div>
     </div>
+
+    <div class="card pad" id="originPrintCard">
+      <h3 class="sub-h">🖨 출신 반별 배정표 (우리 반 아이들 어디로 갔나)</h3>
+      <p class="hint" style="margin-top:3px;">올해 반(출신 반)마다 1쪽씩 — 우리 반 아이들이 새 1~N반 중 어디로 갔는지 이름·번호·성별로 정리해 인쇄해요. 인쇄 창에서 <b>PDF로 저장</b>을 고를 수도 있어요.</p>
+      <div class="print-controls">
+        <label class="ctl">출신 반
+          <select id="originPrintClassSelect" aria-label="출신 반별 배정표 출신 반 선택">
+            <option value="all">전체 — 반마다 1쪽</option>
+          </select>
+        </label>
+        <button class="btn primary" data-act="open-origin-print" id="originPrintBtn">🖨 출신 반별 배정표 인쇄 / PDF로 저장</button>
+      </div>
+      <div class="print-preview-wrap" id="originPrintPreviewWrap"><div id="originPrintPreview"></div></div>
+    </div>
   </section>
 </main>
 
@@ -334,6 +353,6 @@
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/jszip.min.js"></script>
 <script src="hwpx.js"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>

@@ -72,7 +72,8 @@
       applied: null,
       ui: {
         tab: 0, filter: 'all', addClass: 5, order: 'girl', perRow: 'auto', showPhotos: true,
-        method: 'balanced', exportOrder: 'girl', printPerRow: 'auto', printPhotos: true
+        method: 'balanced', exportOrder: 'girl', printPerRow: 'auto', printPhotos: true,
+        boardFilter: 'all', originPrintClass: 'all'
       }
     };
   }
@@ -235,6 +236,13 @@
     }
     out.ui.printPerRow = out.ui.printPerRow || 'auto';
     out.ui.method = out.ui.method === 'snake' ? 'snake' : 'balanced';
+    // v10: ③ 나누기 출신 반 필터 · 출신 반별 배정표 인쇄 선택 (화면 상태만 — 저장 스키마 변화 없음)
+    out.ui.boardFilter = out.ui.boardFilter == null || out.ui.boardFilter === '' ? 'all' : String(out.ui.boardFilter);
+    out.ui.originPrintClass = out.ui.originPrintClass == null || out.ui.originPrintClass === '' ? 'all' : String(out.ui.originPrintClass);
+    var originSet = {};
+    out.students.forEach(function (x) { if (!x.transfer) originSet[String(x.fromClass)] = true; });
+    if (out.ui.boardFilter !== 'all' && !originSet[out.ui.boardFilter]) out.ui.boardFilter = 'all';
+    if (out.ui.originPrintClass !== 'all' && !originSet[out.ui.originPrintClass]) out.ui.originPrintClass = 'all';
     out.chosenCandidate = typeof out.chosenCandidate === 'number' ? out.chosenCandidate : -1;
     if (out.placement && out.placement.byId && typeof out.placement.byId === 'object') {
       var clean = {};
@@ -371,6 +379,19 @@
     });
   }
   function activeStudents() { return S.students.filter(function (s) { return !s.transfer; }); }
+  // 출신 반(올해 반) 목록 — 전출 예정을 뺀 명단 기준, 오름차순 (v10)
+  function originClassList() {
+    var map = {}, meta = {};
+    activeStudents().forEach(function (s) {
+      var k = String(s.fromClass);
+      map[k] = (map[k] || 0) + 1;
+      meta[k] = meta[k] || { male: 0, female: 0 };
+      if (s.gender === '남') meta[k].male++; else if (s.gender === '여') meta[k].female++;
+    });
+    return Object.keys(map).sort(function (a, b) { return (Number(a) || 0) - (Number(b) || 0); }).map(function (k) {
+      return { key: k, label: k + '반', count: map[k], male: meta[k].male, female: meta[k].female };
+    });
+  }
 
   /* ─────────── 성적 기준: 등수(1=상위) ↔ 점수(큰 수=상위) ─────────── */
   function scoreMode() { return (S && S.meta && S.meta.scoreMode === 'score') ? 'score' : 'rank'; }
@@ -2087,6 +2108,7 @@
     var transfers = S.students.filter(function (s) { return s.transfer; });
     if (!S.placement) {
       boardWrap.hidden = true; banner.hidden = true; empty.hidden = false; trans.hidden = true;
+      var bfBar0 = $('#boardFilterBar'); if (bfBar0) bfBar0.hidden = true;
       var hasStudents = activeStudents().length > 0;
       empty.innerHTML = hasStudents
         ? '위의 <b>🎲 자동으로 나누기</b>나 <b>📊 세 가지 안 만들어 견주기</b>를 누르면 여기에 반별로 나뉜 결과가 나와요.'
@@ -2126,20 +2148,44 @@
     board.style.gridTemplateColumns = perRow === 'auto' ? 'repeat(auto-fill, minmax(232px, 1fr))' : 'repeat(' + Number(perRow) + ', minmax(212px, 1fr))';
     board.classList.toggle('compact', S.ui.showPhotos === false);
 
+    // v10: 출신 반(올해 반) 필터 — 고른 반 아이들만 새 반별 보드에 추려 보여요.
+    var origins = originClassList();
+    var bf = S.ui.boardFilter == null ? 'all' : String(S.ui.boardFilter);
+    if (bf !== 'all' && !origins.some(function (o) { return o.key === bf; })) { bf = 'all'; S.ui.boardFilter = 'all'; }
+    var filterOn = bf !== 'all';
+    var bfTotal = origins.reduce(function (n, o) { return n + o.count; }, 0);
+    var bfHtml = '<button class="ftab' + (bf === 'all' ? ' on' : '') + '" data-act="set-board-filter" data-filter="all" aria-pressed="' + (bf === 'all' ? 'true' : 'false') + '">전체<b>' + bfTotal + '</b></button>';
+    origins.forEach(function (o) {
+      bfHtml += '<button class="ftab' + (bf === o.key ? ' on' : '') + '" data-act="set-board-filter" data-filter="' + esc(o.key) + '" aria-pressed="' + (bf === o.key ? 'true' : 'false') + '">' + esc(o.label) + '<b>' + o.count + '</b></button>';
+    });
+    var bfFilters = $('#boardFilters'); if (bfFilters) bfFilters.innerHTML = bfHtml;
+    var bfBar = $('#boardFilterBar'); if (bfBar) bfBar.hidden = false;
+    var bfNote = $('#boardFilterNote'); if (bfNote) bfNote.hidden = !filterOn;
+    var bfPrint = $('#boardPrintBtn');
+    if (bfPrint) {
+      bfPrint.textContent = filterOn ? ('🖨 ' + bf + '반 배정표 인쇄') : '🖨 출신 반별 배정표 인쇄';
+      bfPrint.title = filterOn ? (bf + '반 아이들이 새 반 어디로 갔는지 A4 1쪽으로 인쇄해요') : '출신 반마다 1쪽씩 배정표를 인쇄해요';
+    }
+
     board.innerHTML = stats.cls.map(function (c) {
       var gb = genderBalanceBadge(c);
       var tc = stats.traits.filter(function (t) { return c.traitCounts[t.id]; }).map(function (t) {
         return '<span class="tcount" style="' + traitStyle(t.id) + '" title="' + esc(t.name + ' ' + c.traitCounts[t.id] + '명') + '">' + esc(t.icon) + ' ' + c.traitCounts[t.id] + '</span>';
       }).join('');
-      var cards = c.sorted.map(function (s) { return stuCardHtml(s, !!violIds[s.id]); }).join('');
+      var shown = filterOn ? c.sorted.filter(function (s) { return String(s.fromClass) === bf; }) : c.sorted;
+      var cards = shown.map(function (s) { return stuCardHtml(s, !!violIds[s.id]); }).join('');
+      var countHtml = filterOn
+        ? '<span class="cls-count cls-fcount">' + esc(bf) + '반 <b>' + shown.length + '</b>명</span><span class="cls-count cls-total">전체 남 ' + c.male + ' · 여 ' + c.female + ' · 계 ' + c.count + '</span>'
+        : '<span class="cls-count">남 ' + c.male + ' · 여 ' + c.female + ' · 계 ' + c.count + '</span>';
+      var emptyHint = filterOn ? '<div class="drop-hint filter-none">없음</div>' : '<div class="drop-hint">여기로 끌어다 놓아 보세요</div>';
       return '<div class="cls-col" data-class="' + c.idx + '">' +
         '<div class="cls-head">' +
-          '<div class="cls-title"><span class="cls-name">' + esc(c.name) + '</span><span class="cls-count">남 ' + c.male + ' · 여 ' + c.female + ' · 계 ' + c.count + '</span></div>' +
-          '<div class="cls-badges"><span class="badge ' + (gb.ok ? 'ok' : 'warn') + '">' + esc(gb.label) + '</span><span class="badge neutral">부담 ' + c.burden + '</span>' +
-          (stats.hasRank ? '<span class="badge neutral rank-badge" title="그 반 남학생·여학생의 등수 균형 점수 합 (각 성별 1등=1, 꼴등=0)">등수 남 ' + c.strM.toFixed(1) + ' · 여 ' + c.strF.toFixed(1) + '</span>' : '') + '</div>' +
+          '<div class="cls-title"><span class="cls-name">' + esc(c.name) + '</span>' + countHtml + '</div>' +
+          '<div class="cls-badges"' + (filterOn ? ' title="반 전체 학생 기준"' : '') + '><span class="badge ' + (gb.ok ? 'ok' : 'warn') + '">' + esc(gb.label) + '</span><span class="badge neutral">부담 ' + c.burden + '</span>' +
+          (stats.hasRank ? '<span class="badge neutral rank-badge" title="그 반 남학생·여학생의 등수 균형 점수 합 (각 성별 1등=1, 꼴등=0) — 반 전체 기준">등수 남 ' + c.strM.toFixed(1) + ' · 여 ' + c.strF.toFixed(1) + '</span>' : '') + '</div>' +
           (tc ? '<div class="cls-traits">' + tc + '</div>' : '') +
         '</div>' +
-        '<div class="cls-drop" data-class="' + c.idx + '">' + (cards || '<div class="drop-hint">여기로 끌어다 놓아 보세요</div>') + '</div>' +
+        '<div class="cls-drop" data-class="' + c.idx + '">' + (cards || emptyHint) + '</div>' +
         '</div>';
     }).join('');
     boardWrap.hidden = false; empty.hidden = true;
@@ -2355,7 +2401,7 @@
       XLSX.utils.book_append_sheet(wb, ws1, '반별명렬표');
 
       // 2) 반별 명렬표
-      var usedNames = { '반별명렬표': true, '균형통계': true };
+      var usedNames = { '반별명렬표': true, '균형통계': true, '출신 반별 배정표': true };
       for (var ci2 = 0; ci2 < K; ci2++) {
         var cc = stats.cls[ci2];
         var sheetName = safeSheetName(names[ci2], usedNames);
@@ -2408,6 +2454,39 @@
       wsS['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(3, statAoa[2].length - 1) } }];
       wsS['!cols'] = [{ wch: 18 }].concat(names.map(function () { return { wch: 9 }; }), [{ wch: 7 }, { wch: 7 }, { wch: 8 }]);
       XLSX.utils.book_append_sheet(wb, wsS, '균형통계');
+
+      // 4) 출신 반별 배정표 (v10) — 올해 반(출신 반)마다 새 반별로 누가 어디로 갔는지
+      var repO = buildOriginReport();
+      var oao = [], omerges = [];
+      oao.push([S.settings.targetGrade + '학년 출신 반별 배정표 (' + todayYMD() + ')']);
+      omerges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 4 } });
+      oao.push(['출신 반(올해 반)마다 새 반별로 누가 어디로 갔는지 정리했어요.']);
+      omerges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: 4 } });
+      oao.push([]);
+      repO.groups.forEach(function (g) {
+        var hdrRow = oao.length;
+        var sumTxt = g.groups.filter(function (x) { return x.count > 0; }).map(function (x) { return x.name + ' ' + x.count + '명'; }).join(' · ');
+        oao.push([S.settings.grade + '학년 ' + g.label + ' · ' + g.count + '명 (남 ' + g.male + ' · 여 ' + g.female + ') → 배정 ' + g.placed + '명' + (g.unplaced ? ' · 미배정 ' + g.unplaced + '명' : '') + (sumTxt ? ' — ' + sumTxt : '')]);
+        omerges.push({ s: { r: hdrRow, c: 0 }, e: { r: hdrRow, c: 4 } });
+        oao.push(['새 반', '번호', '이름', '성별', '비고']);
+        g.groups.forEach(function (grp) {
+          if (!grp.students.length) {
+            oao.push([grp.name + ' (0명)', '', '없음', '', '']);
+            return;
+          }
+          var startRow = oao.length;
+          grp.students.forEach(function (s, idx) {
+            oao.push([idx === 0 ? (grp.name + ' (' + grp.count + '명)') : '', s.num, s.name || '이름 없음', s.gender || '', idx === 0 ? noteText(s) : '']);
+          });
+          if (grp.count > 1) omerges.push({ s: { r: startRow, c: 0 }, e: { r: startRow + grp.count - 1, c: 0 } });
+        });
+        oao.push(['합계', g.placed + '명', '', '', g.transfers.length ? ('전출 예정(편성 제외): ' + g.transfers.map(function (s) { return s.num + '번 ' + (s.name || '이름 없음'); }).join(', ')) : '']);
+        oao.push([]);
+      });
+      var wsO = XLSX.utils.aoa_to_sheet(oao);
+      wsO['!merges'] = omerges;
+      wsO['!cols'] = [{ wch: 14 }, { wch: 6 }, { wch: 12 }, { wch: 6 }, { wch: 34 }];
+      XLSX.utils.book_append_sheet(wb, wsO, '출신 반별 배정표');
 
       XLSX.writeFile(wb, '반편성_' + S.settings.targetGrade + '학년_' + todayYMD() + '.xlsx');
       toast('엑셀 파일을 내려받았어요 — 시트 ' + wb.SheetNames.length + '개', 'ok');
@@ -2483,6 +2562,7 @@
   }
 
   /* ── 인쇄(PDF) ── */
+  var printMode = 'class';   // 'class' = 새 반별 명단 인쇄 · 'origin' = 출신 반별 배정표 인쇄 (v10)
   function buildPrintSheetHtml() {
     if (!S.placement) return '';
     var stats = computeStats(S.placement.byId);
@@ -2547,13 +2627,101 @@
     $('#printStage').innerHTML = html;
   }
   function preparePrintStage() {
-    if (S.placement) $('#printStage').innerHTML = buildPrintSheetHtml();
+    if (S.placement) $('#printStage').innerHTML = printMode === 'origin' ? buildOriginPrintSheetsHtml() : buildPrintSheetHtml();
     else $('#printStage').innerHTML = '';
   }
   function doPrint() {
     if (!requirePlacement()) return;
+    printMode = 'class';
     preparePrintStage();
     setTimeout(function () { window.print(); }, 40);
+  }
+
+  /* ── 출신 반별 배정표 (v10): 출신 반 1개 = A4 1쪽, 새 1~N반별로 누가 갔는지 ── */
+  function buildOriginReport() {
+    var stats = computeStats(S.placement.byId);
+    var order = S.ui.exportOrder || 'num';
+    var origins = originClassList();
+    var groups = origins.map(function (o) {
+      var placed = 0;
+      var newGroups = stats.cls.map(function (c) {
+        var arr = c.students.filter(function (s) { return String(s.fromClass) === o.key; });
+        placed += arr.length;
+        return { idx: c.idx, name: c.name, count: arr.length, students: sortStudents(arr, order) };
+      });
+      var transfers = S.students.filter(function (s) { return s.transfer && String(s.fromClass) === o.key; });
+      return { key: o.key, label: o.label, count: o.count, male: o.male, female: o.female, placed: placed, unplaced: o.count - placed, groups: newGroups, transfers: transfers };
+    });
+    return { stats: stats, order: order, groups: groups };
+  }
+  function originSheetHtml(g, stats) {
+    var cols = Math.max(1, Math.min(4, stats.K));
+    var blocks = g.groups.map(function (grp) {
+      var rows = grp.students.map(function (s) {
+        var gcls = s.gender === '여' ? 'girl' : s.gender === '남' ? 'boy' : 'none';
+        var gtxt = s.gender === '여' ? '여' : s.gender === '남' ? '남' : '?';
+        return '<div class="po-stu"><span class="po-num">' + esc(s.num) + '번</span><span class="po-name">' + esc(s.name || '이름 없음') + '</span><span class="ps-g po-g ' + gcls + '">' + gtxt + '</span>' + (s.note ? '<span class="po-note">' + esc(s.note) + '</span>' : '') + '</div>';
+      }).join('');
+      return '<div class="po-cls' + (grp.count ? '' : ' po-zero') + '" data-new-class="' + grp.idx + '">' +
+        '<div class="po-cls-head"><span class="po-cls-name">' + esc(grp.name) + '</span><span class="po-cls-count">' + grp.count + '명</span></div>' +
+        (rows || '<div class="po-empty">없음</div>') +
+        '</div>';
+    }).join('');
+    var sumLine = g.groups.filter(function (x) { return x.count > 0; }).map(function (x) { return esc(x.name) + ' ' + x.count + '명'; }).join(' · ');
+    return '<div class="print-sheet po-sheet" data-origin="' + esc(g.key) + '">' +
+      '<div class="ps-head">' +
+        '<h1>' + esc(S.settings.grade) + '학년 ' + esc(g.label) + ' → ' + esc(S.settings.targetGrade) + '학년 배정 현황</h1>' +
+        '<div class="ps-sub">' + todayYMD() + ' · 우리 반 ' + g.count + '명 (남 ' + g.male + ' · 여 ' + g.female + ') · 배정 ' + g.placed + '명' + (g.unplaced ? ' · 미배정 ' + g.unplaced + '명' : '') + (sumLine ? ' — ' + sumLine : '') + '</div>' +
+      '</div>' +
+      '<div class="po-grid" style="--cols:' + cols + '">' + blocks + '</div>' +
+      (g.transfers.length ? '<div class="po-transfer">🚪 전출 예정(편성 제외): ' + g.transfers.map(function (s) { return esc(s.num + '번 ' + (s.name || '이름 없음')); }).join(', ') + '</div>' : '') +
+      '<div class="ps-foot"><span>' + esc(S.settings.grade) + '학년 ' + esc(g.label) + ' · ' + g.count + '명 중 ' + g.placed + '명 배정' + (g.transfers.length ? ' · 전출 ' + g.transfers.length + '명' : '') + '</span><span>반편성 웹앱 · ' + todayYMD() + '</span></div>' +
+      '</div>';
+  }
+  function buildOriginPrintSheetsHtml() {
+    if (!S.placement) return '';
+    var rep = buildOriginReport();
+    var key = S.ui.originPrintClass == null ? 'all' : String(S.ui.originPrintClass);
+    var list = rep.groups;
+    if (key !== 'all') list = list.filter(function (g) { return g.key === key; });
+    if (!list.length) {
+      return '<div class="print-sheet po-sheet" data-origin="none"><div style="padding:26px 10px;text-align:center;color:#7c7266;font-weight:800">③ 나누기에서 반을 나누면 출신 반별 배정표가 여기에 나와요.</div></div>';
+    }
+    return list.map(function (g) { return originSheetHtml(g, rep.stats); }).join('');
+  }
+  function renderOriginPrintPreview() {
+    var prev = $('#originPrintPreview'); if (!prev) return;
+    var sel = $('#originPrintClassSelect');
+    var origins = originClassList();
+    var cur = S.ui.originPrintClass == null ? 'all' : String(S.ui.originPrintClass);
+    if (cur !== 'all' && !origins.some(function (o) { return o.key === cur; })) { cur = 'all'; S.ui.originPrintClass = 'all'; }
+    if (sel) {
+      sel.innerHTML = '<option value="all">전체 — 반마다 1쪽</option>' + origins.map(function (o) {
+        return '<option value="' + esc(o.key) + '">' + esc(o.label) + ' (' + o.count + '명)</option>';
+      }).join('');
+      sel.value = cur;
+    }
+    var ready = !!S.placement && Object.keys(S.placement.byId || {}).length > 0;
+    var btn = $('#originPrintBtn'); if (btn) btn.disabled = !ready;
+    if (!ready) {
+      prev.innerHTML = '<div class="print-sheet" style="min-width:0"><div style="padding:26px 10px;text-align:center;color:#7c7266;font-weight:800">③ 나누기에서 반을 나누면 출신 반별 배정표 미리보기가 여기에 나와요.</div></div>';
+      return;
+    }
+    prev.innerHTML = buildOriginPrintSheetsHtml();
+  }
+  function doOriginPrint() {
+    if (!requirePlacement()) return;
+    printMode = 'origin';
+    preparePrintStage();
+    setTimeout(function () { window.print(); }, 40);
+  }
+  function printOriginFromBoard() {
+    if (!requirePlacement()) return;
+    var bf = S.ui.boardFilter == null ? 'all' : String(S.ui.boardFilter);
+    S.ui.originPrintClass = bf;
+    saveSoon();
+    renderOriginPrintPreview();
+    doOriginPrint();
   }
 
   function renderExport() {
@@ -2562,7 +2730,7 @@
     $('#printPerRowSelect').value = S.ui.printPerRow || 'auto';
     $('#printPhotosToggle').checked = S.ui.printPhotos !== false;
     var ready = !!S.placement && Object.keys(S.placement.byId || {}).length > 0;
-    ['#exportXlsxBtn', '#exportHwpxBtn', '#printBtn'].forEach(function (sel) { var b = $(sel); if (b) b.disabled = !ready; });
+    ['#exportXlsxBtn', '#exportHwpxBtn', '#printBtn', '#originPrintBtn'].forEach(function (sel) { var b = $(sel); if (b) b.disabled = !ready; });
     if (!ready) {
       sum.innerHTML = '아직 나눈 결과가 없어요. <b>③ 나누기</b>에서 <b>🎲 자동으로 나누기</b>를 먼저 눌러 주세요.';
     } else {
@@ -2575,6 +2743,7 @@
         (st.unplaced.length ? ' · 미배정 ' + st.unplaced.length + '명' : '');
     }
     renderPrintPreview();
+    renderOriginPrintPreview();
   }
 
   /* ── 백업(JSON, 사진 포함) ── */
@@ -3409,6 +3578,7 @@
     var id, s, tid, t;
     switch (act) {
       case 'set-filter': S.ui.filter = el.dataset.filter || 'all'; saveSoon(); renderRoster(); break;
+      case 'set-board-filter': S.ui.boardFilter = el.dataset.filter || 'all'; saveSoon(); renderBoard(); break;
       case 'set-score-mode': askScoreMode(el.dataset.mode); break;
       case 'kakao-banner-close': hideKakaoBanner(true); break;
       case 'add-one': addOne(); break;
@@ -3510,6 +3680,8 @@
       case 'merge-upload': $('#mergeInput').value = ''; $('#mergeInput').click(); break;
       case 'merge-confirm': applyMergeFromPreview(); break;
       case 'open-print': doPrint(); break;
+      case 'open-origin-print': doOriginPrint(); break;
+      case 'print-origin': printOriginFromBoard(); break;
       case 'paste-confirm': pasteConfirm(); break;
       case 'score-confirm': scorePasteConfirm(); break;
       case 'bulk-confirm': bulkConfirm(); break;
@@ -3725,9 +3897,10 @@
     });
 
     // ④ 내보내기 컨트롤
-    $('#exportOrderSelect').addEventListener('change', function () { S.ui.exportOrder = this.value; saveSoon(); renderPrintPreview(); });
+    $('#exportOrderSelect').addEventListener('change', function () { S.ui.exportOrder = this.value; saveSoon(); renderPrintPreview(); renderOriginPrintPreview(); });
     $('#printPerRowSelect').addEventListener('change', function () { S.ui.printPerRow = this.value; saveSoon(); renderPrintPreview(); });
     $('#printPhotosToggle').addEventListener('change', function () { S.ui.printPhotos = this.checked; saveSoon(); renderPrintPreview(); });
+    $('#originPrintClassSelect').addEventListener('change', function () { S.ui.originPrintClass = this.value || 'all'; saveSoon(); renderOriginPrintPreview(); });
 
     // 모달 안 입력
     var modalRoot = $('#modalRoot');
