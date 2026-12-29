@@ -51,14 +51,14 @@
       // v8: 학습우수 → 학습우수&유니콘(아주 괜찮은 친구) 0/1 · 학습부진 → 0·1·2단계
       mk('t_learn_hi', '⭐', '학습우수&유니콘', false, { desc: '아주 괜찮은 친구' }),
       mk('t_learn_lo', '📉', '학습부진', true, { maxLevel: 2 }),
-      mk('t_life', '⚠️', '생활지도', true), mk('t_sped', '🧩', '특수교육'), mk('t_multi', '🌏', '다문화')
+      mk('t_life', '⚠️', '생활지도', true), mk('t_sped', '🧩', '특수교육'), mk('t_multi', '⚽', '여자축구부')
     ];
   }
 
   function defaultState() {
     return {
       v: APP_VERSION,
-      meta: { lifeGradesV3: true, girlFirstV5: true, unicornSlowV8: true, scoreMode: 'rank' },
+      meta: { lifeGradesV3: true, girlFirstV5: true, unicornSlowV8: true, soccerV9: true, scoreMode: 'rank' },
       settings: {
         grade: 5, classCount: 5, targetGrade: 6, targetClassCount: 5,
         classNames: ['1반', '2반', '3반', '4반', '5반'],
@@ -201,6 +201,27 @@
     out.rules = (Array.isArray(st.rules) ? st.rules : []).filter(function (r) {
       return r && ids[r.a] && ids[r.b] && r.a !== r.b && (r.type === 'separate' || r.type === 'pair');
     }).map(function (r) { return { id: r.id || uid('r'), type: r.type, a: r.a, b: r.b, on: r.on !== false }; });
+    // v9 1회성 이전 — 기본 특성 '다문화'(🌏)를 '여자축구부'(⚽)로 이름·아이콘만 바꿔요.
+    // 예전 저장본·백업의 id(t_multi / t_multicultural)는 그대로 학생 특성 값을 이어 주고,
+    // 사용자가 직접 다른 이름으로 바꾼 특성은 덮어쓰지 않아요.
+    if (out.meta.soccerV9 !== true) {
+      s.traits.forEach(function (t) {
+        if (t.id !== 't_multicultural') return;
+        if (!s.traits.some(function (x) { return x !== t && x.id === 't_multi'; })) t.id = 't_multi';
+      });
+      out.students.forEach(function (stu) {
+        if (stu.traits && Object.prototype.hasOwnProperty.call(stu.traits, 't_multicultural')) {
+          if (!stu.traits.t_multi) stu.traits.t_multi = stu.traits.t_multicultural;
+          delete stu.traits.t_multicultural;
+        }
+      });
+      s.traits.forEach(function (t) {
+        if (t.id !== 't_multi') return;
+        if (!t.name || t.name === '다문화') { t.name = '여자축구부'; t.icon = '⚽'; }
+        else if (t.name === '여자축구부' && (!t.icon || t.icon === '🌏')) t.icon = '⚽';
+      });
+      out.meta.soccerV9 = true;
+    }
     out.ui = Object.assign(d.ui, st.ui || {});
     out.ui.tab = clamp(parseInt(out.ui.tab, 10) || 0, 0, 3);
     out.ui.perRow = out.ui.perRow || 'auto';
@@ -1154,6 +1175,7 @@
     var keys = [String(t.name || '').replace(/\s+/g, '')];
     if (t.id === 't_learn_hi') keys.push('학습우수', '유니콘');
     if (t.id === 't_learn_lo') keys.push('학습부진');
+    if (t.id === 't_multi') keys.push('다문화', '여자축구부');
     for (var i = 0; i < keys.length; i++) if (keys[i] && h.indexOf(keys[i]) >= 0) return true;
     return false;
   }
@@ -1632,6 +1654,10 @@
     rules.forEach(function (r) { if (r.type === 'pair') union(r.a, r.b); });
     var groups = {};
     active.forEach(function (s) { var rt = find(s.id); (groups[rt] = groups[rt] || []).push(s); });
+    // ⭐ 학습우수&유니콘(t_learn_hi)은 인원(명수) 기준으로 반끼리 최대 1명 차가 되도록 따로 센다.
+    // (무게 설정을 바꿔도 균형은 사람 수로 맞춰요.)
+    var hiIdx = -1;
+    for (var hi2 = 0; hi2 < traitsBal.length; hi2++) if (traitsBal[hi2].id === 't_learn_hi') hiIdx = hi2;
     var atoms = Object.keys(groups).map(function (rt, idx) {
       var members = groups[rt];
       var traitW = traitsBal.map(function (t) {
@@ -1644,6 +1670,7 @@
         strM: strMap ? members.reduce(function (sum, s) { return sum + ((s.gender === '남') ? (strMap[s.id] || 0) : 0); }, 0) : 0,
         strF: strMap ? members.reduce(function (sum, s) { return sum + ((s.gender === '여') ? (strMap[s.id] || 0) : 0); }, 0) : 0,
         traitW: traitW,
+        hi: members.reduce(function (sum, s) { return sum + ((s.traits && s.traits.t_learn_hi) ? 1 : 0); }, 0),
         burden: members.reduce(function (sum, s) { return sum + studentBurden(s); }, 0)
       };
     });
@@ -1660,18 +1687,20 @@
     });
     // 등수 모드에서만 남학생·여학생의 등수 강도 합을 반별로 고르게 맞춰요 (점수 모드는 기존 그대로).
     var useRank = !!(rankOn && strMap && active.some(function (s) { return hasScoreVal(s) && (s.gender === '남' || s.gender === '여'); }));
-    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules, useRank: useRank, rankW: 70 };
+    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules, useRank: useRank, rankW: 70, hiIdx: hiIdx, hiOn: hiIdx >= 0 };
   }
   function evalProblemCost(assign, prob) {
     var K = prob.K, nA = prob.atoms.length, T = prob.traitsBal.length;
     var count = new Array(K).fill(0), male = new Array(K).fill(0), female = new Array(K).fill(0), burden = new Array(K).fill(0);
     var sm = prob.useRank ? new Array(K).fill(0) : null, sf = prob.useRank ? new Array(K).fill(0) : null;
     var tw = []; for (var t = 0; t < T; t++) tw.push(new Array(K).fill(0));
+    var hiArr = prob.hiOn ? new Array(K).fill(0) : null;
     for (var i = 0; i < nA; i++) {
       var a = prob.atoms[i], c = assign[i];
       count[c] += a.count; male[c] += a.male; female[c] += a.female; burden[c] += a.burden;
       if (prob.useRank) { sm[c] += a.strM; sf[c] += a.strF; }
       for (var tt = 0; tt < T; tt++) tw[tt][c] += a.traitW[tt];
+      if (hiArr) hiArr[c] += a.hi;
     }
     var viol = prob.hardConflicts;
     for (var e = 0; e < prob.sepEdges.length; e++) { if (assign[prob.sepEdges[e][0]] === assign[prob.sepEdges[e][1]]) viol++; }
@@ -1681,9 +1710,15 @@
       for (var j2 = 0; j2 < n; j2++) { var d = arr[j2] - m; s += d * d; }
       return s;
     }
-    var cost = viol * 1e7;
-    cost += 12 * variance(count) + 8 * variance(male) + 8 * variance(female) + 2.5 * variance(burden);
-    for (var t2 = 0; t2 < T; t2++) cost += 3 * variance(tw[t2]);
+    // 비용 우선순위(높을수록 먼저): 규칙 위반 > 반 인원(명수) > ⭐ 학습우수&유니콘 인원 균형 > 남·여·등수·부담·다른 특성.
+    // 학생 수가 150명·10반이어도 아래 간격이 유지되도록 배율을 크게 둔다. (부담 계산식 studentBurden 은 그대로)
+    var cost = viol * 1e12;
+    cost += 100000 * variance(count) + 8 * variance(male) + 8 * variance(female) + 2.5 * variance(burden);
+    for (var t2 = 0; t2 < T; t2++) if (t2 !== prob.hiIdx) cost += 3 * variance(tw[t2]);
+    if (hiArr) {
+      var hiMax = Math.max.apply(null, hiArr), hiMin = Math.min.apply(null, hiArr);
+      cost += 1000 * variance(hiArr) + 2000 * Math.max(0, hiMax - hiMin - 1);
+    }
     if (prob.useRank) cost += prob.rankW * (variance(sm) + variance(sf));
     return cost;
   }
@@ -1691,8 +1726,8 @@
     var atoms = prob.atoms, n = atoms.length, K = prob.K;
     if (!n) return {};
     var rng = mulberry32(seed);
-    var restarts = n <= 80 ? 6 : 4;
-    var iters = n <= 60 ? 1700 : 950;
+    var restarts = n <= 80 ? 8 : 6;
+    var iters = n <= 60 ? 2200 : 1200;
     var bestAssign = null, bestCost = Infinity;
     for (var r = 0; r < restarts; r++) {
       var order = atoms.map(function (_, i) { return i; });
@@ -1710,7 +1745,7 @@
       }
       var cur = evalProblemCost(assign, prob);
       var sinceImp = 0;
-      for (var it = 0; it < iters && sinceImp < 650; it++) {
+      for (var it = 0; it < iters && sinceImp < 800; it++) {
         var cand;
         if (rng() < 0.55) {
           var ai2 = Math.floor(rng() * n), from = assign[ai2];
@@ -1890,16 +1925,20 @@
     function scoreOf(asg) {
       var count = new Array(Kc).fill(0), male = new Array(Kc).fill(0), female = new Array(Kc).fill(0), burden = new Array(Kc).fill(0);
       var sm3 = strMap ? new Array(Kc).fill(0) : null, sf3 = strMap ? new Array(Kc).fill(0) : null;
+      var hi3 = prob.hiOn ? new Array(Kc).fill(0) : null;
       active.forEach(function (s) {
         var c = asg[s.id]; count[c]++; if (s.gender === '남') male[c]++; else if (s.gender === '여') female[c]++;
         burden[c] += studentBurden(s);
+        if (hi3 && s.traits && s.traits.t_learn_hi) hi3[c]++;
         if (strMap && hasScoreVal(s)) { if (s.gender === '남') sm3[c] += (strMap[s.id] || 0); else if (s.gender === '여') sf3[c] += (strMap[s.id] || 0); }
       });
       function va(arr) { var m = 0, ss = 0; for (var i = 0; i < arr.length; i++) m += arr[i]; m /= arr.length; for (var j = 0; j < arr.length; j++) ss += (arr[j] - m) * (arr[j] - m); return ss; }
-      return 10 * va(count) + 8 * va(male) + 8 * va(female) + 2 * va(burden) + (strMap ? prob.rankW * (va(sm3) + va(sf3)) : 0);
+      return 10 * va(count) + 8 * va(male) + 8 * va(female) + 2 * va(burden) + (strMap ? prob.rankW * (va(sm3) + va(sf3)) : 0) +
+        (hi3 ? 1000 * va(hi3) + 2000 * Math.max(0, Math.max.apply(null, hi3) - Math.min.apply(null, hi3) - 1) : 0);
     }
     var curS = scoreOf(assign), curViol = violCount(assign);
-    for (var t2 = 0; t2 < 450; t2++) {
+    var balTries = prob.hiOn ? 1200 : 450;
+    for (var t2 = 0; t2 < balTries; t2++) {
       var x2 = active[Math.floor(rng() * active.length)], y3 = active[Math.floor(rng() * active.length)];
       if (!x2 || !y3 || x2.id === y3.id || assign[x2.id] === assign[y3.id]) continue;
       var cand3 = Object.assign({}, assign);
@@ -2771,6 +2810,10 @@
       }
       if (!hit && (oldId === 't_learn_lo' || nmKey === '학습부진')) {
         for (var a2 = 0; a2 < S.settings.traits.length; a2++) if (S.settings.traits[a2].id === 't_learn_lo') { hit = S.settings.traits[a2]; break; }
+      }
+      // 예전 백업의 이름(다문화)은 지금 기본 특성(여자축구부)으로 이어 붙여요.
+      if (!hit && (oldId === 't_multi' || oldId === 't_multicultural' || nmKey === '다문화' || nmKey === '여자축구부')) {
+        for (var a3 = 0; a3 < S.settings.traits.length; a3++) if (S.settings.traits[a3].id === 't_multi') { hit = S.settings.traits[a3]; break; }
       }
       if (hit) {
         if (oldId) traitMap[oldId] = hit.id;
@@ -3865,7 +3908,7 @@
     }).then(function (res) {
       var rawState = res[0];
       S = normalizeState(rawState);
-      if (rawState && (!rawState.meta || !rawState.meta.girlFirstV5 || !rawState.meta.scoreMode || !rawState.meta.unicornSlowV8)) saveNow();
+      if (rawState && (!rawState.meta || !rawState.meta.girlFirstV5 || !rawState.meta.scoreMode || !rawState.meta.unicornSlowV8 || !rawState.meta.soccerV9)) saveNow();
       photos = res[1] || {};
       Object.keys(photos).forEach(function (id) {
         var p = photos[id];
