@@ -480,6 +480,14 @@ select.in, select.ctl-sel{ background:#fff; }
 .sc-g.girl{ background:var(--pink-soft); color:var(--pink-ink); }
 .sc-g.boy{ background:var(--blue-soft); color:var(--blue-ink); }
 .sc-g.none{ background:var(--line2); color:var(--muted); }
+/* v14: 성별 배지 옆 등수(점수) 배지 — 크고 굵게, 한눈에 띄게 */
+.sc-rank{
+  display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto;
+  font-size:14px; font-weight:900; line-height:1.15; letter-spacing:-.01em; font-variant-numeric:tabular-nums;
+  padding:2px 8px; border-radius:999px; white-space:nowrap; border:1.5px solid transparent;
+}
+.sc-rank.rank{ background:#FFF0E4; color:#9C3D10; border-color:#F1B183; box-shadow:0 1px 0 rgba(180,71,26,.08); }
+.sc-rank.score{ background:#E8F1FF; color:#1E4FA0; border-color:#A9C7F2; box-shadow:0 1px 0 rgba(30,79,160,.08); }
 .sc-meta{ font-size:11.5px; color:var(--muted); font-weight:700; font-variant-numeric:tabular-nums; }
 .sc-traits{ display:flex; flex-wrap:wrap; gap:3px; margin-top:3px; }
 .sc-traits .tchip{ font-size:10.5px; padding:1px 5px; }
@@ -492,6 +500,7 @@ select.in, select.ctl-sel{ background:#fff; }
 .board.compact .sc-avatar{ display:none; }
 .board.compact .sc-main{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
 .board.compact .sc-name{ font-size:13px; }
+.board.compact .sc-rank{ font-size:13px; padding:1px 7px; }
 .board.compact .sc-traits{ margin-top:0; }
 .board.compact .sc-traits .tchip{ font-size:11px; padding:0 3px; }
 .board.compact .sc-badge.transfer{ margin-top:0; }
@@ -703,6 +712,14 @@ select.in, select.ctl-sel{ background:#fff; }
   #printStage .po-num, #printStage .po-cls-count{ font-size:8pt; }
   #printStage .po-empty, #printStage .po-transfer{ font-size:9pt; }
 }
+
+/* v14: 출신 반별 기본 아바타 색 — 1~6반 6색(7반 이상은 6색 순환), 같은 반은 늘 같은 색. 흰 글씨 대비 4.5:1 이상 */
+.av-c1{ --av:#2F6FD6; } /* 파랑 */
+.av-c2{ --av:#1E8050; } /* 초록 */
+.av-c3{ --av:#B55512; } /* 주황 */
+.av-c4{ --av:#7048B8; } /* 보라 */
+.av-c5{ --av:#0E7C86; } /* 청록 */
+.av-c6{ --av:#C23A5A; } /* 장미·빨강 */
 
 /* v13: 사진 없는 기본 아바타에 이름 첫 글자(성) 대신 출신 반 표시 (예: 5반) */
 .ph-avatar.av-cls{ white-space:nowrap; letter-spacing:-.03em; line-height:1; }

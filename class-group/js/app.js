@@ -29,6 +29,23 @@
     var fc = String(s && s.fromClass != null ? s.fromClass : '').trim();
     return fc ? (' av-cls' + (fc.length >= 2 ? ' av-cls2' : '')) : '';
   }
+  // v14: 사진 없는 기본 아바타 배경색을 출신 반별 6색으로 통일 — 같은 반은 늘 같은 색(1~6반), 7반 이상은 6색 순환.
+  // 출신 반이 없는 예외만 기존처럼 성별 색(남 파랑·여 핑크)으로 폴백한다.
+  function fromClassColorNo(s) {
+    var n = parseInt(s && s.fromClass, 10);
+    if (!isFinite(n) || n <= 0) return 0;
+    return ((Math.max(1, n) - 1) % 6) + 1;
+  }
+  function avColorClass(s) {
+    var no = fromClassColorNo(s);
+    return no ? (' av-c' + no) : '';
+  }
+  function avStyleAttr(s) {
+    if (fromClassColorNo(s)) return '';
+    var g = s && s.gender;
+    var fb = g === '여' ? '#D14A83' : (g === '남' ? '#2C6BD1' : avatarColor(s && s.name, s && s.id));
+    return ' style="--av:' + fb + '"';
+  }
   function strHash(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
   function mulberry32(seed) {
     var a = seed >>> 0;
@@ -427,6 +444,15 @@
   function scoreWord(mode) { return (mode || scoreMode()) === 'score' ? '점수' : '등수'; }
   function scoreWordRo(mode) { return (mode || scoreMode()) === 'score' ? '점수로' : '등수로'; }
   function hasScoreVal(s) { return !!(s && s.score != null && s.score !== '' && isFinite(Number(s.score))); }
+  // v14: ③ 나누기 보드 학생 카드 — 성별 배지 바로 옆에 등수(등수 모드) 또는 점수(점수 모드)를 크게 보여 준다. 값이 없으면 생략.
+  function stuRankBadgeHtml(s) {
+    if (!hasScoreVal(s)) return '';
+    var rank = isRankMode();
+    var v = Number(s.score);
+    var vs = String(Math.round(v * 100) / 100);
+    return '<span class="sc-rank ' + (rank ? 'rank' : 'score') + '" title="' +
+      (rank ? '등수 — 작은 숫자가 상위' : '점수 — 큰 숫자가 상위') + '">' + esc(vs + (rank ? '등' : '점')) + '</span>';
+  }
   // 등수 모드: 한 성별(남·여·미정) 안에서 등수(작은 숫자가 위)를 0~1 강도로 바꿔요. 1등=1, 꼴등=0.
   function rankStrengthMap(list) {
     var out = {}, groups = { '남': [], '여': [], '': [] };
@@ -494,7 +520,7 @@
     var s = byId(sid);
     var av = avatarColor(s && s.name, sid);
     var ph = photos[sid];
-    return '<span class="rthumb ' + (cls || '') + '" style="--av:' + av + '">' +
+    return '<span class="rthumb ' + (cls || '') + avColorClass(s) + '"' + avStyleAttr(s) + '>' +
       (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar' + avClsName(s) + '">' + esc(avatarTextOf(s)) + '</span>') + '</span>';
   }
 
@@ -2505,12 +2531,13 @@
     });
     var gclass = s.gender === '여' ? 'girl' : s.gender === '남' ? 'boy' : 'none';
     var gtxt = s.gender === '여' ? '여' : s.gender === '남' ? '남' : '?';
-    var avatar = '<span class="sc-avatar" style="--av:' + av + '">' +
+    var avatar = '<span class="sc-avatar' + avColorClass(s) + '"' + avStyleAttr(s) + '>' +
       (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar' + avClsName(s) + '">' + esc(avatarTextOf(s)) + '</span>') + '</span>';
+    var rankBadge = stuRankBadgeHtml(s);
     return '<div class="stu-card' + (viol ? ' viol' : '') + '" draggable="true" data-id="' + esc(s.id) + '" data-class="' + (S.placement.byId[s.id] != null ? S.placement.byId[s.id] : '') + '" title="눌러서 고치기 · 끌어다 다른 반으로 옮기기">' +
       avatar +
       '<div class="sc-main">' +
-        '<div class="sc-top"><span class="sc-name">' + esc(s.name || '이름 없음') + '</span><span class="sc-g ' + gclass + '">' + gtxt + '</span></div>' +
+        '<div class="sc-top"><span class="sc-name">' + esc(s.name || '이름 없음') + '</span><span class="sc-g ' + gclass + '">' + gtxt + '</span>' + rankBadge + '</div>' +
         '<div class="sc-meta">' + esc(s.fromClass) + '반 ' + esc(s.num) + '번</div>' +
         (chips ? '<div class="sc-traits">' + chips + '</div>' : '') +
         (s.note ? '<span class="sc-note">📝 ' + esc(s.note) + '</span>' : '') +
@@ -2700,7 +2727,7 @@
     var curClass = (S.placement && S.placement.byId && S.placement.byId[s.id] !== undefined) ? S.placement.byId[s.id] : '';
     var traits = activeTraits();
     var body = '<div class="qm-top">' +
-        '<div class="qm-photo" style="--av:' + av + '">' +
+        '<div class="qm-photo' + avColorClass(s) + '"' + avStyleAttr(s) + '>' +
           (ph && ph.data ? '<img id="qmImg" src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar' + avClsName(s) + '">' + esc(avatarTextOf(s)) + '</span>') +
         '</div>' +
         '<div class="qm-who">' +
@@ -3020,7 +3047,7 @@
           }
         });
         return '<div class="ps-stu' + (violIds[s.id] ? ' ps-viol' : '') + '">' +
-          '<div class="ps-photo" style="--av:' + av + '">' +
+          '<div class="ps-photo' + avColorClass(s) + '"' + avStyleAttr(s) + '>' +
             (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar' + avClsName(s) + '">' + esc(avatarTextOf(s)) + '</span>') +
           '</div>' +
           '<div class="ps-who">' +
