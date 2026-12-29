@@ -18,6 +18,17 @@
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function isImageFile(f) { return !!(f && /^image\//i.test(f.type || '')); }
   function initials(name) { var s = String(name || '').trim(); return s ? s.charAt(0) : '?'; }
+  // v13: 사진이 없을 때 동그란 기본 아바타에는 이름 첫 글자(성) 대신 출신 반을 보여준다. (출신 반이 비었을 때만 이름 첫 글자)
+  function avatarTextOf(s) {
+    var fc = String(s && s.fromClass != null ? s.fromClass : '').trim();
+    if (fc) return fc + '반';
+    var nm = s ? initials(s.name) : '';
+    return nm || '?';
+  }
+  function avClsName(s) {
+    var fc = String(s && s.fromClass != null ? s.fromClass : '').trim();
+    return fc ? (' av-cls' + (fc.length >= 2 ? ' av-cls2' : '')) : '';
+  }
   function strHash(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
   function mulberry32(seed) {
     var a = seed >>> 0;
@@ -484,7 +495,7 @@
     var av = avatarColor(s && s.name, sid);
     var ph = photos[sid];
     return '<span class="rthumb ' + (cls || '') + '" style="--av:' + av + '">' +
-      (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar">' + esc(s ? initials(s.name) : '?') + '</span>') + '</span>';
+      (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar' + avClsName(s) + '">' + esc(avatarTextOf(s)) + '</span>') + '</span>';
   }
 
   /* ─────────── 토스트 ─────────── */
@@ -1717,6 +1728,11 @@
   // ('여 1·남 3' 같은 쏠림 방지. 범위 페널티(600)는 등수(300)보다 위에 두어 1명 차를 지키고,
   //  분산(150)은 등수 균형을 해치지 않도록 등수(300)보다 아래에 둔다.)
   var FROM_GENDER_VAR_W = 150, FROM_GENDER_RANGE_W = 600;
+  // v13: 📉 학습부진(t_learn_lo) 전용 균형 가중치 — 인원 수(명수)가 반끼리 최대 1명 차,
+  // 단계 무게 합(1단계 1 · 2단계 2)도 고르게 흩어지도록 따로 센다.
+  // (σ: 범위 페널티를 출신 반 총인원(1500) 아래·⭐(2000) 아래로 두어 기존 균형을 해치지 않게 하고,
+  //  분산(800·250)은 등수(300)·출신 반×성별(150)보다 위에 둔다.)
+  var LO_VAR_W = 800, LO_RANGE_W = 1600, LO_W_VAR_W = 250;
   // v11: 성을 뺀 이름(동명이인) 같은 반 충돌 가중치 — 규칙은 1e12로 더 높고, 반 인원(100000)보다 훨씬 높다.
   // 여러 명이 같은 이름일 때는 한 반에 ceil(이름 인원 ÷ 반 수)명까지만 허용하고, 그 위로 몰릴수록 크게 올라간다.
   var SAME_NAME_W = 1e8, SAME_NAME_VAR_W = 200;
@@ -1737,8 +1753,11 @@
     active.forEach(function (s) { var rt = find(s.id); (groups[rt] = groups[rt] || []).push(s); });
     // ⭐ 학습우수&유니콘(t_learn_hi)은 인원(명수) 기준으로 반끼리 최대 1명 차가 되도록 따로 센다.
     // (무게 설정을 바꿔도 균형은 사람 수로 맞춰요.)
-    var hiIdx = -1;
-    for (var hi2 = 0; hi2 < traitsBal.length; hi2++) if (traitsBal[hi2].id === 't_learn_hi') hiIdx = hi2;
+    var hiIdx = -1, loIdx = -1;
+    for (var hi2 = 0; hi2 < traitsBal.length; hi2++) {
+      if (traitsBal[hi2].id === 't_learn_hi') hiIdx = hi2;
+      if (traitsBal[hi2].id === 't_learn_lo') loIdx = hi2;
+    }
     var atoms = Object.keys(groups).map(function (rt, idx) {
       var members = groups[rt];
       var traitW = traitsBal.map(function (t) {
@@ -1752,6 +1771,9 @@
         strF: strMap ? members.reduce(function (sum, s) { return sum + ((s.gender === '여') ? (strMap[s.id] || 0) : 0); }, 0) : 0,
         traitW: traitW,
         hi: members.reduce(function (sum, s) { return sum + ((s.traits && s.traits.t_learn_hi) ? 1 : 0); }, 0),
+        // v13: 📉 학습부진 — 인원 수와 단계 무게 합(1단계 1 · 2단계 2)을 따로 센다.
+        lo: members.reduce(function (sum, s) { return sum + ((s.traits && s.traits.t_learn_lo) ? 1 : 0); }, 0),
+        loW: loIdx >= 0 ? traitW[loIdx] : 0,
         burden: members.reduce(function (sum, s) { return sum + studentBurden(s); }, 0)
       };
     });
@@ -1818,7 +1840,7 @@
     // v11: 출신 반 균형 항이 들어오면 등수 가중치를 300으로 올려 등수 균형도 함께 지켜지게 한다.
     // (출신 반이 1개뿐이면 예전 그대로 70 — 기존 동작 보존)
     var rankW = useFrom ? 300 : 70;
-    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules, useRank: useRank, rankW: rankW, hiIdx: hiIdx, hiOn: hiIdx >= 0, fromF: fromF, fcIndex: fcIndex, useFrom: useFrom, nameG: nameG, nameGroups: nameGroups, nameGroupOf: nameGroupOf, useName: useName };
+    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules, useRank: useRank, rankW: rankW, hiIdx: hiIdx, hiOn: hiIdx >= 0, loIdx: loIdx, loOn: loIdx >= 0, loTrait: loIdx >= 0 ? traitsBal[loIdx] : null, fromF: fromF, fcIndex: fcIndex, useFrom: useFrom, nameG: nameG, nameGroups: nameGroups, nameGroupOf: nameGroupOf, useName: useName };
   }
   function evalProblemCost(assign, prob) {
     var K = prob.K, nA = prob.atoms.length, T = prob.traitsBal.length;
@@ -1826,6 +1848,7 @@
     var sm = prob.useRank ? new Array(K).fill(0) : null, sf = prob.useRank ? new Array(K).fill(0) : null;
     var tw = []; for (var t = 0; t < T; t++) tw.push(new Array(K).fill(0));
     var hiArr = prob.hiOn ? new Array(K).fill(0) : null;
+    var loArr = prob.loOn ? new Array(K).fill(0) : null, loWArr = prob.loOn ? new Array(K).fill(0) : null;
     var fromArr = null, fromMArr = null, fromFArr = null;
     if (prob.useFrom) {
       fromArr = []; fromMArr = []; fromFArr = [];
@@ -1839,6 +1862,7 @@
       if (prob.useRank) { sm[c] += a.strM; sf[c] += a.strF; }
       for (var tt = 0; tt < T; tt++) tw[tt][c] += a.traitW[tt];
       if (hiArr) hiArr[c] += a.hi;
+      if (loArr) { loArr[c] += a.lo; loWArr[c] += a.loW; }
       if (fromArr) { for (var f1 = 0; f1 < prob.fromF; f1++) { fromArr[f1][c] += a.from[f1]; fromMArr[f1][c] += a.fromM[f1]; fromFArr[f1][c] += a.fromF[f1]; } }
       if (gnArr) { for (var n1 = 0; n1 < prob.nameG; n1++) if (a.gn[n1]) gnArr[n1][c] += a.gn[n1]; }
     }
@@ -1861,10 +1885,15 @@
       }
     }
     cost += 100000 * variance(count) + 8 * variance(male) + 8 * variance(female) + 2.5 * variance(burden);
-    for (var t2 = 0; t2 < T; t2++) if (t2 !== prob.hiIdx) cost += 3 * variance(tw[t2]);
+    for (var t2 = 0; t2 < T; t2++) if (t2 !== prob.hiIdx && t2 !== prob.loIdx) cost += 3 * variance(tw[t2]);
     if (hiArr) {
       var hiMax = Math.max.apply(null, hiArr), hiMin = Math.min.apply(null, hiArr);
       cost += 1000 * variance(hiArr) + 2000 * Math.max(0, hiMax - hiMin - 1);
+    }
+    // v13: 📉 학습부진 인원 수 최대 1명 차 + 단계 무게 합(1·2단계) 분산 최소화.
+    if (loArr) {
+      var loMax = Math.max.apply(null, loArr), loMin = Math.min.apply(null, loArr);
+      cost += LO_VAR_W * variance(loArr) + LO_RANGE_W * Math.max(0, loMax - loMin - 1) + LO_W_VAR_W * variance(loWArr);
     }
     if (fromArr) {
       for (var f2 = 0; f2 < prob.fromF; f2++) {
@@ -1886,6 +1915,12 @@
     var rng = mulberry32(seed);
     function sameFromArr(a, b) {
       for (var q = 0; q < a.length; q++) if (a[q] !== b[q]) return false;
+      return true;
+    }
+    // v13: 학습부진 구성(인원·단계 무게)을 그대로 두는 맞바꾸기인지 — 이짜리끼리(둘 다 비학습부진 또는 같은 무게의 학습부진)
+    function sameLoSig(a, b) {
+      if (!!a.lo !== !!b.lo) return false;
+      if (a.lo && (a.lo !== b.lo || a.loW !== b.loW)) return false;
       return true;
     }
     var restarts = n <= 80 ? 16 : 6;
@@ -1910,7 +1945,27 @@
       var sinceImp = 0;
       for (var it = 0; it < iters && sinceImp < patience; it++) {
         var cand;
-        if (prob.useFrom && rng() < 0.3) {
+        if (prob.loOn && rng() < 0.18) {
+          // v13: 📉 학습부진 표적 맞바꾸기 — 인원(또는 단계 무게)이 가장 많은 반(많)과 가장 적은 반(적)을 골라,
+          // '많'의 학습부진 학생과 '적'의 학습부진 아닌 학생을 맞바꿔 학습부진을 고르게 흩는다.
+          var lcC = new Array(K).fill(0), lcW = new Array(K).fill(0), li;
+          for (li = 0; li < n; li++) { if (atoms[li].lo) { lcC[assign[li]] += atoms[li].lo; lcW[assign[li]] += atoms[li].loW; } }
+          var modeW = rng() < 0.45, lArr = modeW ? lcW : lcC;
+          var lMax = 0, lMin = 0;
+          for (var lc2 = 1; lc2 < K; lc2++) {
+            if (lArr[lc2] > lArr[lMax]) lMax = lc2;
+            if (lArr[lc2] < lArr[lMin]) lMin = lc2;
+          }
+          if (lMax === lMin) continue;
+          var lxs = [], lys = [];
+          for (li = 0; li < n; li++) {
+            if (assign[li] === lMax && atoms[li].lo) lxs.push(li);
+            else if (assign[li] === lMin && (modeW || !atoms[li].lo)) lys.push(li);
+          }
+          if (!lxs.length || !lys.length) continue;
+          var lxp = lxs[Math.floor(rng() * lxs.length)], lyp = lys[Math.floor(rng() * lys.length)];
+          cand = assign.slice(); var lsw = cand[lxp]; cand[lxp] = cand[lyp]; cand[lyp] = lsw;
+        } else if (prob.useFrom && rng() < 0.3) {
           // v12: 출신 반 × 성별 균형을 노린 맞바꾸기 — 한 출신 반·성별이 가장 많이 간 반(많)과
           // 가장 적게 간 반(적)을 골라, ‘많’의 그 학생과 ‘적’에서 ‘많’의 분포도 좋아지는 학생을 맞바꾼다.
           // (절반은 성별 지정, 절반은 기존처럼 출신 반 총인원 기준)
@@ -1982,7 +2037,7 @@
           if (!rxs.length || !rys.length) continue;
           var rxp = rxs[Math.floor(rng() * rxs.length)], ryp = -1;
           var sameCand = [];
-          for (kk = 0; kk < rys.length; kk++) if (sameFromArr(atoms[rxp].from, atoms[rys[kk]].from)) sameCand.push(rys[kk]);
+          for (kk = 0; kk < rys.length; kk++) if (sameFromArr(atoms[rxp].from, atoms[rys[kk]].from) || sameLoSig(atoms[rxp], atoms[rys[kk]])) sameCand.push(rys[kk]);
           if (sameCand.length) ryp = sameCand[Math.floor(rng() * sameCand.length)];
           else continue;
           cand = assign.slice(); var tswap2 = cand[rxp]; cand[rxp] = cand[ryp]; cand[ryp] = tswap2;
@@ -2012,19 +2067,45 @@
     // 등수·남·여·부담·다른 특성까지 더 고른다. (비용이 줄어드는 맞바꾸기만 반복)
     if (bestAssign) {
       var polishCost = evalProblemCost(bestAssign, prob), improved = true, passes = 0;
-      var pairCap = n <= 80 ? 99999 : 2500;
+      var pairCap = n <= 80 ? 99999 : 6000;
       var tried = 0;
       while (improved && passes < 8 && tried < pairCap) {
         improved = false; passes++;
         for (var px = 0; px < n && tried < pairCap; px++) {
           for (var py = px + 1; py < n && tried < pairCap; py++) {
             if (bestAssign[px] === bestAssign[py]) continue;
-            if (!sameFromArr(atoms[px].from, atoms[py].from)) continue;
+            // v13: 학습부진 구성이 그대로거나(이짝끼리) 출신 구성이 같으면 맞바꿔 비용을 줄여 본다.
+            if (!sameFromArr(atoms[px].from, atoms[py].from) && !sameLoSig(atoms[px], atoms[py])) continue;
             tried++;
             var c2 = bestAssign.slice(); var tt2 = c2[px]; c2[px] = c2[py]; c2[py] = tt2;
             var cc2 = evalProblemCost(c2, prob);
             if (cc2 < polishCost - 1e-9) { bestAssign = c2; polishCost = cc2; improved = true; }
           }
+        }
+      }
+      // v13: 📉 학습부진 표적 다듬기 — 학습부진 인원(또는 단계 무게)이 가장 많은 반과 가장 적은 반에서
+      // 맞바꿔 비용이 줄면 바로 반영한다.
+      if (prob.loOn) {
+        for (var lp = 0; lp < 400; lp++) {
+          var pC = new Array(K).fill(0), pW = new Array(K).fill(0), qi;
+          for (qi = 0; qi < n; qi++) if (atoms[qi].lo) { pC[bestAssign[qi]] += atoms[qi].lo; pW[bestAssign[qi]] += atoms[qi].loW; }
+          var pModeW = lp % 2 === 1, pA = pModeW ? pW : pC, pMax = 0, pMin = 0;
+          for (var qc = 1; qc < K; qc++) { if (pA[qc] > pA[pMax]) pMax = qc; if (pA[qc] < pA[pMin]) pMin = qc; }
+          if (pA[pMax] <= pA[pMin]) break;
+          var pXs = [], pYs = [];
+          for (qi = 0; qi < n; qi++) {
+            if (bestAssign[qi] === pMax && atoms[qi].lo) pXs.push(qi);
+            else if (bestAssign[qi] === pMin && (pModeW || !atoms[qi].lo)) pYs.push(qi);
+          }
+          var pImproved = false;
+          for (var xa = 0; xa < pXs.length && !pImproved; xa++) {
+            for (var ya = 0; ya < pYs.length && !pImproved; ya++) {
+              var c3 = bestAssign.slice(); var ts3 = c3[pXs[xa]]; c3[pXs[xa]] = c3[pYs[ya]]; c3[pYs[ya]] = ts3;
+              var cc3 = evalProblemCost(c3, prob);
+              if (cc3 < polishCost - 1e-9) { bestAssign = c3; polishCost = cc3; pImproved = true; }
+            }
+          }
+          if (!pImproved) break;
         }
       }
     }
@@ -2185,6 +2266,7 @@
       var count = new Array(Kc).fill(0), male = new Array(Kc).fill(0), female = new Array(Kc).fill(0), burden = new Array(Kc).fill(0);
       var sm3 = strMap ? new Array(Kc).fill(0) : null, sf3 = strMap ? new Array(Kc).fill(0) : null;
       var hi3 = prob.hiOn ? new Array(Kc).fill(0) : null;
+      var lo3 = prob.loOn ? new Array(Kc).fill(0) : null, loW3 = prob.loOn ? new Array(Kc).fill(0) : null;
       var from3 = null, fromM3 = null, fromF3 = null;
       if (prob.useFrom) {
         from3 = []; fromM3 = []; fromF3 = [];
@@ -2196,6 +2278,7 @@
         var c = asg[s.id]; count[c]++; if (s.gender === '남') male[c]++; else if (s.gender === '여') female[c]++;
         burden[c] += studentBurden(s);
         if (hi3 && s.traits && s.traits.t_learn_hi) hi3[c]++;
+        if (lo3 && s.traits && s.traits.t_learn_lo) { lo3[c]++; loW3[c] += traitWeightOf(prob.loTrait, s.traits.t_learn_lo); }
         if (from3) {
           var fci3 = prob.fcIndex[String(s.fromClass)];
           from3[fci3][c]++;
@@ -2225,13 +2308,35 @@
         }
       }
       return 10 * va(count) + 8 * va(male) + 8 * va(female) + 2 * va(burden) + (strMap ? prob.rankW * (va(sm3) + va(sf3)) : 0) +
-        (hi3 ? 1000 * va(hi3) + 2000 * Math.max(0, Math.max.apply(null, hi3) - Math.min.apply(null, hi3) - 1) : 0) + fromPen + namePen;
+        (hi3 ? 1000 * va(hi3) + 2000 * Math.max(0, Math.max.apply(null, hi3) - Math.min.apply(null, hi3) - 1) : 0) +
+        (lo3 ? LO_VAR_W * va(lo3) + LO_RANGE_W * Math.max(0, Math.max.apply(null, lo3) - Math.min.apply(null, lo3) - 1) + LO_W_VAR_W * va(loW3) : 0) +
+        fromPen + namePen;
     }
     var curS = scoreOf(assign), curViol = violCount(assign);
     var balTries = prob.useName ? 8000 : (prob.useFrom ? 5000 : (prob.hiOn ? 1200 : 450));
     for (var t2 = 0; t2 < balTries; t2++) {
       var x2, y3;
-      if (prob.useName && rng() < 0.35) {
+      if (prob.loOn && rng() < 0.25) {
+        // v13: 📉 학습부진 표적 맞바꾸기 — 인원(또는 단계 무게)이 가장 많은 반과 가장 적은 반에서 하나씩.
+        var slC = new Array(Kc).fill(0), slW = new Array(Kc).fill(0), slXs = [], slYs = [];
+        for (var sli = 0; sli < active.length; sli++) {
+          var slS = active[sli];
+          if (!(slS.traits && slS.traits.t_learn_lo)) continue;
+          var slCl0 = assign[slS.id];
+          slC[slCl0]++; slW[slCl0] += traitWeightOf(prob.loTrait, slS.traits.t_learn_lo);
+        }
+        var slModeW = rng() < 0.45, slArr = slModeW ? slW : slC, slMx = 0, slMn = 0;
+        for (var slq = 1; slq < Kc; slq++) { if (slArr[slq] > slArr[slMx]) slMx = slq; if (slArr[slq] < slArr[slMn]) slMn = slq; }
+        if (slMx === slMn) continue;
+        for (var sli2 = 0; sli2 < active.length; sli2++) {
+          var slS2 = active[sli2], slIsLo = !!(slS2.traits && slS2.traits.t_learn_lo), slCl = assign[slS2.id];
+          if (slCl === slMx && slIsLo) slXs.push(slS2);
+          else if (slCl === slMn && (slModeW || !slIsLo)) slYs.push(slS2);
+        }
+        if (!slXs.length || !slYs.length) continue;
+        x2 = slXs[Math.floor(rng() * slXs.length)];
+        y3 = slYs[Math.floor(rng() * slYs.length)];
+      } else if (prob.useName && rng() < 0.35) {
         // v11: 같은 이름(동명이인)을 노린 맞바꾸기 — 그 이름이 가장 많은 반과 가장 적은 반에서 하나씩 바꿔요.
         var gPick = Math.floor(rng() * prob.nameG), gcC = new Array(Kc).fill(0);
         for (var an0 = 0; an0 < active.length; an0++) {
@@ -2401,7 +2506,7 @@
     var gclass = s.gender === '여' ? 'girl' : s.gender === '남' ? 'boy' : 'none';
     var gtxt = s.gender === '여' ? '여' : s.gender === '남' ? '남' : '?';
     var avatar = '<span class="sc-avatar" style="--av:' + av + '">' +
-      (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar">' + esc(initials(s.name)) + '</span>') + '</span>';
+      (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar' + avClsName(s) + '">' + esc(avatarTextOf(s)) + '</span>') + '</span>';
     return '<div class="stu-card' + (viol ? ' viol' : '') + '" draggable="true" data-id="' + esc(s.id) + '" data-class="' + (S.placement.byId[s.id] != null ? S.placement.byId[s.id] : '') + '" title="눌러서 고치기 · 끌어다 다른 반으로 옮기기">' +
       avatar +
       '<div class="sc-main">' +
@@ -2596,7 +2701,7 @@
     var traits = activeTraits();
     var body = '<div class="qm-top">' +
         '<div class="qm-photo" style="--av:' + av + '">' +
-          (ph && ph.data ? '<img id="qmImg" src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar">' + esc(initials(s.name)) + '</span>') +
+          (ph && ph.data ? '<img id="qmImg" src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar' + avClsName(s) + '">' + esc(avatarTextOf(s)) + '</span>') +
         '</div>' +
         '<div class="qm-who">' +
           '<div class="qm-name" id="qmName">' + esc(s.name || '이름 없음') + '</div>' +
@@ -2916,7 +3021,7 @@
         });
         return '<div class="ps-stu' + (violIds[s.id] ? ' ps-viol' : '') + '">' +
           '<div class="ps-photo" style="--av:' + av + '">' +
-            (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar">' + esc(initials(s.name)) + '</span>') +
+            (ph && ph.data ? '<img src="' + ph.data + '" alt="" style="transform:scale(' + (ph.zoom || 1) + ')">' : '<span class="ph-avatar' + avClsName(s) + '">' + esc(avatarTextOf(s)) + '</span>') +
           '</div>' +
           '<div class="ps-who">' +
             '<div class="ps-line"><span class="ps-name">' + esc(s.name || '이름 없음') + '</span><span class="ps-g ' + g + '">' + gt + '</span><span class="ps-from">' + esc(s.fromClass) + '반 ' + esc(s.num) + '번</span></div>' +

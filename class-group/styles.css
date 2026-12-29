@@ -703,3 +703,21 @@ select.in, select.ctl-sel{ background:#fff; }
   #printStage .po-num, #printStage .po-cls-count{ font-size:8pt; }
   #printStage .po-empty, #printStage .po-transfer{ font-size:9pt; }
 }
+
+/* v13: 사진 없는 기본 아바타에 이름 첫 글자(성) 대신 출신 반 표시 (예: 5반) */
+.ph-avatar.av-cls{ white-space:nowrap; letter-spacing:-.03em; line-height:1; }
+.photo-btn .ph-avatar.av-cls{ font-size:11px; }
+.qm-photo .ph-avatar.av-cls{ font-size:30px; }
+.qm-photo .ph-avatar.av-cls.av-cls2{ font-size:22px; }
+.rthumb .ph-avatar.av-cls{ font-size:9.5px; }
+.rthumb .ph-avatar.av-cls.av-cls2{ font-size:7.5px; }
+.pair-preview .rthumb .ph-avatar.av-cls{ font-size:11px; }
+.pair-preview .rthumb .ph-avatar.av-cls.av-cls2{ font-size:9px; }
+.transfer-strip .rthumb .ph-avatar.av-cls{ font-size:8px; }
+.transfer-strip .rthumb .ph-avatar.av-cls.av-cls2{ font-size:6.5px; }
+.sc-avatar .ph-avatar.av-cls{ font-size:14px; }
+.sc-avatar .ph-avatar.av-cls.av-cls2{ font-size:11px; }
+.ps-photo .ph-avatar.av-cls{ font-size:10.5px; }
+.ps-photo .ph-avatar.av-cls.av-cls2{ font-size:8px; }
+#printStage .ps-photo .ph-avatar.av-cls{ font-size:8.5pt; }
+#printStage .ps-photo .ph-avatar.av-cls.av-cls2{ font-size:7pt; }
