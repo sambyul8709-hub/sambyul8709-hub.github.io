@@ -286,6 +286,23 @@
     if (!s) return '(없음)';
     return (s.fromClass != null && s.fromClass !== '' ? s.fromClass + '반 ' : '') + (s.num !== '' ? s.num + ' ' : '') + (s.name || '(이름 없음)');
   }
+  // v11: 성을 뺀 이름(주어진 이름) — 같은 이름(동명이인)끼리 같은 반에 몰리지 않게 비교할 때 쓴다.
+  //  · '김 민수'처럼 공백이 있어도 공백을 빼고 '김민수'로 본다.
+  //  · 2~4글자 한글 이름만 성을 뗀다: 대표 복성(남궁·황보·제갈…)은 앞 2글자, 그 외는 앞 1글자.
+  //  · 영문·긴 이름 등 성 분리가 애매하면 전체를 소문자로 비교한다.
+  //  · 1글자 이하이거나 빈 이름은 비교하지 않는다('').
+  var COMPOUND_SURNAMES = ['남궁', '황보', '제갈', '사공', '선우', '서문', '독고', '동방', '어금', '망절', '황목', '장곡', '강전'];
+  function givenNameOf(name) {
+    var compact = String(name == null ? '' : name).trim().replace(/\s+/g, '');
+    if (compact.length <= 1) return '';
+    if (/^[가-힣]{2,4}$/.test(compact)) {
+      for (var i = 0; i < COMPOUND_SURNAMES.length; i++) {
+        if (compact.indexOf(COMPOUND_SURNAMES[i]) === 0 && compact.length >= 3) return compact.slice(2);
+      }
+      return compact.slice(1);
+    }
+    return compact.toLowerCase();
+  }
   // 단계 수 — 학습부진(t_learn_lo)은 0·1·2단계(최대 2), 생활지도(t_life) 등은 1·2·3단계.
   function traitMaxLevel(t) {
     if (!t) return 1;
@@ -1648,6 +1665,19 @@
       });
       fromMaxDiff = worstFc;
     }
+    // v11: 성을 뺀 이름(동명이인)이 같은 반에 있는지 — 있으면 경고 배너로 알린다.
+    var nameClashes = [];
+    cls.forEach(function (c) {
+      var byG = {}, order = [];
+      c.students.forEach(function (s) {
+        var gv = givenNameOf(s.name); if (!gv) return;
+        if (!byG[gv]) { byG[gv] = []; order.push(gv); }
+        byG[gv].push(s);
+      });
+      order.forEach(function (gv) {
+        if (byG[gv].length > 1) nameClashes.push({ cls: c.idx, name: gv, students: byG[gv].map(function (s) { return s.id; }) });
+      });
+    });
     var activeIds = {}; active.forEach(function (s) { activeIds[s.id] = true; });
     var rules = onRules().filter(function (r) { return activeIds[r.a] && activeIds[r.b]; });
     var violations = [];
@@ -1662,7 +1692,7 @@
     var totals = { count: active.length - unplaced.length, male: 0, female: 0, burden: 0 };
     cls.forEach(function (c) { totals.male += c.male; totals.female += c.female; totals.burden += c.burden; });
     totals.burden = round1(totals.burden);
-    return { K: K, names: names, cls: cls, diffs: diffs, rankOn: rankOn, rankDiffs: rankDiffs, hasRank: (rankDiffs.m !== null || rankDiffs.f !== null), fromMaxDiff: fromMaxDiff, violations: violations, unplaced: unplaced, rules: rules, traits: traits, totals: totals, ok: violations.length === 0 };
+    return { K: K, names: names, cls: cls, diffs: diffs, rankOn: rankOn, rankDiffs: rankDiffs, hasRank: (rankDiffs.m !== null || rankDiffs.f !== null), fromMaxDiff: fromMaxDiff, nameClashes: nameClashes, violations: violations, unplaced: unplaced, rules: rules, traits: traits, totals: totals, ok: violations.length === 0 };
   }
   function ruleResultRows(stats) {
     var rows = [];
@@ -1681,8 +1711,11 @@
 
   /* ─────────── ③ 나누기 — 알고리즘 ─────────── */
   // v11: 출신 반(올해 반)별 인원 균형 가중치 — 새 반마다 출신 반 아이들이 최대 1명 차로 흩어지게.
-  // (우선순위: 규칙 위반 > 반 총 인원 > ⭐ 학습우수&유니콘 > 출신 반 > 남·여·등수·부담·다른 특성)
+  // (우선순위: 규칙 위반 > 동명이인 같은 반 충돌 > 반 총 인원 > ⭐ 학습우수&유니콘 > 출신 반 > 남·여·등수·부담·다른 특성)
   var FROM_VAR_W = 500, FROM_RANGE_W = 1500;
+  // v11: 성을 뺀 이름(동명이인) 같은 반 충돌 가중치 — 규칙은 1e12로 더 높고, 반 인원(100000)보다 훨씬 높다.
+  // 여러 명이 같은 이름일 때는 한 반에 ceil(이름 인원 ÷ 반 수)명까지만 허용하고, 그 위로 몰릴수록 크게 올라간다.
+  var SAME_NAME_W = 1e8, SAME_NAME_VAR_W = 200;
   function buildProblem() {
     var active = activeStudents();
     var K = S.settings.targetClassCount;
@@ -1734,6 +1767,33 @@
     });
     // 출신 반이 1개뿐이면 반 총 인원 균형과 같으므로 따로 계산하지 않는다.
     var useFrom = fromF > 1;
+    // v11: 성을 뺀 이름(동명이인) 자동 분리 — 같은 이름이 2명 이상일 때 그 이름을 새 반끼리 나눠 놓는다.
+    var nameIdx = {}, nameKeys = [], nameTotals = [];
+    active.forEach(function (s) {
+      var gv = givenNameOf(s.name);
+      if (!gv) return;
+      if (nameIdx[gv] === undefined) { nameIdx[gv] = nameKeys.length; nameKeys.push(gv); nameTotals.push(0); }
+      nameTotals[nameIdx[gv]]++;
+    });
+    var nameRemap = {}, nameGroups = [];
+    for (var ng0 = 0; ng0 < nameKeys.length; ng0++) {
+      if (nameTotals[ng0] < 2) continue;
+      nameRemap[ng0] = nameGroups.length;
+      nameGroups.push({ key: nameKeys[ng0], total: nameTotals[ng0], cap: Math.ceil(nameTotals[ng0] / K) });
+    }
+    var nameG = nameGroups.length, useName = nameG > 0;
+    var nameGroupOf = {};
+    if (useName) active.forEach(function (s) {
+      var gv = givenNameOf(s.name); if (!gv) return;
+      var gi = nameIdx[gv];
+      if (nameRemap[gi] !== undefined) nameGroupOf[s.id] = nameRemap[gi];
+    });
+    atoms.forEach(function (a) {
+      if (!useName) return;
+      var narr = new Array(nameG).fill(0);
+      a.members.forEach(function (s) { if (nameGroupOf[s.id] !== undefined) narr[nameGroupOf[s.id]]++; });
+      a.gn = narr;
+    });
     var idToAtom = {};
     atoms.forEach(function (a) { a.members.forEach(function (s) { idToAtom[s.id] = a.idx; }); });
     var sepEdges = [], seen = {}, hardConflicts = 0;
@@ -1750,7 +1810,7 @@
     // v11: 출신 반 균형 항이 들어오면 등수 가중치를 300으로 올려 등수 균형도 함께 지켜지게 한다.
     // (출신 반이 1개뿐이면 예전 그대로 70 — 기존 동작 보존)
     var rankW = useFrom ? 300 : 70;
-    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules, useRank: useRank, rankW: rankW, hiIdx: hiIdx, hiOn: hiIdx >= 0, fromF: fromF, fcIndex: fcIndex, useFrom: useFrom };
+    return { active: active, atoms: atoms, idToAtom: idToAtom, sepEdges: sepEdges, hardConflicts: hardConflicts, K: K, traitsBal: traitsBal, rules: rules, useRank: useRank, rankW: rankW, hiIdx: hiIdx, hiOn: hiIdx >= 0, fromF: fromF, fcIndex: fcIndex, useFrom: useFrom, nameG: nameG, nameGroups: nameGroups, nameGroupOf: nameGroupOf, useName: useName };
   }
   function evalProblemCost(assign, prob) {
     var K = prob.K, nA = prob.atoms.length, T = prob.traitsBal.length;
@@ -1760,6 +1820,8 @@
     var hiArr = prob.hiOn ? new Array(K).fill(0) : null;
     var fromArr = null;
     if (prob.useFrom) { fromArr = []; for (var f0 = 0; f0 < prob.fromF; f0++) fromArr.push(new Array(K).fill(0)); }
+    var gnArr = null;
+    if (prob.useName) { gnArr = []; for (var n0 = 0; n0 < prob.nameG; n0++) gnArr.push(new Array(K).fill(0)); }
     for (var i = 0; i < nA; i++) {
       var a = prob.atoms[i], c = assign[i];
       count[c] += a.count; male[c] += a.male; female[c] += a.female; burden[c] += a.burden;
@@ -1767,6 +1829,7 @@
       for (var tt = 0; tt < T; tt++) tw[tt][c] += a.traitW[tt];
       if (hiArr) hiArr[c] += a.hi;
       if (fromArr) { for (var f1 = 0; f1 < prob.fromF; f1++) fromArr[f1][c] += a.from[f1]; }
+      if (gnArr) { for (var n1 = 0; n1 < prob.nameG; n1++) if (a.gn[n1]) gnArr[n1][c] += a.gn[n1]; }
     }
     var viol = prob.hardConflicts;
     for (var e = 0; e < prob.sepEdges.length; e++) { if (assign[prob.sepEdges[e][0]] === assign[prob.sepEdges[e][1]]) viol++; }
@@ -1776,9 +1839,16 @@
       for (var j2 = 0; j2 < n; j2++) { var d = arr[j2] - m; s += d * d; }
       return s;
     }
-    // 비용 우선순위(높을수록 먼저): 규칙 위반 > 반 인원(명수) > ⭐ 학습우수&유니콘 인원 균형 > 출신 반별 인원 균형 > 남·여·등수·부담·다른 특성.
+    // 비용 우선순위(높을수록 먼저): 규칙 위반 > 동명이인 같은 반 충돌 > 반 인원(명수) > ⭐ 학습우수&유니콘 인원 균형 > 출신 반별 인원 균형 > 남·여·등수·부담·다른 특성.
     // 학생 수가 150명·10반이어도 아래 간격이 유지되도록 배율을 크게 둔다. (부담 계산식 studentBurden 은 그대로)
     var cost = viol * 1e12;
+    if (gnArr) {
+      for (var n2 = 0; n2 < prob.nameG; n2++) {
+        var ga = gnArr[n2], gcap = prob.nameGroups[n2].cap, gex = 0;
+        for (var n3 = 0; n3 < K; n3++) if (ga[n3] > gcap) gex += ga[n3] - gcap;
+        cost += SAME_NAME_W * gex + SAME_NAME_VAR_W * variance(ga);
+      }
+    }
     cost += 100000 * variance(count) + 8 * variance(male) + 8 * variance(female) + 2.5 * variance(burden);
     for (var t2 = 0; t2 < T; t2++) if (t2 !== prob.hiIdx) cost += 3 * variance(tw[t2]);
     if (hiArr) {
@@ -1802,7 +1872,7 @@
       for (var q = 0; q < a.length; q++) if (a[q] !== b[q]) return false;
       return true;
     }
-    var restarts = n <= 80 ? 8 : 6;
+    var restarts = n <= 80 ? 16 : 6;
     var iters = n <= 60 ? 2200 : (n <= 120 ? 1400 : (n <= 180 ? 2000 : 3200));
     var patience = n <= 60 ? 800 : (n <= 180 ? 1400 : 2400);
     var bestAssign = null, bestCost = Infinity;
@@ -2078,11 +2148,14 @@
       var hi3 = prob.hiOn ? new Array(Kc).fill(0) : null;
       var from3 = null;
       if (prob.useFrom) { from3 = []; for (var f0 = 0; f0 < prob.fromF; f0++) from3.push(new Array(Kc).fill(0)); }
+      var gn3 = null;
+      if (prob.useName) { gn3 = []; for (var n0 = 0; n0 < prob.nameG; n0++) gn3.push(new Array(Kc).fill(0)); }
       active.forEach(function (s) {
         var c = asg[s.id]; count[c]++; if (s.gender === '남') male[c]++; else if (s.gender === '여') female[c]++;
         burden[c] += studentBurden(s);
         if (hi3 && s.traits && s.traits.t_learn_hi) hi3[c]++;
         if (from3) from3[prob.fcIndex[String(s.fromClass)]][c]++;
+        if (gn3 && prob.nameGroupOf[s.id] !== undefined) gn3[prob.nameGroupOf[s.id]][c]++;
         if (strMap && hasScoreVal(s)) { if (s.gender === '남') sm3[c] += (strMap[s.id] || 0); else if (s.gender === '여') sf3[c] += (strMap[s.id] || 0); }
       });
       function va(arr) { var m = 0, ss = 0; for (var i = 0; i < arr.length; i++) m += arr[i]; m /= arr.length; for (var j = 0; j < arr.length; j++) ss += (arr[j] - m) * (arr[j] - m); return ss; }
@@ -2093,13 +2166,47 @@
           fromPen += FROM_VAR_W * va(fa3) + FROM_RANGE_W * Math.max(0, Math.max.apply(null, fa3) - Math.min.apply(null, fa3) - 1);
         }
       }
+      var namePen = 0;
+      if (gn3) {
+        for (var n1 = 0; n1 < prob.nameG; n1++) {
+          var na3 = gn3[n1], ncap = prob.nameGroups[n1].cap, nex = 0;
+          for (var n2 = 0; n2 < Kc; n2++) if (na3[n2] > ncap) nex += na3[n2] - ncap;
+          namePen += SAME_NAME_W * nex + SAME_NAME_VAR_W * va(na3);
+        }
+      }
       return 10 * va(count) + 8 * va(male) + 8 * va(female) + 2 * va(burden) + (strMap ? prob.rankW * (va(sm3) + va(sf3)) : 0) +
-        (hi3 ? 1000 * va(hi3) + 2000 * Math.max(0, Math.max.apply(null, hi3) - Math.min.apply(null, hi3) - 1) : 0) + fromPen;
+        (hi3 ? 1000 * va(hi3) + 2000 * Math.max(0, Math.max.apply(null, hi3) - Math.min.apply(null, hi3) - 1) : 0) + fromPen + namePen;
     }
     var curS = scoreOf(assign), curViol = violCount(assign);
-    var balTries = prob.useFrom ? 5000 : (prob.hiOn ? 1200 : 450);
+    var balTries = prob.useName ? 8000 : (prob.useFrom ? 5000 : (prob.hiOn ? 1200 : 450));
     for (var t2 = 0; t2 < balTries; t2++) {
-      var x2 = active[Math.floor(rng() * active.length)], y3 = active[Math.floor(rng() * active.length)];
+      var x2, y3;
+      if (prob.useName && rng() < 0.35) {
+        // v11: 같은 이름(동명이인)을 노린 맞바꾸기 — 그 이름이 가장 많은 반과 가장 적은 반에서 하나씩 바꿔요.
+        var gPick = Math.floor(rng() * prob.nameG), gcC = new Array(Kc).fill(0);
+        for (var an0 = 0; an0 < active.length; an0++) {
+          var anS = active[an0];
+          if (prob.nameGroupOf[anS.id] === gPick) gcC[assign[anS.id]]++;
+        }
+        var mx = 0, mn = 0;
+        for (var q2 = 1; q2 < Kc; q2++) { if (gcC[q2] > gcC[mx]) mx = q2; if (gcC[q2] < gcC[mn]) mn = q2; }
+        if (mx === mn) continue;
+        var xs2 = [], ys2 = [];
+        for (var an1 = 0; an1 < active.length; an1++) {
+          var anS2 = active[an1];
+          if (assign[anS2.id] === mn && prob.nameGroupOf[anS2.id] !== gPick) ys2.push(anS2);
+        }
+        for (var an2 = 0; an2 < active.length; an2++) {
+          var anS3 = active[an2];
+          if (prob.nameGroupOf[anS3.id] === gPick && assign[anS3.id] === mx) xs2.push(anS3);
+        }
+        if (!xs2.length || !ys2.length) continue;
+        x2 = xs2[Math.floor(rng() * xs2.length)];
+        y3 = ys2[Math.floor(rng() * ys2.length)];
+      } else {
+        x2 = active[Math.floor(rng() * active.length)]; y3 = active[Math.floor(rng() * active.length)];
+        if (!x2 || !y3 || x2.id === y3.id || assign[x2.id] === assign[y3.id]) continue;
+      }
       if (!x2 || !y3 || x2.id === y3.id || assign[x2.id] === assign[y3.id]) continue;
       var cand3 = Object.assign({}, assign);
       var tp2 = cand3[x2.id]; cand3[x2.id] = cand3[y3.id]; cand3[y3.id] = tp2;
@@ -2268,12 +2375,25 @@
     }
     var fromStat = stats.fromMaxDiff != null ? (' · 출신 반 최대 ' + stats.fromMaxDiff + '차') : '';
     var statsLine = '<span class="b-stats">인원 ' + stats.diffs.count + '차 · 남 ' + stats.diffs.male + '차 · 여 ' + stats.diffs.female + '차 · 부담 ' + stats.diffs.burden + '차' + rankStat + fromStat + '</span>';
-    if (stats.violations.length === 0) {
+    // v11: 같은 이름(성 뺀 이름)이 같은 반에 있는지 — 있으면 기존 경고 배너 스타일에 한눈에 보이게.
+    var clashNames = [];
+    (stats.nameClashes || []).forEach(function (cl) { if (clashNames.indexOf(cl.name) < 0) clashNames.push(cl.name); });
+    var clashHtml = stats.nameClashes && stats.nameClashes.length
+      ? '<div style="margin-top:6px">⚠️ 같은 이름(' + esc(clashNames.join(', ')) + ')이 같은 반에 있어요</div><ul>' +
+        stats.nameClashes.map(function (cl) {
+          return '<li>' + esc(cl.name) + ' — ' + esc(stats.names[cl.cls]) + '에 ' + cl.students.length + '명 (' +
+            cl.students.map(function (sid) { var s = byId(sid); return esc(s ? s.name : ''); }).join(', ') + ')</li>';
+        }).join('') + '</ul>'
+      : '';
+    if (stats.violations.length === 0 && !clashHtml) {
       banner.className = 'banner';
       banner.innerHTML = '✅ 걸어 둔 조건을 모두 지켰어요' + (stats.rules.length ? '' : ' <span style="font-weight:700;opacity:.85">(걸어 둔 분리·동반 조건은 없어요)</span>') + statsLine;
+    } else if (stats.violations.length === 0) {
+      banner.className = 'banner bad';
+      banner.innerHTML = clashHtml + statsLine;
     } else {
       banner.className = 'banner bad';
-      banner.innerHTML = '⚠️ 걸어 둔 조건 ' + stats.violations.length + '건을 어겼어요<ul>' + stats.violations.map(function (v) { return '<li>' + esc(v.text) + '</li>'; }).join('') + '</ul>' + statsLine;
+      banner.innerHTML = '⚠️ 걸어 둔 조건 ' + stats.violations.length + '건을 어겼어요<ul>' + stats.violations.map(function (v) { return '<li>' + esc(v.text) + '</li>'; }).join('') + '</ul>' + clashHtml + statsLine;
     }
     if (stats.unplaced.length) {
       if (!stats.violations.length) banner.className = 'banner warn';
