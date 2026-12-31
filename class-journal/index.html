@@ -2094,6 +2094,33 @@ function paintCoinSel(){
   var sc = $('sel-count'); if(sc) sc.textContent = coinSelText();
   var tg = $('coin-sel-all'); if(tg) tg.textContent = coinAllOn() ? '전체 해제' : '전체 선택';
 }
+/* 🎁 교실 기부함 — 학생 직접 기부·은행원 기부가 모두 여기로 모입니다. 목표(이름·금액·보상)를 바꿀 수 있어요. */
+function donationGoalCardHtml(){
+  var d = donationStateWeb();
+  var total = Number(d.total || 0), goal = Number(d.goalAmount || 0);
+  var pct = goal > 0 ? Math.min(100, Math.round(total / goal * 100)) : 0;
+  var done = goal > 0 && total >= goal;
+  var msg;
+  if(done) msg = '🎉 목표 달성! ' + esc(d.goalReward || ((d.goalName || '기부') + ' 목표를 이뤘어요'));
+  else if(goal > 0) msg = '목표까지 ' + nf(Math.max(0, goal - total)) + '해피 남았어요';
+  else msg = '목표 금액이 아직 정해지지 않았어요';
+  var hist = (d.history || []).slice(0, 4).map(function(h){
+    return '<div class="don-hist-row"><span>' + esc(String(h.at || '').slice(5,16).replace('T',' ')) + ' · ' +
+      Number(h.count || 0) + '명 · ' + esc(h.reason || '교실 기부함') + '</span><b>+' + nf(h.amount) + '해피</b></div>';
+  }).join('');
+  return '<div class="card" id="don-goal-card"><div class="card-head"><h3>🎁 교실 기부함</h3>' +
+      '<span class="hint">목표 ' + (goal > 0 ? nf(goal) + '해피' : '미정') + '</span>' +
+      '<span style="flex:1"></span>' +
+      '<button class="ghost small" type="button" data-act="edit-don-goal">✏️ 목표 수정</button></div>' +
+    '<div class="goal-top"><b>🎁 ' + esc(d.goalName || '교실 기부함') + '</b>' +
+      '<span class="amt">' + nf(total) + ' / ' + (goal > 0 ? nf(goal) : '–') + ' 해피</span>' +
+      '<span class="pct">' + (goal > 0 ? pct + '%' : '') + '</span></div>' +
+    '<div class="goal-bar' + (done ? ' done' : '') + '"><i style="width:' + (goal > 0 ? pct : 0) + '%"></i></div>' +
+    '<div class="goal-msg">' + msg + '</div>' +
+    (hist ? '<div class="don-hist">' + hist + '</div>' : '') +
+    '<p class="hint" style="margin-top:8px">학생은 학생 마켓의 <b>🎁 기부하기</b>로, 은행원은 은행원 화면 <b>② 마켓·기부함 → 🎁 기부함에 넣기</b>로 기부해요. 두 곳 모두 이 기부함에 모여요.</p>' +
+  '</div>';
+}
 function viewMoney(){
   var sum = 0, given = 0, spent = 0;
   ROSTER.forEach(function(s){ sum += Number(S.cj_currency_balances[s.no]||0); });
@@ -2110,6 +2137,7 @@ function viewMoney(){
   '</div>';
 
   html += marketRequestsCardHtml();
+  html += donationGoalCardHtml();
 
   if(DELTA.ready === false){
     html += '<p class="hint" style="margin:2px 0 10px;padding:9px 11px;border-radius:10px;background:rgba(214,158,46,.13)">' +
@@ -3318,6 +3346,7 @@ document.addEventListener('click', function(e){
     touch('cj_bank_settings'); render(); toast('은행원 화면 설정을 저장했어요'); return;
   }
 
+  if(act==='edit-don-goal'){ editDonationGoal(); return; }
   if(act==='add-budget'){ editBudget(''); return; }
   if(act==='edit-budget'){ editBudget(btn.dataset.id); return; }
   if(act==='del-expense'){
@@ -3428,6 +3457,61 @@ function openSetBalance(){
     touch('cj_currency_balances'); sheetClose(); render();
     toast(nameOf(no) + ' 잔액을 ' + nf(v) + '해피로 했어요');
   };
+}
+/* ── 기부함 목표 수정 (이름·금액·보상) — 누적 total·history 는 지키고 목표 필드만 바꿉니다 ── */
+function editDonationGoal(){
+  var d = donationStateWeb();
+  sheetOpen('<h3>🎁 기부함 목표 수정</h3>' +
+    '<p class="modal-desc">학생 마켓과 은행원 화면의 기부함 카드에 바로 나타나요.\n지금까지 모인 ' + nf(d.total) + '해피와 기부 내역은 그대로 남아요.</p>' +
+    '<label for="dg-name">목표 이름</label><input id="dg-name" type="text" maxlength="30" value="' + esc(d.goalName || '우리반 기부 목표') + '" placeholder="우리반 기부 목표">' +
+    '<label for="dg-amount">목표 금액 (해피)</label><input id="dg-amount" type="number" inputmode="numeric" step="1" min="0" value="' + Number(d.goalAmount || 0) + '">' +
+    '<label for="dg-reward">목표를 이루면 (보상)</label><input id="dg-reward" type="text" maxlength="80" value="' + esc(d.goalReward || '') + '" placeholder="예: 🎬 영화 보기">' +
+    '<div class="modal-actions"><button type="button" class="ghost" data-close>취소</button>' +
+    '<button type="button" class="primary" id="dg-save">저장</button></div>');
+  $('dg-save').onclick = saveDonationGoal;
+}
+function saveDonationGoal(){
+  var name = String(($('dg-name').value || '')).trim() || '우리반 기부 목표';
+  var amtRaw = String(($('dg-amount').value || '')).trim();
+  var amt = Number(amtRaw);
+  if(amtRaw === '' || !isFinite(amt) || Math.floor(amt) !== amt || amt < 0){
+    toast('목표 금액은 0해피 이상 정수로 넣어 주세요', true);
+    var ai = $('dg-amount'); if(ai) ai.focus();
+    return;
+  }
+  var reward = String(($('dg-reward').value || '')).trim();
+  var btn = $('dg-save');
+  if(btn){ btn.disabled = true; btn.textContent = '저장하는 중…'; }
+  var restore = function(){ if(btn){ btn.disabled = false; btn.textContent = '저장'; } };
+  /* 저장 직전 시트의 최신 기부함을 다시 읽어 total·history 를 살린 채 목표 필드만 바꿉니다. */
+  apiGet('state').then(function(r){
+    var fresh = null;
+    if(r && r.ok && r.keys && r.keys.cj_donation_box){
+      try { fresh = JSON.parse(r.keys.cj_donation_box.value); } catch(e){ fresh = null; }
+    }
+    return (fresh && typeof fresh === 'object') ? fresh : null;
+  }, function(){ return null; }).then(function(fresh){
+    var cur = donationStateWeb();
+    var merged = fresh ? fresh : {};
+    if(!Array.isArray(merged.history)) merged.history = Array.isArray(cur.history) ? cur.history : [];
+    merged.total = Number(merged.total !== undefined ? merged.total : cur.total) || 0;
+    merged.goalName = name;
+    merged.goalAmount = amt;
+    merged.goalReward = reward;
+    var at = nowISO();
+    return apiPost('saveState', { items: [{ key: 'cj_donation_box', value: JSON.stringify(merged), updated_at: at }] }).then(function(sr){
+      if(!sr || !sr.ok) throw new Error((sr && sr.error) || '저장하지 못했어요');
+      S.cj_donation_box = merged;
+      META.cj_donation_box = at;
+      delete dirty.cj_donation_box;
+      sheetClose();
+      if(MODE === 'bank'){ renderBank(); } else { render(); }
+      toast('기부함 목표를 저장했어요 · ' + nf(amt) + '해피');
+    });
+  }).catch(function(e){
+    restore();
+    toast('목표를 저장하지 못했어요: ' + ((e && e.message) || e), true);
+  });
 }
 function legacySaveShop(payload, isNew){
   var it = isNew ? { id: uid() } : S.cj_shop_items.filter(function(x){ return String(x.id)===String(payload.id); })[0];
@@ -4163,7 +4247,8 @@ function renderGoal(){
   box.innerHTML =
     '<div class="goal-top"><b>🎁 ' + esc(d.goalName || '교실 기부함') + '</b>' +
       '<span class="amt">' + nf(total) + ' / ' + (goal > 0 ? nf(goal) : '–') + ' 해피</span>' +
-      '<span class="pct">' + (goal > 0 ? pct + '%' : '') + '</span></div>' +
+      '<span class="pct">' + (goal > 0 ? pct + '%' : '') + '</span>' +
+      '<button type="button" class="small ghost" data-bact="edit-don-goal" style="margin-left:6px">✏️ 목표 수정</button></div>' +
     '<div class="goal-bar' + (done ? ' done' : '') + '"><i style="width:' + (goal > 0 ? pct : 0) + '%"></i></div>' +
     '<div class="goal-msg">' + msg + '</div>';
 }
@@ -4577,6 +4662,7 @@ document.addEventListener('click', function(e){
   if(act === 'sel-all'){ ROSTER.forEach(function(s){ BANK.sel[s.no] = true; }); renderBank(); return; }
   if(act === 'log-today'){ BANK.logAll = false; renderBank(); return; }
   if(act === 'log-all'){ BANK.logAll = true; renderBank(); return; }
+  if(act === 'edit-don-goal'){ editDonationGoal(); return; }
 });
 
 document.addEventListener('input', function(e){

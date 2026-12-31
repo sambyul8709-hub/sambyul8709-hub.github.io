@@ -180,6 +180,38 @@
   .bal-card .amt.neg { color: var(--red); }
   .bal-card .note { margin-left: auto; text-align: right; font-size: 12.5px; font-weight: 800; color: var(--muted); line-height: 1.45; }
   .bal-card .note b { color: var(--purple); }
+  /* ── 교실 기부함 ── */
+  .don-card { background-color: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 15px 17px; box-shadow: var(--shadow);
+              background-image: radial-gradient(120% 100% at 0% 0%, var(--yellow-soft) 0%, transparent 58%); }
+  .don-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .don-head h2 { font-size: 16.5px; font-weight: 900; }
+  .don-badge { font-size: 11.5px; font-weight: 900; color: var(--green); background: var(--green-soft); border: 1px solid color-mix(in srgb, var(--green) 40%, var(--line));
+               border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+  .don-amt { margin-left: auto; font-size: 13.5px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .don-amt b { font-size: 20px; font-weight: 900; color: var(--text); }
+  .don-bar { height: 13px; border-radius: 999px; background: var(--line-2); overflow: hidden; margin-top: 10px; }
+  .don-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #e7b545, var(--orange)); transition: width .4s ease; }
+  .don-bar.done i { background: linear-gradient(90deg, #7cc796, var(--green)); }
+  .don-foot { display: flex; align-items: center; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+  .don-msg { font-size: 12.5px; font-weight: 800; color: var(--muted); }
+  .don-msg.done { color: var(--green); font-weight: 900; }
+  .don-reward { font-size: 13px; font-weight: 900; color: var(--green); margin-top: 4px; }
+  .don-btn { margin-left: auto; border: 0; border-radius: 12px; padding: 10px 16px; font-size: 14.5px; font-weight: 900; color: #fff;
+             background: linear-gradient(135deg, #d98a2a, #c06d1a); box-shadow: 0 3px 10px rgba(192, 109, 26, .28); white-space: nowrap; }
+  .don-btn:active { transform: translateY(1px); }
+  .don-btn:disabled { opacity: .4; box-shadow: none; }
+  .don-lab { display: block; margin-top: 10px; font-size: 12px; font-weight: 800; color: var(--muted); }
+  .qamts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .qamts button { border-radius: 11px; border: 1.5px solid var(--line); background: var(--panel-2); padding: 10px 2px; font-size: 13px; font-weight: 900;
+                  font-variant-numeric: tabular-nums; }
+  .qamts button.on { border-color: var(--orange); background: var(--orange-soft); color: var(--orange); }
+  .qamts button:disabled { opacity: .32; }
+  .don-input-row { display: flex; align-items: center; gap: 7px; margin-top: 6px; }
+  .don-input-row input { flex: 1; min-width: 0; padding: 11px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg);
+                         font-size: 17px; font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; }
+  .don-input-row input:focus { outline: none; border-color: var(--orange); background: var(--panel); }
+  .don-input-row span { font-size: 13.5px; font-weight: 800; color: var(--muted); }
+  .don-lines { margin-top: 10px; }
   .sec { margin-top: 18px; }
   .sec-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 9px; }
   .sec-head h2 { font-size: 17px; font-weight: 900; }
@@ -255,6 +287,7 @@ var ERR = '';
 var PIN = { mode: 'login', no: 0, name: '', buf: '', first: '', err: '', tries: 0, lock: false, notice: '' };
 var LIVE = { timer: null, ms: 8000, busy: false, lastAt: 0 };
 var MODAL_BUY = null;
+var DON = null;   /* 기부하기 창: { raw, amount, opId, donId, busy, focus } — 닫으면 null */
 
 /* ───────── 도우미 ───────── */
 function $(id){ return document.getElementById(id); }
@@ -276,6 +309,8 @@ function hhmm(iso){
     return Number(ymd.slice(5,7)) + '/' + Number(ymd.slice(8,10)) + ' ' + hm;
   } catch(e){ return String(iso).slice(5,16).replace('T',' '); }
 }
+function newId_(prefix){ return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function setText(id, txt){ var el = $(id); if(el) el.textContent = txt; }
 function toast(msg, err){
   var t = $('toast'); if(!t) return;
   t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
@@ -603,6 +638,20 @@ function myPending(){
 function statusLabel(st){
   return st === 'approved' ? '승인 · 받았어요' : (st === 'rejected' ? '거절 · 해피 돌아옴' : (st === 'canceled' ? '취소됨' : '승인 기다리는 중'));
 }
+/* 기부함 요약 — 새 Code.gs(기부 기능 포함)는 donationBox 를 내려 줍니다. 없으면 null(예전 서버: 카드 숨김). */
+function donationInfo(){
+  var b = DATA && DATA.donationBox;
+  if(!b || typeof b !== 'object') return null;
+  var total = Math.max(0, Math.floor(Number(b.total) || 0));
+  var goal = Math.max(0, Math.floor(Number(b.goalAmount) || 0));
+  var pct = goal > 0 ? Math.max(0, Math.min(100, Math.round(total / goal * 100))) : 0;
+  return {
+    total: total, goal: goal, pct: pct,
+    goalName: String(b.goalName || '우리반 기부 목표'),
+    goalReward: String(b.goalReward || ''),
+    done: goal > 0 && total >= goal
+  };
+}
 function viewMarket(){
   var d = DATA || { student: ME || {}, balance: 0, items: [], requests: [], tx: [] };
   var bal = Number(d.balance || 0);
@@ -622,6 +671,23 @@ function viewMarket(){
         '<div><div class="lab">내 해피</div><div class="amt' + (bal < 0 ? ' neg' : '') + '">' + nf(bal) + '<em>해피</em></div></div>' +
         '<div class="note">' + (pend.length ? ('승인 기다리는 신청 <b>' + pend.length + '건</b>') : '승인 기다리는 신청 없음') + '</div>' +
       '</section>';
+
+  /* 🎁 우리 반 기부함 — 잔액 카드 바로 아래 */
+  var box = donationInfo();
+  if(box){
+    var dmsg = '', dcls = 'don-msg';
+    if(box.done){ dmsg = box.goalReward ? ('목표 보상 · ' + box.goalReward) : '우리 반 목표를 이뤘어요!'; dcls += ' done'; }
+    else if(box.goal > 0){ dmsg = '목표까지 ' + nf(Math.max(0, box.goal - box.total)) + '해피 남았어요'; }
+    else { dmsg = '기부금은 우리 반을 위해 쓰여요'; }
+    html += '<section class="sec don-card" id="don-card">' +
+      '<div class="don-head"><h2>🎁 ' + esc(box.goalName) + '</h2>' +
+        (box.done ? '<span class="don-badge">🎉 목표 달성!</span>' : '') +
+        '<span class="don-amt"><b>' + nf(box.total) + '</b> / ' + (box.goal > 0 ? nf(box.goal) : '–') + '해피</span></div>' +
+      '<div class="don-bar' + (box.done ? ' done' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="' + box.goal + '" aria-valuenow="' + box.total + '"><i style="width:' + box.pct + '%"></i></div>' +
+      '<div class="don-foot"><span class="' + dcls + '">' + esc(dmsg) + '</span>' +
+        '<button type="button" class="don-btn" data-donate' + (bal < 1 ? ' disabled' : '') + '>🎁 기부하기</button></div>' +
+    '</section>';
+  }
 
   if(pend.length){
     html += '<section class="sec"><div class="sec-head"><h2>⏳ 승인 기다리는 중</h2><span class="hint">물건을 받으면 승인돼요</span></div>' +
@@ -659,9 +725,10 @@ function viewMarket(){
   } else {
     html += '<div class="tx-list">' + tx.map(function(t){
       var dl = Number(t.delta || 0);
+      var kindTxt = t.kind === '기부' ? '🎁 기부' : (t.kind || (dl > 0 ? '지급' : '차감'));
       return '<div class="tx-row' + (t.undone ? ' undone' : '') + '">' +
         '<span class="tx-when">' + esc(hhmm(t.at)) + '</span>' +
-        '<span class="tx-main">' + esc(t.reason || '학급 화폐') + '<small>' + esc(t.kind || (dl > 0 ? '지급' : '차감')) + (t.undone ? ' · 취소됨' : '') + '</small></span>' +
+        '<span class="tx-main">' + esc(t.reason || '학급 화폐') + '<small>' + esc(kindTxt) + (t.undone ? ' · 취소됨' : '') + '</small></span>' +
         '<span class="tx-delta ' + (dl >= 0 ? 'plus' : 'minus') + '">' + (dl > 0 ? '+' : '') + nf(dl) + '</span>' +
       '</div>';
     }).join('') + '</div>';
@@ -706,10 +773,12 @@ function render(){
   if(VIEW === 'pin'){ renderPin(); return; }
   if(VIEW === 'market'){
     var y = window.scrollY || 0;
+    var hadDonFocus = !!(DON && document.activeElement && document.activeElement.id === 'don-input');
     app.innerHTML = viewMarket();
     setSync('방금 맞췄어요', 'ok');
     try { window.scrollTo(0, y); } catch(e){}
-    if(MODAL_BUY) reopenBuyModal();
+    if(DON){ if(hadDonFocus) DON.focus = true; paintDonateModal(); }
+    else if(MODAL_BUY) reopenBuyModal();
     return;
   }
 }
@@ -776,6 +845,7 @@ function closeModal(){
   var r = $('modal-root');
   if(r){ r.className = 'modal-root'; r.innerHTML = ''; }
   MODAL_BUY = null;
+  DON = null;
 }
 function reopenBuyModal(){
   var it = findItem(MODAL_BUY);
@@ -839,6 +909,147 @@ function sendRequest(it, btn){
     toast('신청하지 못했어요: ' + ((e && e.message) || e), true);
   });
 }
+/* ───────── 🎁 기부하기 — 물건 사듯이 바로 기부(은행원 승인 없이 즉시 기부함에 반영) ───────── */
+function openDonateModal(){
+  if(!donationInfo()) return;
+  if(DON) return;
+  DON = { raw: '', amount: 0, opId: newId_('sd'), donId: newId_('sg'), busy: false, focus: false };
+  paintDonateModal();
+}
+function paintDonateModal(){
+  if(!DON) return;
+  var bal = Math.max(0, Math.floor(Number((DATA && DATA.balance) || 0)));
+  var box = donationInfo() || { total: 0, goal: 0, goalName: '우리반 기부 목표', goalReward: '', done: false };
+  var amt = Math.floor(Number(DON.amount) || 0);
+  var quicks = [100, 500, 1000, 2000, 5000].map(function(q){
+    return '<button type="button" data-qamt="' + q + '"' + (bal < q ? ' disabled' : '') + '>' + nf(q) + '</button>';
+  }).join('');
+  var r = $('modal-root');
+  if(!r) return;
+  r.className = 'modal-root open';
+  r.innerHTML = '<div class="modal-back" id="don-back"><div class="modal" role="dialog" aria-modal="true" aria-label="기부하기">' +
+      '<div class="item-hero"><div class="em">🎁</div>' +
+        '<div class="nm">' + esc(box.goalName) + '에 기부하기</div>' +
+        '<div class="pr">' + nf(box.total) + ' / ' + (box.goal > 0 ? nf(box.goal) : '–') + '해피</div></div>' +
+      '<div class="qamts" id="don-quick">' + quicks + '</div>' +
+      '<label class="don-lab" for="don-input">직접 입력 — 1해피 이상 · 지금 ' + nf(bal) + '해피까지</label>' +
+      '<div class="don-input-row"><input id="don-input" type="number" inputmode="numeric" min="1" step="1" max="' + bal + '" placeholder="기부할 해피" autocomplete="off" value="' + esc(DON.raw) + '"><span>해피</span></div>' +
+      '<div class="don-lines">' +
+        '<div class="line"><span>지금 내 해피</span><b id="don-now">' + nf(bal) + '해피</b></div>' +
+        '<div class="line"><span>기부하면 차감</span><b class="minus" id="don-minus">−0해피</b></div>' +
+        '<div class="line"><span>기부 후 내 해피</span><b class="after" id="don-after">–</b></div>' +
+        '<div class="line"><span>기부함 금액</span><b class="after" id="don-boxafter">' + nf(box.total) + ' → ' + nf(box.total) + '해피</b></div>' +
+      '</div>' +
+      '<p class="desc" style="margin-top:6px">기부는 선생님 승인 없이 바로 기부함에 들어가요.\n해피는 기부한 만큼 바로 차감돼요.</p>' +
+      '<div class="warn" id="don-warn" style="display:none"></div>' +
+      '<div class="acts"><button type="button" id="don-no">닫기</button>' +
+        '<button type="button" class="primary" id="don-yes">기부하기</button></div>' +
+    '</div></div>';
+  var back = $('don-back');
+  if(back) back.addEventListener('click', function(e){ if(e.target === back && !(DON && DON.busy)) closeModal(); });
+  var noBtn = $('don-no'); if(noBtn) noBtn.onclick = function(){ if(!(DON && DON.busy)) closeModal(); };
+  var yesBtn = $('don-yes'); if(yesBtn) yesBtn.onclick = function(){ tryDonate(); };
+  var input = $('don-input');
+  if(input){
+    input.addEventListener('input', function(){ onDonateInput(input); });
+    input.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); if(!(DON && DON.busy)) tryDonate(); } });
+    if(DON.focus){ DON.focus = false; try { input.focus(); var v = String(input.value || ''); input.setSelectionRange(v.length, v.length); } catch(e){} }
+  }
+  paintDonateNumbers();
+}
+function paintDonateNumbers(){
+  if(!DON) return;
+  var bal = Math.max(0, Math.floor(Number((DATA && DATA.balance) || 0)));
+  var box = donationInfo() || { total: 0, goal: 0 };
+  var rawAmt = Number(DON.amount);
+  var okInt = isFinite(rawAmt) && rawAmt >= 1 && Math.floor(rawAmt) === rawAmt && rawAmt <= 100000000;
+  var amt = okInt ? rawAmt : 0;
+  var why = '';
+  if(DON.busy) why = '';
+  else if(DON.raw !== '' && !okInt) why = '기부 금액은 1해피 이상 정수로 넣어 주세요.';
+  else if(okInt && amt > bal) why = '해피가 모자라요. (지금 ' + nf(bal) + '해피)';
+  setText('don-now', nf(bal) + '해피');
+  setText('don-minus', '−' + nf(okInt ? amt : 0) + '해피');
+  setText('don-after', (okInt && amt <= bal) ? (nf(bal - amt) + '해피') : '–');
+  setText('don-boxafter', nf(box.total) + ' → ' + nf(box.total + (okInt ? amt : 0)) + '해피');
+  var warn = $('don-warn');
+  if(warn){ warn.textContent = why; warn.style.display = why ? '' : 'none'; }
+  var yes = $('don-yes');
+  if(yes){ yes.disabled = !(okInt && amt <= bal) || !!DON.busy; yes.textContent = DON.busy ? '기부하는 중…' : '기부하기'; }
+  var noB = $('don-no'); if(noB) noB.disabled = !!DON.busy;
+  var inp = $('don-input'); if(inp) inp.disabled = !!DON.busy;
+  var q = $('don-quick');
+  if(q){
+    var bs = q.querySelectorAll('[data-qamt]');
+    for(var i = 0; i < bs.length; i++){
+      var bv = Number(bs[i].getAttribute('data-qamt'));
+      bs[i].disabled = !!DON.busy || bv > bal;
+      bs[i].classList.toggle('on', okInt && bv === amt);
+    }
+  }
+}
+function onDonateInput(input){
+  if(!DON) return;
+  var raw = String(input.value || '').replace(/[,\s]/g, '');
+  if(/^\d+$/.test(raw) && raw.length > 9){
+    raw = raw.slice(0, 9);
+    input.value = raw;
+  }
+  DON.raw = raw;
+  DON.amount = raw === '' ? 0 : Number(raw);
+  paintDonateNumbers();
+}
+function setDonateAmount(amount, raw){
+  if(!DON || DON.busy) return;
+  DON.raw = String(raw === undefined ? amount : raw);
+  DON.amount = Number(amount) || 0;
+  var input = $('don-input');
+  if(input) input.value = DON.raw;
+  paintDonateNumbers();
+}
+function tryDonate(){
+  if(!DON || DON.busy) return;
+  var bal = Math.max(0, Math.floor(Number((DATA && DATA.balance) || 0)));
+  var amt = Number(DON.amount);
+  if(!isFinite(amt) || amt < 1 || Math.floor(amt) !== amt || amt > 100000000){ toast('기부할 금액을 골라 주세요', true); return; }
+  if(amt > bal){ toast('해피가 모자라요. (지금 ' + nf(bal) + '해피)', true); return; }
+  if(!LOGIN || !cfgReady()){ toast('연결이 필요해요', true); return; }
+  if(!DON.opId){ DON.opId = newId_('sd'); DON.donId = newId_('sg'); }
+  if(!DON.donId) DON.donId = newId_('sg');
+  DON.busy = true;
+  paintDonateNumbers();
+  var wasDone = !!(donationInfo() && donationInfo().done);
+  apiPost('studentDonate', { no: LOGIN.no, pin: LOGIN.pin, amount: amt, opId: DON.opId, donId: DON.donId }).then(function(d){
+    if(d && d.ok){
+      DATA = d; ME = d.student || ME;
+      var nb = donationInfo();
+      closeModal();   /* DON = null */
+      render();
+      var msg = '🎁 ' + nf(amt) + '해피를 기부했어요!';
+      if(nb && nb.done && !wasDone) msg = '🎉 목표 달성! ' + nf(amt) + '해피를 기부했어요' + (nb.goalReward ? ' · ' + nb.goalReward : '');
+      toast(msg);
+      return;
+    }
+    if(d && (d.code === 'need-pin' || d.code === 'wrong-pin')){ closeModal(); handlePinReset(d.code); return; }
+    if(!DON) return;
+    DON.busy = false;
+    var err = (d && d.error) || '기부하지 못했어요';
+    if(/알 수 없는 요청|studentDonate/.test(String(err))){
+      err = '아직 기부 기능이 준비되지 않았어요. 선생님께 새 버전을 부탁해 주세요.';
+    }
+    paintDonateNumbers();
+    var warn = $('don-warn'); if(warn){ warn.textContent = err; warn.style.display = ''; }
+    toast(err, true);
+    if(d && d.code === 'short') refresh(false);
+  }).catch(function(e){
+    if(!DON) return;
+    DON.busy = false;
+    paintDonateNumbers();
+    var warn = $('don-warn');
+    if(warn){ warn.textContent = '연결이 흔들렸어요. 같은 금액으로 다시 눌러 주세요. (두 번 빠지지 않아요)'; warn.style.display = ''; }
+    toast('기부하지 못했어요: ' + ((e && e.message) || e) + ' · 다시 눌러도 한 번만 반영돼요', true);
+  });
+}
 function askCancelReq(id){
   var d = DATA || {};
   var req = null;
@@ -883,7 +1094,7 @@ function logout(){
 
 /* ───────── 클릭·입력 ───────── */
 document.addEventListener('click', function(e){
-  var el = e.target && e.target.closest ? e.target.closest('[data-pick],[data-key],[data-back-pick],[data-logout],[data-refresh],[data-item],[data-cancel]') : null;
+  var el = e.target && e.target.closest ? e.target.closest('[data-pick],[data-key],[data-back-pick],[data-logout],[data-refresh],[data-item],[data-cancel],[data-donate],[data-qamt]') : null;
   if(!el) return;
   var g = function(k){ return el.getAttribute(k); };
   if(g('data-pick') !== null){ e.preventDefault(); chooseStudent(Number(g('data-pick'))); return; }
@@ -893,6 +1104,8 @@ document.addEventListener('click', function(e){
   if(g('data-refresh') !== null){ e.preventDefault(); refresh(true); return; }
   if(g('data-item') !== null){ e.preventDefault(); openBuyModal(g('data-item')); return; }
   if(g('data-cancel') !== null){ e.preventDefault(); askCancelReq(g('data-cancel')); return; }
+  if(g('data-donate') !== null){ e.preventDefault(); openDonateModal(); return; }
+  if(g('data-qamt') !== null){ e.preventDefault(); var qv = Number(g('data-qamt')); if(qv > 0) setDonateAmount(qv, String(qv)); return; }
 });
 document.addEventListener('input', function(e){
   var el = e.target;
