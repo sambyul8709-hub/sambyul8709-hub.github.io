@@ -97,6 +97,7 @@
       placement: null,
       candidates: null,
       chosenCandidate: -1,
+      undoStack: [],      // v16: ↩ 되돌리기 스택 (배치 ID 매핑만 가볍게)
       applied: null,
       ui: {
         tab: 0, filter: 'all', addClass: 5, order: 'girl', perRow: 'auto', showPhotos: true,
@@ -286,6 +287,10 @@
       out.placement = Object.keys(clean).length ? { byId: clean, method: out.placement.method || 'balanced', at: out.placement.at || Date.now() } : null;
     } else out.placement = null;
     if (!Array.isArray(out.candidates)) out.candidates = null;
+    // v16: ↩ 되돌리기 스택 — 지금 명단(전출 제외)과 반 수에 맞는 배치만 남기고 최대 20단계
+    var activeIds = {};
+    out.students.forEach(function (x) { if (!x.transfer) activeIds[x.id] = true; });
+    out.undoStack = normalizeUndoStack(st.undoStack, activeIds, s.targetClassCount);
     return out;
   }
 
@@ -294,6 +299,165 @@
     clearTimeout(saveTimer);
     if (!db || !S) return Promise.resolve();
     return idbPut('kv', 'state', S).catch(function (e) { console.warn('저장 실패', e); });
+  }
+
+  /* ─────────── v16: ↩ 편성 되돌리기 (자동 스냅샷 히스토리 스택) ─────────── */
+  var UNDO_MAX = 20;
+
+  function undoMapClone(m) {
+    if (!m || typeof m !== 'object') return null;
+    var out = {}, n = 0;
+    Object.keys(m).forEach(function (k) {
+      var ci = Number(m[k]);
+      if (isFinite(ci) && Math.floor(ci) === ci) { out[k] = ci; n++; }
+    });
+    return n ? out : null;
+  }
+
+  // 지금 배치를 스냅샷 하나로 — 사진 같은 대용량은 담지 않고 배치 ID 매핑·후보 목록만 가볍게 복사해요.
+  function snapshotCurrentPlacement(label) {
+    var p = (S.placement && S.placement.byId) ? undoMapClone(S.placement.byId) : null;
+    var placement = p ? { byId: p, method: S.placement.method || 'balanced', at: S.placement.at || Date.now() } : null;
+    var cands = null;
+    if (Array.isArray(S.candidates) && S.candidates.length) {
+      cands = S.candidates.slice(0, 3).map(function (c) {
+        var m = undoMapClone(c && c.byId);
+        return m ? { byId: m, method: (c && c.method) || 'balanced' } : null;
+      }).filter(Boolean);
+      if (!cands.length) cands = null;
+    }
+    if (!placement && !cands) return null;
+    var ch = (typeof S.chosenCandidate === 'number' && S.chosenCandidate >= 0 && cands && S.chosenCandidate < cands.length) ? S.chosenCandidate : -1;
+    return { at: Date.now(), label: label || '', placement: placement, candidates: cands, chosenCandidate: ch };
+  }
+
+  function snapshotKey(sn) {
+    if (!sn) return '';
+    var pb = sn.placement && sn.placement.byId ? sn.placement.byId : null;
+    var cb = sn.candidates ? sn.candidates.map(function (c) { return c.byId; }) : null;
+    return JSON.stringify(pb) + '|' + JSON.stringify(cb) + '|' + sn.chosenCandidate;
+  }
+
+  // 배치를 바꾸기 직전에 현재 상태를 스택에 쌓아 둡니다. (되돌릴 것이 없으면 기록하지 않아요)
+  function pushUndo(label) {
+    if (!S) return false;
+    if (!Array.isArray(S.undoStack)) S.undoStack = [];
+    var snap = snapshotCurrentPlacement(label);
+    if (!snap) return false;
+    var top = S.undoStack[S.undoStack.length - 1];
+    if (top && snapshotKey(top) === snapshotKey(snap)) { top.label = snap.label; top.at = snap.at; return false; }
+    S.undoStack.push(snap);
+    if (S.undoStack.length > UNDO_MAX) S.undoStack.splice(0, S.undoStack.length - UNDO_MAX);
+    return true;
+  }
+
+  function activeStudentIdMap() {
+    var m = {};
+    S.students.forEach(function (s) { if (!s.transfer) m[s.id] = true; });
+    return m;
+  }
+
+  // 되돌리기 직전에 지금 명단(전출 제외)·반 수에 맞는 학생/반 번호만 남깁니다. (학생이 빠지거나 설정이 바뀐 뒤에도 안전)
+  function undoSnapshotValid(snap) {
+    var ids = activeStudentIdMap(), K = S.settings.targetClassCount;
+    if (snap.placement && snap.placement.byId) {
+      var m = {};
+      Object.keys(snap.placement.byId).forEach(function (id) {
+        var ci = snap.placement.byId[id];
+        if (ids[id] && typeof ci === 'number' && ci >= 0 && ci < K) m[id] = ci;
+      });
+      snap.placement.byId = m;
+      if (!Object.keys(m).length) snap.placement = null;
+    }
+    if (snap.candidates) {
+      snap.candidates = snap.candidates.map(function (c) {
+        var m = {};
+        Object.keys(c.byId || {}).forEach(function (id) {
+          var ci = c.byId[id];
+          if (ids[id] && typeof ci === 'number' && ci >= 0 && ci < K) m[id] = ci;
+        });
+        return { byId: m, method: c.method || 'balanced' };
+      }).filter(function (c) { return Object.keys(c.byId).length > 0; });
+      if (!snap.candidates.length) snap.candidates = null;
+      else if (!(snap.chosenCandidate >= 0 && snap.chosenCandidate < snap.candidates.length)) snap.chosenCandidate = -1;
+    } else snap.chosenCandidate = -1;
+    return !!(snap.placement || snap.candidates);
+  }
+
+  function undoPlacement() {
+    if (!S || !Array.isArray(S.undoStack) || !S.undoStack.length) {
+      updateUndoButton();
+      toast('되돌릴 편성이 없어요');
+      return;
+    }
+    var snap = null;
+    while (S.undoStack.length) {
+      var cand = S.undoStack.pop();
+      if (undoSnapshotValid(cand)) { snap = cand; break; }
+    }
+    if (!snap) {
+      saveNow(); updateUndoButton();
+      toast('되돌릴 수 있는 편성이 없어요');
+      return;
+    }
+    S.placement = snap.placement ? { byId: snap.placement.byId, method: snap.placement.method || 'balanced', at: snap.placement.at || Date.now() } : null;
+    S.candidates = snap.candidates || null;
+    S.chosenCandidate = snap.candidates ? snap.chosenCandidate : -1;
+    saveNow(); renderBoard(); renderCompare(); updateTabBadges(); updateUndoButton();
+    var left = S.undoStack.length;
+    toast('↩ 되돌렸어요 — ' + (snap.label ? '「' + snap.label + '」 하기 전 편성으로 돌아갔어요' : '직전 편성으로 돌아갔어요') + (left ? ' · 더 되돌리기 ' + left + '단계' : ''), 'ok');
+  }
+
+  function updateUndoButton() {
+    var btn = $('#undoPlacementBtn'); if (!btn) return;
+    var n = (S && Array.isArray(S.undoStack)) ? S.undoStack.length : 0;
+    var num = $('#undoPlacementN');
+    if (num) num.textContent = n > 0 ? String(n) : '';
+    btn.disabled = n === 0;
+    if (n > 0) {
+      var last = S.undoStack[n - 1];
+      btn.title = '직전 편성으로 되돌리기 (' + n + '단계)' + (last && last.label ? ' — ' + last.label + ' 전' : '');
+      btn.setAttribute('aria-label', '직전 편성으로 되돌리기 (' + n + '단계 남음)');
+    } else {
+      btn.title = '되돌릴 편성이 없어요';
+      btn.setAttribute('aria-label', '되돌리기 — 되돌릴 편성 없음');
+    }
+  }
+
+  function normalizeUndoStack(raw, activeIds, K) {
+    if (!Array.isArray(raw)) return [];
+    var out = [];
+    raw.forEach(function (e) {
+      if (!e || typeof e !== 'object') return;
+      var pm = null;
+      if (e.placement && e.placement.byId && typeof e.placement.byId === 'object') {
+        var clean = {};
+        Object.keys(e.placement.byId).forEach(function (id) {
+          var ci = Number(e.placement.byId[id]);
+          if (activeIds[id] && isFinite(ci) && Math.floor(ci) === ci && ci >= 0 && ci < K) clean[id] = ci;
+        });
+        if (Object.keys(clean).length) pm = { byId: clean, method: e.placement.method || 'balanced', at: Number(e.placement.at) || Date.now() };
+      }
+      var cands = null;
+      if (Array.isArray(e.candidates) && e.candidates.length) {
+        cands = [];
+        e.candidates.slice(0, 3).forEach(function (c) {
+          if (!c || !c.byId || typeof c.byId !== 'object') return;
+          var cm = {};
+          Object.keys(c.byId).forEach(function (id) {
+            var ci = Number(c.byId[id]);
+            if (activeIds[id] && isFinite(ci) && Math.floor(ci) === ci && ci >= 0 && ci < K) cm[id] = ci;
+          });
+          if (Object.keys(cm).length) cands.push({ byId: cm, method: c.method || 'balanced' });
+        });
+        if (!cands.length) cands = null;
+      }
+      if (!pm && !cands) return;
+      var ch = (typeof e.chosenCandidate === 'number' && e.chosenCandidate >= 0 && cands && e.chosenCandidate < cands.length) ? e.chosenCandidate : -1;
+      out.push({ at: Number(e.at) || Date.now(), label: String(e.label == null ? '' : e.label).slice(0, 30), placement: pm, candidates: cands, chosenCandidate: ch });
+    });
+    if (out.length > UNDO_MAX) out = out.slice(out.length - UNDO_MAX);
+    return out;
   }
 
   /* ─────────── 공통 헬퍼 ─────────── */
@@ -561,6 +725,7 @@
       b.setAttribute('aria-selected', i === (S.ui.tab || 0) ? 'true' : 'false');
       b.classList.toggle('done', i === 2 && !!S.placement);
     });
+    updateUndoButton();
   }
   function renderTab(i) {
     if (i === 0) renderRoster();
@@ -1398,6 +1563,7 @@
       S.students = [];
       S.rules = [];
       S.placement = null; S.candidates = null; S.chosenCandidate = -1;
+      S.undoStack = [];
       Object.keys(photos).forEach(function (k) { idbDel('photos', k).catch(function () {}); });
       photos = {};
     }
@@ -1515,6 +1681,7 @@
       var prevK = S.applied && S.applied.targetClassCount ? S.applied.targetClassCount : null;
       if (maxIdx >= s.targetClassCount || (prevK !== null && prevK !== s.targetClassCount)) {
         S.placement = null; S.candidates = null; S.chosenCandidate = -1;
+        S.undoStack = [];
         S.applied = {
           grade: s.grade, targetGrade: s.targetGrade, classCount: s.classCount, targetClassCount: s.targetClassCount,
           classNames: s.classNames.slice(), sig: settingsSig(), appliedAt: Date.now()
@@ -2441,11 +2608,28 @@
       if (JSON.stringify(byIdMap) !== prevKey) break;
     }
     if (!byIdMap) return;
+    // v16: 덮어쓰기 직전 배치를 스택에 보관 → 실수로 눌러도 ↩ 되돌리기로 그대로 복구
+    pushUndo(method === 'snake' ? '성적순 ㄹ자로 나누기' : '다시 나누기');
     S.placement = { byId: byIdMap, method: method, at: Date.now() };
     S.candidates = null; S.chosenCandidate = -1;
     saveNow(); renderBoard(); renderCompare(); updateTabBadges();
-    toast('반을 나눴어요 — ' + (method === 'snake' ? '성적순 ㄹ자' : '고르게 맞추기'), 'ok');
+    var undoable = !!(S.undoStack && S.undoStack.length);
+    var doneMsg = '반을 나눴어요 — ' + (method === 'snake' ? '성적순 ㄹ자' : '고르게 맞추기');
+    if (undoable) toast(doneMsg, 'ok', { actionLabel: '↩ 되돌리기', onAction: undoPlacement, ms: 8000 });
+    else toast(doneMsg, 'ok');
     scrollToBoard();
+  }
+  // v16: 이미 나눠 둔 결과가 있을 때만 짧게 확인 — ‘실수로 편성’ 방지 + 실행 후에도 되돌리기 가능
+  function askAutoDivide() {
+    if (!activeStudents().length) { toast('먼저 ① 학생 모으기에서 학생을 모아 주세요', 'err'); setTab(0); return; }
+    var placedN = (S.placement && S.placement.byId) ? Object.keys(S.placement.byId).length : 0;
+    if (!placedN) { runAutoDivide(); return; }
+    openConfirm({
+      title: '🎲 다시 나누기',
+      confirmLabel: '덮어쓰고 다시 나누기',
+      text: '지금 나눠 둔 <b>' + placedN + '명</b>의 반편성 결과를 덮어쓸까요?<br>실행한 뒤에도 <b>↩ 되돌리기</b> 버튼으로 지금 결과를 그대로 되돌릴 수 있어요.',
+      onConfirm: runAutoDivide
+    });
   }
   function makeThreeCandidates() {
     if (!activeStudents().length) { toast('먼저 ① 학생 모으기에서 학생을 모아 주세요', 'err'); setTab(0); return; }
@@ -2475,10 +2659,12 @@
   function pickCandidate(idx) {
     if (!S.candidates || !S.candidates[idx]) return;
     var c = S.candidates[idx];
+    var nm = ['가안', '나안', '다안'][idx] || ((idx + 1) + '안');
+    pushUndo(nm + ' 적용');   // v16: 다른 안으로 바꾸기 전 배치를 스택에 보관
     S.placement = { byId: c.byId, method: c.method, at: Date.now() };
     S.chosenCandidate = idx;
     saveNow(); renderBoard(); renderCompare(); updateTabBadges();
-    toast((['가안', '나안', '다안'][idx] || '선택한 안') + '으로 정했어요', 'ok');
+    toast(nm + '으로 정했어요', 'ok', { actionLabel: '↩ 되돌리기', onAction: undoPlacement, ms: 8000 });
     scrollToBoard();
   }
   function renderCompare() {
@@ -2547,6 +2733,7 @@
       '</div></div>';
   }
   function renderBoard() {
+    updateUndoButton();
     var boardWrap = $('#boardWrap'), board = $('#board'), banner = $('#balanceBanner'), empty = $('#boardEmpty'), trans = $('#transferStrip');
     // 컨트롤 값을 상태와 맞춤
     if ($('#orderSelect').value !== (S.ui.order || 'num')) $('#orderSelect').value = S.ui.order || 'num';
@@ -2664,6 +2851,7 @@
     var cur = S.placement.byId[id];
     if (cur === classIdx) return;
     var s = byId(id);
+    pushUndo((s.name || '학생') + ' 옮기기');   // v16: 드래그 이동 직전 배치 보관
     S.placement.byId[id] = classIdx;
     if (S.chosenCandidate >= 0) S.chosenCandidate = -1;
     saveNow(); renderBoard(); renderCompare(); updateTabBadges();
@@ -3260,6 +3448,7 @@
   function backupDownload() {
     var st = JSON.parse(JSON.stringify(S));
     delete st.candidates; st.chosenCandidate = -1;
+    delete st.undoStack;   // v16: 되돌리기 스택은 이 기기 전용이라 백업에 담지 않아요
     var data = { app: 'class-group', version: 1, exportedAt: new Date().toISOString(), scoreMode: scoreMode(), state: st, photos: photos };
     var blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
     downloadBlob(blob, '반편성_백업_' + todayYMD() + '.json');
@@ -3303,6 +3492,7 @@
     }
     var ns = normalizeState(rawState);
     ns.ui.tab = curTab;
+    ns.undoStack = [];   // v16: 덮어쓴 백업 기준으로는 이전 되돌리기 기록을 쓰지 않아요
     S = ns;
     var newPhotos = {};
     if (data.photos && typeof data.photos === 'object') {
@@ -4054,6 +4244,7 @@
   }
   function doClearAll() {
     S.students = []; S.rules = []; S.placement = null; S.candidates = null; S.chosenCandidate = -1;
+    S.undoStack = [];
     S.ui.filter = 'all';
     photos = {};
     idbClear('photos').catch(function () {});
@@ -4180,9 +4371,10 @@
       case 'rule-del':
         S.rules = S.rules.filter(function (r) { return r.id !== el.dataset.rule; });
         saveNow(); renderRules(); renderBoard(); break;
-      case 'auto-divide': runAutoDivide(); break;
+      case 'auto-divide': askAutoDivide(); break;
       case 'compare-three': makeThreeCandidates(); break;
       case 'pick-candidate': pickCandidate(Number(el.dataset.idx)); break;
+      case 'undo-placement': undoPlacement(); break;
       case 'export-xlsx': exportXlsx(); break;
       case 'export-hwpx': exportHwpx(); break;
       case 'backup-download': backupDownload(); break;
@@ -4493,9 +4685,14 @@
         }
         if (t.matches && t.matches('[data-qm="classIdx"]')) {
           var v = t.value;
+          var prevCi = (S.placement && S.placement.byId) ? S.placement.byId[s.id] : undefined;
           if (v === '') {
-            if (S.placement && S.placement.byId) { delete S.placement.byId[s.id]; if (!Object.keys(S.placement.byId).length) S.placement = null; }
+            if (S.placement && S.placement.byId) {
+              if (prevCi !== undefined) pushUndo('배정 비우기');   // v16
+              delete S.placement.byId[s.id]; if (!Object.keys(S.placement.byId).length) S.placement = null;
+            }
           } else {
+            if (prevCi !== Number(v)) pushUndo('반 바꾸기');   // v16
             if (s.transfer) s.transfer = false;
             delete s._prevClass;
             if (!S.placement) S.placement = { byId: {}, method: 'manual', at: Date.now() };
@@ -4537,11 +4734,21 @@
       fn();
     });
 
-    // ESC 닫기 · 스크롤 시 팝오버 닫기
+    // ESC 닫기 · Ctrl/Cmd+Z 편성 되돌리기 · 스크롤 시 팝오버 닫기
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (popState) closeTraitPop();
         else if (modalState) { if (modalState.type === 'photoView') { modalState = { type: 'quickEdit', studentId: modalState.studentId }; renderModal(); } else closeModal(); }
+        return;
+      }
+      // v16: Ctrl+Z / Cmd+Z — 입력 칸·모달 밖, ③ 나누기 화면에서만 편성 되돌리기
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
+        var kt = e.target;
+        if (kt && (kt.tagName === 'INPUT' || kt.tagName === 'TEXTAREA' || kt.tagName === 'SELECT' || kt.isContentEditable)) return;
+        if (modalState || (S.ui.tab || 0) !== 2) return;
+        if (!S.undoStack || !S.undoStack.length) return;
+        e.preventDefault();
+        undoPlacement();
       }
     });
     window.addEventListener('scroll', function () { if (popState && Date.now() - popState.openedAt > 400) closeTraitPop(); }, true);

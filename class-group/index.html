@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="반편성">
 <meta name="application-name" content="반편성">
-<link rel="stylesheet" href="styles.css?v=15">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 
@@ -212,7 +212,9 @@
       <div class="divide-actions">
         <button class="btn primary lg" data-act="auto-divide" id="autoDivideBtn">🎲 자동으로 나누기</button>
         <button class="btn lg" data-act="compare-three" id="compareThreeBtn">📊 세 가지 안 만들어 견주기</button>
+        <button class="btn lg undo" data-act="undo-placement" id="undoPlacementBtn" disabled title="되돌릴 편성이 없어요" aria-label="되돌리기 — 되돌릴 편성 없음">↩ 되돌리기<span class="undo-n" id="undoPlacementN"></span></button>
       </div>
+      <p class="hint divide-hint">실수로 눌러도 괜찮아요 — 다시 나누기·학생 옮기기 전 편성은 <b>↩ 되돌리기</b>로 최대 20단계까지 되돌릴 수 있어요. (PC에서 <b>Ctrl+Z</b>)</p>
       <div id="candidateCompare"></div>
     </div>
 
@@ -353,6 +355,6 @@
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/jszip.min.js"></script>
 <script src="hwpx.js"></script>
-<script src="js/app.js?v=15"></script>
+<script src="js/app.js?v=16"></script>
 </body>
 </html>
