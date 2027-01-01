@@ -2610,7 +2610,7 @@
       hostId = null; manifest = null; hostPresenceOffsets = null;
       memberState = loadMemberState(room);
       memberOverrides = memberState.overrides || {};
-      selectedLabel = memberState.label || urlPartParam || '';
+      selectedLabel = urlPartParam || memberState.label || '';
       memberOverride = (selectedLabel && memberOverrides[selectedLabel] != null) ? clampOff(memberOverrides[selectedLabel]) : null;
       memberLastFailed = '';
       updateUrlForMember();
