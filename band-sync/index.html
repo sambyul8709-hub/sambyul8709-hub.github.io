@@ -53,6 +53,10 @@
   .mrow.main .play{flex:1 1 100%;min-height:54px;font-size:18px;font-weight:800;letter-spacing:-.01em;background:var(--brand);border-color:var(--brand);color:var(--on-brand);box-shadow:0 4px 14px rgba(47,85,212,.30)}
   .mrow.main .play:active{background:var(--brand-2)}
   .mrow.main #btnPause,.mrow.main #btnRestart{flex:1 1 0;min-width:0;min-height:48px;padding:0 6px;font-size:14.5px;white-space:nowrap;background:var(--soft)}
+  .mrow.link{gap:6px}
+  .linked{flex:1 1 auto;min-height:46px;padding:0 10px;font-size:15px;font-weight:800;letter-spacing:-.01em;background:var(--soft);border-color:var(--line);color:var(--muted)}
+  .linked.on{background:#0e7c73;border-color:#0e7c73;color:#fff;box-shadow:0 3px 12px rgba(14,124,115,.26)}
+  .linked:active{filter:brightness(.95)}
   .mrow.sub{align-items:stretch}
   .speeds{display:flex;gap:5px;align-items:stretch;flex:0 0 auto}
   .speeds .lbl{display:none}
@@ -79,6 +83,7 @@
     .mrow.main #btnPause{flex:1 1 0;font-size:16px}
     .mrow.main #btnRestart{flex:1.3 1 0;font-size:16px}
     .mrow.sub{gap:8px;align-items:center}
+    .linked{flex:0 0 auto;min-height:48px;padding:0 22px;font-size:15.5px}
     .speeds{gap:6px}
     .speeds .lbl{display:inline;font-size:13px;font-weight:800;color:var(--muted);margin-right:2px;align-self:center}
     .spd{min-width:66px;min-height:48px;font-size:15px}
@@ -189,6 +194,9 @@
         <button id="btnPause" class="btn" type="button">⏸ 일시정지</button>
         <button id="btnRestart" class="btn" type="button">↺ 처음(시작점)으로</button>
       </div>
+      <div class="mrow link">
+        <button id="btnLinked" class="btn linked on" type="button" aria-pressed="true">🔗 연동 재생 켜짐</button>
+      </div>
       <div class="mrow auto">
         <button id="btnAutoSync" class="btn autosync" type="button">✨ 소리 자동 싱크</button>
         <p id="syncInfo" class="syncinfo" role="status" aria-live="polite" hidden></p>
@@ -216,6 +224,7 @@
       <p>💡 <b>처음 한 번은</b> 폰·태블릿 브라우저 정책 때문에 자동 재생이 막힐 수 있어요. 각 영상의 재생 버튼(▶)을 한 번 눌러 준 뒤 위의 <b>▶ 동시 재생</b>을 누르면 부드럽게 맞춰져요.</p>
       <p>🎧 두 영상 모두 원곡이 크게 깔려 있으면 소리가 겹쳐요. 보면서 연주하는 영상은 <b>음소거</b>로 두고, 기준이 되는 영상 하나만 소리를 켜 두는 게 편해요.</p>
       <p>📁 <b>내 기기 영상</b>은 폰·태블릿·PC에 저장된 동영상 파일(mp4·webm·mov 등)을 그대로 틀어요. 파일은 서버에 올라가지 않고 이 화면에서만 재생돼요. 새로 열면 다시 선택해 주세요. 유튜브 영상과 섞어서 써도 돼요.</p>
+      <p>🔗 <b>연동 재생</b>이 켜져 있으면 아무 영상이나 ▶ 눌러도 다 같이 출발해요! (한 파트만 따로 들을 땐 끄기)</p>
       <p>✨ <b>소리 자동 싱크</b>는 내 기기 영상 2개 이상을 불러온 뒤 누르면, 각 영상의 소리에서 박자·음이 바뀌는 지점을 찾아 시작점을 저절로 맞춰 줘요. 결과가 아쉬우면 <b>-0.1초 · +0.1초</b> 버튼으로 살짝 조절하세요. 유튜브 영상은 건드리지 않아요.</p>
     </div>
   </main>
@@ -235,9 +244,11 @@
   var EXTRA_LABELS = ['베이스', '보컬', '파트'];
   var PH_IDLE = '유튜브 링크를 넣고 <b>불러오기</b>를 누르면<br>여기에 영상이 나와요';
 
-  var state = { rate: 1 };
+  var state = { rate: 1, linked: true };
   var slots = [];
   var uidSeq = 0;
+  var LINK_QUIET_MS = 600;
+  var linkBusy = 0;
   var ytReady = false;
   var ytFailed = false;
   var urlTimer = null;
@@ -253,6 +264,7 @@
   var toastEl = document.getElementById('toast');
   var btnAutoSync = document.getElementById('btnAutoSync');
   var syncInfoEl = document.getElementById('syncInfo');
+  var btnLinked = document.getElementById('btnLinked');
 
   /* ── 작은 도우미 ─────────────────────────── */
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
@@ -299,6 +311,24 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove('on'); toastTimer = null; }, ms || 3200);
   }
 
+  /* ── 🔗 연동 재생 도우미 ─────────────────── */
+  function nowMs() {
+    try { if (window.performance && typeof performance.now === 'function') return performance.now(); } catch (e) { /* 무시 */ }
+    return Date.now();
+  }
+  /* 프로그램이 다른 파트를 움직일 때 그 파트가 생기는 이벤트만 골라서 잠시 잠재운다
+     (재생/정지/위치 이동을 따로 막아, 사용자가 바로 이어서 다른 동작을 해도 놓치지 않게) */
+  function quietPlay(s) { s._quietPlayUntil = nowMs() + LINK_QUIET_MS; }
+  function quietPause(s) { s._quietPauseUntil = nowMs() + LINK_QUIET_MS; }
+  function quietSeek(s) { s._quietSeekUntil = nowMs() + LINK_QUIET_MS; }
+  function quiet(s) {
+    var t = nowMs() + LINK_QUIET_MS;
+    s._quietPlayUntil = t; s._quietPauseUntil = t; s._quietSeekUntil = t;
+  }
+  function isQuietPlay(s) { return nowMs() < (s._quietPlayUntil || 0); }
+  function isQuietPause(s) { return nowMs() < (s._quietPauseUntil || 0); }
+  function isQuietSeek(s) { return nowMs() < (s._quietSeekUntil || 0); }
+
   /* ── 상태 데이터 ─────────────────────────── */
   function newSlotData(i, src) {
     src = src || {};
@@ -318,7 +348,7 @@
   function defaultData() {
     var list = [];
     for (var i = 0; i < 3; i++) list.push(newSlotData(i));
-    return { players: list, rate: 1 };
+    return { players: list, rate: 1, linked: true };
   }
 
   function loadSaved() {
@@ -331,13 +361,13 @@
       for (var i = 0; i < Math.min(o.players.length, MAX); i++) {
         list.push(newSlotData(i, o.players[i] || {}));
       }
-      return { players: list, rate: parseRate(o.rate) };
+      return { players: list, rate: parseRate(o.rate), linked: !(o.linked === false || o.linked === 0 || o.linked === '0' || o.linked === 'false') };
     } catch (e) { return null; }
   }
 
   function save() {
     try {
-      var out = { rate: state.rate, players: slots.map(function (s) {
+      var out = { rate: state.rate, linked: state.linked ? 1 : 0, players: slots.map(function (s) {
         var local = s.mode === 'local';
         /* 내 기기 영상(blob:) 주소는 저장하지 않고 '이 자리는 내 기기 영상 자리'라는 표시만 남긴다 */
         return { v: local ? '' : s.v, k: local ? 'local' : '', t: s.t, l: s.l, m: s.m, vol: s.vol };
@@ -738,6 +768,10 @@
   }
 
   function onPlayerState(s, data) {
+    var prev = s.ytState;
+    var stallFromPlay = !!s._ytStall;
+    if (data === 3) s._ytStall = (prev === 1);
+    else s._ytStall = false;
     s.ytState = data;
     if (!s.error && s.v) {
       if (data === 1 || data === 2 || data === 3 || data === 5 || data === 0) {
@@ -748,6 +782,19 @@
     if (data === 1) {
       applyRate(s);
       (function (slot) { setTimeout(function () { checkRate(slot); }, 700); })(s);
+      var progPlay = !!(s._progPlayAt && (nowMs() - s._progPlayAt < 10000));
+      s._progPlayAt = 0;
+      s._progPauseAt = 0;
+      /* 버퍼링으로 잠시 멈춘 뒤 돌아온 것(3→1)은 누른 것이 아니므로 연동을 다시 걸지 않는다 */
+      if (!progPlay && prev !== 1 && !(prev === 3 && stallFromPlay) && !isQuietPlay(s)) onLinkedPlay(s);
+    } else if (data === 2) {
+      var progPause = !!(s._progPauseAt && (nowMs() - s._progPauseAt < 10000));
+      s._progPauseAt = 0;
+      s._progPlayAt = 0;
+      if (prev !== 2 && !progPause && !isQuietPause(s)) onLinkedPause(s);
+    } else if (data === 0) {
+      s._progPlayAt = 0;
+      s._progPauseAt = 0;
     }
     updateSlotStateUI(s);
   }
@@ -782,6 +829,8 @@
 
   /* ── 내 기기 영상 ────────────────────────── */
   function destroyYT(s) {
+    quietPause(s);
+    quietSeek(s);
     try { if (s.player && typeof s.player.destroy === 'function') s.player.destroy(); } catch (e) { /* 무시 */ }
     s.player = null;
     s.ready = false;
@@ -795,6 +844,8 @@
   }
 
   function clearLocal(s) {
+    quietPause(s);
+    quietSeek(s);
     if (s.objUrl) {
       try { URL.revokeObjectURL(s.objUrl); } catch (e) { /* 무시 */ }
       s.objUrl = null;
@@ -815,7 +866,7 @@
   function onLocalMeta(s) {
     if (s.mode !== 'local' || !s.video || s.error) return;
     s.ready = true;
-    if (!s._played) seekVideo(s.video, s.t);
+    if (!s._played) { quietSeek(s); seekVideo(s.video, s.t); }
     applySettings(s);
     s.ytState = localState(s);
     updateSlotStateUI(s);
@@ -863,8 +914,15 @@
       hidePh(s);
       applyRate(s);
       updateSlotStateUI(s);
+      if (!isQuietPlay(s)) onLinkedPlay(s);
     });
-    v.addEventListener('pause', function () { updateSlotStateUI(s); });
+    v.addEventListener('pause', function () {
+      updateSlotStateUI(s);
+      if (!v.ended && !isQuietPause(s)) onLinkedPause(s);
+    });
+    v.addEventListener('seeked', function () {
+      if (!isQuietSeek(s)) onLinkedSeek(s);
+    });
     v.addEventListener('ended', function () { updateSlotStateUI(s); });
     v.addEventListener('error', function () { onLocalError(s); });
     s.video = v;
@@ -1165,6 +1223,7 @@
     if (tInputTimer) { clearTimeout(tInputTimer); tInputTimer = null; }
     /* 분석하는 동안 재생을 멈춰 기기 디코더와 메모리를 비워 둔다 */
     locals.forEach(function (s) {
+      quietPause(s);
       try { if (s.video && !s.video.paused) s.video.pause(); } catch (e) { /* 무시 */ }
     });
     updateAutoSyncUI();
@@ -1208,6 +1267,7 @@
         var off = plan.offsets[idx];
         s2.t = off;
         s2.refs.t.value = fmtNum(off);
+        quietSeek(s2);
         if (s2.video) seekVideo(s2.video, off);
         parts.push((s2.l || '파트') + ' ' + fmtNum(off) + '초');
       });
@@ -1239,6 +1299,167 @@
       autoSyncBusy = false;
       updateAutoSyncUI();
     }
+  }
+
+  /* ── 🔗 연동 재생 ─────────────────────────── */
+  function updateLinkedUI() {
+    if (!btnLinked) return;
+    var on = !!state.linked;
+    btnLinked.classList.toggle('on', on);
+    btnLinked.classList.toggle('off', !on);
+    btnLinked.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btnLinked.textContent = on ? '🔗 연동 재생 켜짐' : '🔗 연동 재생 꺼짐 · 따로 보기';
+    btnLinked.title = on
+      ? '켜짐: 아무 영상이나 ▶·⏸ 하거나 재생 위치를 옮기면 다른 파트도 같이 움직여요. 누르면 따로 보기로 바꿔요.'
+      : '꺼짐(따로 보기): 영상마다 따로 재생·정지·이동해요. 누르면 연동 재생을 켜요.';
+  }
+
+  function toggleLinked() {
+    state.linked = !state.linked;
+    updateLinkedUI();
+    save();
+    toast(state.linked
+      ? '🔗 연동 재생 켜짐 — 아무 영상이나 ▶ 누르면 다 같이 출발해요'
+      : '🔗 연동 재생 꺼짐(따로 보기) — 이제 영상마다 따로 움직여요');
+  }
+
+  function isPlayingSlot(s) {
+    if (s.mode === 'local') {
+      try { return !!(s.video && !s.video.paused && !s.video.ended); } catch (e) { return false; }
+    }
+    return s.ytState === 1 || s.ytState === 3;
+  }
+
+  function otherPlayableSlots(leader) {
+    return slots.filter(function (o) { return o !== leader && slotPlayable(o); });
+  }
+
+  function beginLinkedSession(count) {
+    if (!count) return;
+    sync.active = true;
+    sync.startedAt = Date.now();
+    sync.warned = false;
+    sync.total = 0;
+    slots.forEach(function (x) { x._syncCount = 0; x._lastSyncSeek = 0; });
+  }
+
+  /* 다른 파트를 '이 음악 위치(target초)'에서 같이 출발시킨다 */
+  function startFollowerAt(o, target) {
+    quietPlay(o);
+    quietSeek(o);
+    target = Math.max(0, Number(target) || 0);
+    if (o.mode === 'local') {
+      var v = o.video;
+      if (!v) return;
+      var cur = 0;
+      try { cur = Number(v.currentTime) || 0; } catch (e) { cur = 0; }
+      var tt = clampToDuration(v, target);
+      if (Math.abs(cur - tt) > 0.25 || v.ended) seekVideo(v, tt);
+      applySettings(o);
+      try {
+        o._played = true;
+        var pr = v.play();
+        if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 자동 재생 차단·중단은 조용히 넘어감 */ });
+      } catch (e2) { /* 무시 */ }
+      return;
+    }
+    try {
+      applySettings(o);
+      var st = o.player.getPlayerState();
+      var ycur = Number(o.player.getCurrentTime());
+      var dur = 0;
+      try { if (typeof o.player.getDuration === 'function') dur = Number(o.player.getDuration()) || 0; } catch (e3) { dur = 0; }
+      var yt = dur > 0 ? Math.min(target, Math.max(0, dur - 0.05)) : target;
+      if (st === 5 || st === -1) {
+        o.player.cueVideoById({ videoId: o.v, startSeconds: yt });
+        applySettings(o);
+      } else if (st === 0 || !isFinite(ycur) || Math.abs(ycur - yt) > 0.25) {
+        o.player.seekTo(yt, true);
+      }
+      o._progPlayAt = nowMs();
+      o.player.playVideo();
+    } catch (e4) { /* 무시 */ }
+  }
+
+  function pauseFollower(o) {
+    quietPause(o);
+    if (o.mode === 'local') {
+      try { if (o.video && !o.video.paused) o.video.pause(); } catch (e) { /* 무시 */ }
+      return;
+    }
+    try {
+      var st = o.player.getPlayerState();
+      if (st === 1 || st === 3) { o._progPauseAt = nowMs(); o.player.pauseVideo(); }
+    } catch (e2) { /* 무시 */ }
+  }
+
+  function seekFollowerAt(o, target) {
+    quietSeek(o);
+    target = Math.max(0, Number(target) || 0);
+    if (o.mode === 'local') {
+      var v = o.video;
+      if (!v) return;
+      var cur = 0;
+      try { cur = Number(v.currentTime) || 0; } catch (e) { cur = 0; }
+      var tt = clampToDuration(v, target);
+      if (Math.abs(cur - tt) > 0.25) seekVideo(v, tt);
+      return;
+    }
+    try {
+      var st = o.player.getPlayerState();
+      var ycur = Number(o.player.getCurrentTime());
+      var dur = 0;
+      try { if (typeof o.player.getDuration === 'function') dur = Number(o.player.getDuration()) || 0; } catch (e3) { dur = 0; }
+      var yt = dur > 0 ? Math.min(target, Math.max(0, dur - 0.05)) : target;
+      if (st === 5 || st === -1) {
+        o.player.cueVideoById({ videoId: o.v, startSeconds: yt });
+        applySettings(o);
+      } else if (!isFinite(ycur) || Math.abs(ycur - yt) > 0.25) {
+        o.player.seekTo(yt, true);
+      }
+    } catch (e4) { /* 무시 */ }
+  }
+
+  function onLinkedPlay(s) {
+    if (!state.linked || linkBusy) return;
+    var t = getTime(s);
+    if (!isFinite(t)) t = s.t;
+    var relPos = Math.max(0, t - s.t);
+    var followers = otherPlayableSlots(s);
+    linkBusy++;
+    try {
+      followers.forEach(function (o) { startFollowerAt(o, o.t + relPos); });
+    } finally { linkBusy--; }
+    if (followers.length) beginLinkedSession(followers.length);
+  }
+
+  function onLinkedPause(s) {
+    if (!state.linked || linkBusy) return;
+    linkBusy++;
+    try {
+      slots.forEach(function (o) {
+        if (o !== s && slotPlayable(o) && isPlayingSlot(o)) pauseFollower(o);
+      });
+    } finally { linkBusy--; }
+    sync.active = false;
+  }
+
+  function onLinkedSeek(s) {
+    if (!state.linked || linkBusy) return;
+    var t = getTime(s);
+    if (!isFinite(t)) return;
+    var relPos = Math.max(0, t - s.t);
+    var playing = isPlayingSlot(s);
+    var followers = otherPlayableSlots(s);
+    linkBusy++;
+    try {
+      followers.forEach(function (o) {
+        if (playing) startFollowerAt(o, o.t + relPos);
+        else seekFollowerAt(o, o.t + relPos);
+      });
+    } finally { linkBusy--; }
+    if (playing && followers.length) beginLinkedSession(followers.length);
+    else if (sync.active) sync.startedAt = Date.now();
   }
 
   /* ── 사용자 동작 ─────────────────────────── */
@@ -1288,6 +1509,7 @@
 
   function previewSeek(s) {
     if (!slotPlayable(s)) return;
+    quietSeek(s);
     if (s.mode === 'local') {
       var v = s.video;
       if (!v || !v.paused) return; /* 재생 중에는 방해하지 않음 */
@@ -1327,6 +1549,8 @@
       return;
     }
     list.forEach(function (s) {
+      quietPlay(s);
+      quietSeek(s);
       applySettings(s);
       s._syncCount = 0;
       s._lastSyncSeek = 0;
@@ -1362,6 +1586,7 @@
     if (!list.length) { toast('재생 중인 영상이 없어요.'); return; }
     sync.active = false;
     list.forEach(function (s) {
+      quietPause(s);
       if (s.mode === 'local') { try { if (s.video) s.video.pause(); } catch (e) { /* 무시 */ } }
       else { try { s.player.pauseVideo(); } catch (e) { /* 무시 */ } }
     });
@@ -1369,6 +1594,8 @@
   }
 
   function seekSlotToStart(s) {
+    quietPause(s);
+    quietSeek(s);
     if (s.mode === 'local') {
       var v = s.video;
       if (!v) return;
@@ -1616,6 +1843,7 @@
       slot._lastSyncSeek = now;
       slot._syncCount = (slot._syncCount || 0) + 1;
       sync.total = (sync.total || 0) + 1;
+      quietSeek(slot);
       seekAbs(slot, slot.t + ref);
     }
   }
@@ -1634,12 +1862,14 @@
     var saved = loadSaved();
     var initial = urlState || saved || defaultData();
     state.rate = parseRate(initial.rate);
+    state.linked = (typeof initial.linked === 'boolean') ? initial.linked : (saved ? !!saved.linked : true);
     var list = initial.players.slice(0, MAX);
     if (!list.length) list = defaultData().players;
     list.forEach(function (p, i) { createSlot(newSlotData(i, p), i); });
     refreshOrder();
     updateSpeedUI();
     updateAutoSyncUI();
+    updateLinkedUI();
     startTicker();
     loadYTApi();
 
@@ -1647,6 +1877,7 @@
     document.getElementById('btnPause').addEventListener('click', pauseAll);
     document.getElementById('btnRestart').addEventListener('click', restartAll);
     document.getElementById('btnCopy').addEventListener('click', copyShare);
+    if (btnLinked) btnLinked.addEventListener('click', toggleLinked);
     btnAutoSync.addEventListener('click', function () { runAutoSync(); });
     btnAdd.addEventListener('click', onAdd);
     var spds = document.querySelectorAll('.spd');
@@ -1676,7 +1907,11 @@
     lagCorrelationNcc: lagCorrelationNcc,
     computeSyncPlan: computeSyncPlan,
     runAutoSync: runAutoSync,
-    updateAutoSyncUI: updateAutoSyncUI
+    updateAutoSyncUI: updateAutoSyncUI,
+    linked: function () { return !!state.linked; },
+    toggleLinked: toggleLinked,
+    syncState: function () { return sync; },
+    isQuiet: function (s) { return isQuietPlay(s) || isQuietPause(s) || isQuietSeek(s); }
   };
 
   init();
