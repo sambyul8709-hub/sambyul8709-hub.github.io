@@ -214,7 +214,7 @@
   var tInputTimer = null;
   var rateWarned = {};
   var lastSyncCheck = 0;
-  var sync = { active: false, startedAt: 0, warned: false };
+  var sync = { active: false, startedAt: 0, warned: false, total: 0 };
 
   var gridEl = document.getElementById('grid');
   var btnAdd = document.getElementById('btnAdd');
@@ -713,6 +713,7 @@
     sync.active = true;
     sync.startedAt = Date.now();
     sync.warned = false;
+    sync.total = 0;
     var waiting = slots.filter(function (s) { return s.v && !s.error && !(s.player && s.ready); }).length;
     var broken = slots.filter(function (s) { return s.error; }).length;
     if (waiting) toast('아직 준비 중인 영상이 있어요. 잠시 후 다시 눌러 주세요.');
@@ -927,9 +928,9 @@
     }
     for (var k = 0; k < list.length; k++) {
       var slot = list[k];
-      if (ref - el[k] <= 0.25) continue;
-      if (now - (slot._lastSyncSeek || 0) < 3000) continue;
-      if ((slot._syncCount || 0) >= 4) {
+      if (ref - el[k] <= 0.35) continue;
+      if (now - (slot._lastSyncSeek || 0) < 4000) continue;
+      if ((slot._syncCount || 0) >= 3 || (sync.total || 0) >= 5) {
         if (!sync.warned) {
           sync.warned = true;
           toast('“' + (slot.l || '파트') + '” 영상이 자주 끊겨서 자동 맞춤을 멈췄어요. 잠시 후 다시 ▶ 동시 재생을 눌러 주세요.');
@@ -938,6 +939,7 @@
       }
       slot._lastSyncSeek = now;
       slot._syncCount = (slot._syncCount || 0) + 1;
+      sync.total = (sync.total || 0) + 1;
       try { slot.player.seekTo(slot.t + ref, true); } catch (e2) { /* 무시 */ }
     }
   }
