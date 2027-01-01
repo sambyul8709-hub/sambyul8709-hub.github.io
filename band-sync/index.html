@@ -60,6 +60,14 @@
   .spd.active{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
   .spd:focus-visible{outline:3px solid rgba(80,120,255,.55);outline-offset:2px}
   .copy{flex:1 1 0;min-width:0;min-height:46px;padding:2px 8px;font-size:12.5px;line-height:1.25;white-space:normal;text-align:center;background:var(--soft)}
+  .mrow.auto{flex-direction:column;gap:6px}
+  .autosync{flex:1 1 auto;min-height:48px;font-size:15.5px;font-weight:800;letter-spacing:-.01em;border-color:transparent;background:linear-gradient(135deg,#6a3df0 0%,#2f55d4 58%,#0e8f88 100%);color:var(--on-brand);box-shadow:0 4px 14px rgba(79,66,214,.26)}
+  .autosync:active{filter:brightness(.95)}
+  .autosync.is-off{background:var(--soft);border-color:var(--line);color:var(--muted);box-shadow:none}
+  .autosync:disabled{opacity:.7}
+  .syncinfo{margin:0;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:12.5px;font-weight:700;line-height:1.45;text-align:center;word-break:keep-all}
+  .syncinfo[hidden]{display:none}
+  .syncinfo.warn{background:var(--msg-bg);border-color:transparent;color:var(--msg-ink)}
 
   @media (max-width:359px){
     .mrow.main #btnPause,.mrow.main #btnRestart{font-size:13.5px}
@@ -75,6 +83,9 @@
     .speeds .lbl{display:inline;font-size:13px;font-weight:800;color:var(--muted);margin-right:2px;align-self:center}
     .spd{min-width:66px;min-height:48px;font-size:15px}
     .copy{flex:0 0 auto;margin-left:auto;min-height:48px;padding:0 16px;font-size:14.5px;white-space:nowrap}
+    .mrow.auto{flex-direction:row;align-items:center;gap:10px}
+    .autosync{flex:0 0 auto;min-height:48px;padding:0 22px}
+    .syncinfo{flex:1 1 auto;text-align:left}
   }
 
   /* ── content ──────────────────────────────── */
@@ -132,8 +143,12 @@
   .tin{display:flex;align-items:center;gap:5px}
   .t{width:92px;height:46px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);text-align:center;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;padding:0 6px}
   .tin span{font-size:13.5px;font-weight:700;color:var(--muted)}
-  .nudges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-  .nudge{min-height:46px;padding:0 4px;font-size:14.5px;background:var(--soft)}
+  .nudges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .nudge{min-height:46px;padding:0 4px;font-size:14px;background:var(--soft);font-variant-numeric:tabular-nums}
+  @media (min-width:900px){
+    .nudges{grid-template-columns:repeat(6,minmax(0,1fr))}
+    .nudge{padding:0 2px;font-size:13px}
+  }
   .setnow{width:100%;min-height:46px;background:var(--soft)}
 
   .audio{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -174,6 +189,10 @@
         <button id="btnPause" class="btn" type="button">⏸ 일시정지</button>
         <button id="btnRestart" class="btn" type="button">↺ 처음(시작점)으로</button>
       </div>
+      <div class="mrow auto">
+        <button id="btnAutoSync" class="btn autosync" type="button">✨ 소리 자동 싱크</button>
+        <p id="syncInfo" class="syncinfo" role="status" aria-live="polite" hidden></p>
+      </div>
       <div class="mrow sub">
         <div class="speeds" role="group" aria-label="재생 속도">
           <span class="lbl">속도</span>
@@ -197,6 +216,7 @@
       <p>💡 <b>처음 한 번은</b> 폰·태블릿 브라우저 정책 때문에 자동 재생이 막힐 수 있어요. 각 영상의 재생 버튼(▶)을 한 번 눌러 준 뒤 위의 <b>▶ 동시 재생</b>을 누르면 부드럽게 맞춰져요.</p>
       <p>🎧 두 영상 모두 원곡이 크게 깔려 있으면 소리가 겹쳐요. 보면서 연주하는 영상은 <b>음소거</b>로 두고, 기준이 되는 영상 하나만 소리를 켜 두는 게 편해요.</p>
       <p>📁 <b>내 기기 영상</b>은 폰·태블릿·PC에 저장된 동영상 파일(mp4·webm·mov 등)을 그대로 틀어요. 파일은 서버에 올라가지 않고 이 화면에서만 재생돼요. 새로 열면 다시 선택해 주세요. 유튜브 영상과 섞어서 써도 돼요.</p>
+      <p>✨ <b>소리 자동 싱크</b>는 내 기기 영상 2개 이상을 불러온 뒤 누르면, 각 영상의 소리에서 박자·음이 바뀌는 지점을 찾아 시작점을 저절로 맞춰 줘요. 결과가 아쉬우면 <b>-0.1초 · +0.1초</b> 버튼으로 살짝 조절하세요. 유튜브 영상은 건드리지 않아요.</p>
     </div>
   </main>
 
@@ -222,6 +242,7 @@
   var ytFailed = false;
   var urlTimer = null;
   var toastTimer = null;
+  var autoSyncBusy = false;
   var tInputTimer = null;
   var rateWarned = {};
   var lastSyncCheck = 0;
@@ -230,6 +251,8 @@
   var gridEl = document.getElementById('grid');
   var btnAdd = document.getElementById('btnAdd');
   var toastEl = document.getElementById('toast');
+  var btnAutoSync = document.getElementById('btnAutoSync');
+  var syncInfoEl = document.getElementById('syncInfo');
 
   /* ── 작은 도우미 ─────────────────────────── */
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
@@ -268,12 +291,12 @@
     return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1);
   }
 
-  function toast(msg) {
+  function toast(msg, ms) {
     if (!toastEl) return;
     toastEl.textContent = msg;
     toastEl.classList.add('on');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('on'); toastTimer = null; }, 3200);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('on'); toastTimer = null; }, ms || 3200);
   }
 
   /* ── 상태 데이터 ─────────────────────────── */
@@ -412,10 +435,12 @@
           '<div class="tin"><input class="t" type="number" inputmode="decimal" step="0.1" min="0" value="0" aria-label="' + n + '번 파트 시작 초"><span>초</span></div>' +
         '</div>' +
         '<div class="nudges">' +
-          '<button class="btn nudge" type="button" data-d="-1">-1초</button>' +
-          '<button class="btn nudge" type="button" data-d="-0.5">-0.5초</button>' +
-          '<button class="btn nudge" type="button" data-d="0.5">+0.5초</button>' +
-          '<button class="btn nudge" type="button" data-d="1">+1초</button>' +
+          '<button class="btn nudge" type="button" data-d="-1" aria-label="' + n + '번 파트 시작점 1초 줄이기">-1초</button>' +
+          '<button class="btn nudge" type="button" data-d="-0.5" aria-label="' + n + '번 파트 시작점 0.5초 줄이기">-0.5초</button>' +
+          '<button class="btn nudge" type="button" data-d="-0.1" aria-label="' + n + '번 파트 시작점 0.1초 줄이기">-0.1초</button>' +
+          '<button class="btn nudge" type="button" data-d="0.1" aria-label="' + n + '번 파트 시작점 0.1초 늘리기">+0.1초</button>' +
+          '<button class="btn nudge" type="button" data-d="0.5" aria-label="' + n + '번 파트 시작점 0.5초 늘리기">+0.5초</button>' +
+          '<button class="btn nudge" type="button" data-d="1" aria-label="' + n + '번 파트 시작점 1초 늘리기">+1초</button>' +
         '</div>' +
         '<button class="btn setnow" type="button">📍 현재 위치로 시작점 지정</button>' +
       '</div>' +
@@ -433,7 +458,7 @@
     var s = {
       uid: ++uidSeq, v: data.v, t: data.t, l: data.l, m: data.m, vol: data.vol,
       mode: data.k === 'local' ? 'local' : 'youtube',
-      fileName: '', objUrl: null, video: null, _played: false,
+      fileName: '', localFile: null, objUrl: null, video: null, _played: false,
       player: null, ready: false, error: false, ytState: -1
     };
     var el = document.createElement('section');
@@ -781,6 +806,7 @@
       s.video = null;
     }
     s.fileName = '';
+    s.localFile = null;
     s._played = false;
     s.ready = false;
     s.ytState = -1;
@@ -820,6 +846,7 @@
     s.v = '';
     s.mode = 'local';
     s.fileName = name || '영상';
+    s.localFile = file;
     s.objUrl = URL.createObjectURL(file);
 
     var v = document.createElement('video');
@@ -851,7 +878,367 @@
     updateSlotStateUI(s);
     applySettings(s);
     save(); scheduleUrl();
+    updateAutoSyncUI();
     toast('“' + (s.l || '파트') + '”에 📁 ' + s.fileName + ' 넣었어요');
+  }
+
+  /* ── 소리 자동 싱크 ──────────────────────── */
+  var SYNC_HOP = 0.01;        /* 10ms 단위 에너지 칸 */
+  var SYNC_MAX_LAG = 45;      /* ±45초까지 찾아봄 */
+  var SYNC_MIN_OVERLAP = 12;  /* 최소 12초는 겹쳐야 함 */
+
+  function localFileSlots() {
+    return slots.filter(function (s) { return s.mode === 'local' && s.localFile; });
+  }
+
+  function setSyncInfo(text, warn) {
+    if (!syncInfoEl) return;
+    syncInfoEl.textContent = text || '';
+    syncInfoEl.hidden = !text;
+    syncInfoEl.classList.toggle('warn', !!warn);
+  }
+
+  function updateAutoSyncUI() {
+    if (!btnAutoSync) return;
+    if (autoSyncBusy) {
+      btnAutoSync.disabled = true;
+      btnAutoSync.setAttribute('aria-busy', 'true');
+      return;
+    }
+    btnAutoSync.disabled = false;
+    btnAutoSync.removeAttribute('aria-busy');
+    btnAutoSync.textContent = '✨ 소리 자동 싱크';
+    var n = localFileSlots().length;
+    var off = n < 2;
+    btnAutoSync.classList.toggle('is-off', off);
+    btnAutoSync.setAttribute('aria-disabled', off ? 'true' : 'false');
+    btnAutoSync.title = off
+      ? '📁 내 기기 영상 파일을 2개 이상 불러오면 소리를 분석해 시작점을 자동으로 맞춰요.'
+      : '내 기기 영상들의 소리를 분석해 시작점을 자동으로 맞춰요.';
+  }
+
+  function nextFrame() {
+    return new Promise(function (resolve) { setTimeout(resolve, 20); });
+  }
+
+  function readFileArrayBuffer(file) {
+    if (file && typeof file.arrayBuffer === 'function') return file.arrayBuffer();
+    return new Promise(function (resolve, reject) {
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(fr.result); };
+        fr.onerror = function () { reject(fr.error || new Error('read')); };
+        fr.readAsArrayBuffer(file);
+      } catch (e) { reject(e); }
+    });
+  }
+
+  /* 8kHz로 디코딩하면 메모리를 1/6로 아껴 태블릿에서도 버틴다. 안 되면 기본값으로. */
+  function makeDecodeContext() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { return new AC({ sampleRate: 8000 }); } catch (e) { /* 기본값으로 */ }
+    try { return new AC(); } catch (e2) { return null; }
+  }
+
+  function decodeAudioBuffer(ctx, arrayBuffer) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      function ok(b) { if (!done) { done = true; resolve(b); } }
+      function fail(e) { if (!done) { done = true; reject(e || new Error('decode')); } }
+      var p;
+      try { p = ctx.decodeAudioData(arrayBuffer, ok, fail); } catch (e) { fail(e); return; }
+      if (p && typeof p.then === 'function') p.then(ok, fail);
+    });
+  }
+
+  /* 소리 전체를 10ms 칸마다의 '로그 에너지가 확 올라간 정도'(onset)로 줄인다 */
+  function buildOnsetEnvelope(samples, sampleRate) {
+    var hop = Math.max(1, Math.round(sampleRate * SYNC_HOP));
+    var n = Math.floor(samples.length / hop);
+    var env = new Float32Array(n);
+    var prev = -12, peak = 0;
+    for (var i = 0; i < n; i++) {
+      var sum = 0, base = i * hop;
+      for (var j = 0; j < hop; j++) { var x = samples[base + j]; sum += x * x; }
+      var pow = sum / hop;
+      if (pow > peak) peak = pow;
+      var lp = Math.log(pow + 1e-7);
+      var d = lp - prev;
+      if (d < 0) d = 0;
+      env[i] = d;
+      prev = lp;
+    }
+    return { env: env, hopSec: hop / sampleRate, peakPow: peak };
+  }
+
+  function buildEnvelopeFromBuffer(buf) {
+    var sr = buf.sampleRate;
+    var hop = Math.max(1, Math.round(sr * SYNC_HOP));
+    var n = Math.floor(buf.length / hop);
+    var env = new Float32Array(n);
+    var ch0 = buf.getChannelData(0);
+    var ch1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
+    var prev = -12, peak = 0;
+    for (var i = 0; i < n; i++) {
+      var sum = 0, base = i * hop;
+      if (ch1) {
+        for (var j = 0; j < hop; j++) { var x = (ch0[base + j] + ch1[base + j]) * 0.5; sum += x * x; }
+      } else {
+        for (var j2 = 0; j2 < hop; j2++) { var y = ch0[base + j2]; sum += y * y; }
+      }
+      var pow = sum / hop;
+      if (pow > peak) peak = pow;
+      var lp = Math.log(pow + 1e-7);
+      var d = lp - prev;
+      if (d < 0) d = 0;
+      env[i] = d;
+      prev = lp;
+    }
+    return { env: env, hopSec: hop / sr, peakPow: peak };
+  }
+
+  /* 살짝 부드럽게(30ms) 해서 연주자마다 조금씩 다른 박자 오차를 흡수한다 */
+  function smoothEnvelope(env) {
+    var n = env.length;
+    var out = new Float32Array(n);
+    if (!n) return out;
+    out[0] = env[0];
+    out[n - 1] = env[n - 1];
+    for (var i = 1; i < n - 1; i++) out[i] = (env[i - 1] + 2 * env[i] + env[i + 1]) * 0.25;
+    return out;
+  }
+
+  function nextPow2(n) {
+    var p = 1;
+    while (p < n) p <<= 1;
+    return p;
+  }
+
+  function fft(re, im, inverse) {
+    var n = re.length;
+    for (var i = 1, j = 0; i < n; i++) {
+      var bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        var tr = re[i]; re[i] = re[j]; re[j] = tr;
+        var ti = im[i]; im[i] = im[j]; im[j] = ti;
+      }
+    }
+    for (var len = 2; len <= n; len <<= 1) {
+      var half = len >> 1;
+      var ang = (inverse ? -2 : 2) * Math.PI / len;
+      for (var start = 0; start < n; start += len) {
+        for (var k = 0; k < half; k++) {
+          var a = ang * k;
+          var wr = Math.cos(a), wi = Math.sin(a);
+          var i1 = start + k, i2 = i1 + half;
+          var vr = re[i2] * wr - im[i2] * wi;
+          var vi = re[i2] * wi + im[i2] * wr;
+          re[i2] = re[i1] - vr; im[i2] = im[i1] - vi;
+          re[i1] += vr; im[i1] += vi;
+        }
+      }
+    }
+    if (inverse) {
+      for (var q = 0; q < n; q++) { re[q] /= n; im[q] /= n; }
+    }
+  }
+
+  /* 두 온셋 엔벨로프가 b[i + d] ≈ a[i] 가 되는 d(초)를 찾는다.
+     d = 0.01초 단위 상관 + 겹치는 길이에 따른 가중치(score) → 가장 큰 곳이 정답.
+     같은 박자 반복 때문에 다른 곳도 높게 나오는 곡에서 겹침이 긴 쪽을 고르게 해 준다. */
+  function lagCorrelationNcc(a, b, hopSec, maxLagSec, minOverlapSec) {
+    hopSec = hopSec || SYNC_HOP;
+    var maxLagSecV = (maxLagSec == null) ? SYNC_MAX_LAG : maxLagSec;
+    var minOverlapSecV = (minOverlapSec == null) ? SYNC_MIN_OVERLAP : minOverlapSec;
+    var nA = a.length, nB = b.length;
+    if (nA < 20 || nB < 20) return null;
+    var minOv = Math.min(Math.round(minOverlapSecV / hopSec), Math.floor(Math.min(nA, nB) * 0.5));
+    if (minOv < 1) return null;
+    var maxLagBins = Math.min(Math.round(maxLagSecV / hopSec), Math.max(nA, nB) - minOv);
+    if (maxLagBins < 0) return null;
+    var N = nextPow2(nA + nB - 1);
+    var reA = new Float64Array(N), imA = new Float64Array(N);
+    var reB = new Float64Array(N), imB = new Float64Array(N);
+    for (var i = 0; i < nA; i++) reA[nA - 1 - i] = a[i];
+    for (var j = 0; j < nB; j++) reB[j] = b[j];
+    fft(reA, imA, false);
+    fft(reB, imB, false);
+    for (var k = 0; k < N; k++) {
+      var xr = reA[k] * reB[k] - imA[k] * imB[k];
+      var xi = reA[k] * imB[k] + imA[k] * reB[k];
+      reA[k] = xr; imA[k] = xi;
+    }
+    fft(reA, imA, true);
+    reB = null; imB = null;
+    var PA = new Float64Array(nA + 1), PA2 = new Float64Array(nA + 1);
+    for (i = 0; i < nA; i++) { PA[i + 1] = PA[i] + a[i]; PA2[i + 1] = PA2[i] + a[i] * a[i]; }
+    var PB = new Float64Array(nB + 1), PB2 = new Float64Array(nB + 1);
+    for (j = 0; j < nB; j++) { PB[j + 1] = PB[j] + b[j]; PB2[j + 1] = PB2[j] + b[j] * b[j]; }
+    var span = 2 * maxLagBins + 1;
+    var nccArr = new Float64Array(span);
+    for (i = 0; i < span; i++) nccArr[i] = NaN;
+    var maxLen = Math.max(nA, nB);
+    var bestD = -1, bestNcc = 0, bestScore = -Infinity, any = false;
+    for (var d = -maxLagBins; d <= maxLagBins; d++) {
+      var lo = Math.max(0, -d), hi = Math.min(nA, nB - d);
+      var m = hi - lo;
+      if (m < minOv) continue;
+      var idx = nA - 1 + d;
+      if (idx < 0 || idx >= nA + nB - 1) continue;
+      var sAB = reA[idx];
+      var sA = PA[hi] - PA[lo], sB = PB[hi + d] - PB[lo + d];
+      var sA2 = PA2[hi] - PA2[lo], sB2 = PB2[hi + d] - PB2[lo + d];
+      var cov = sAB - sA * sB / m;
+      var va = sA2 - sA * sA / m, vb = sB2 - sB * sB / m;
+      if (va <= 1e-9 || vb <= 1e-9) continue;
+      var ncc = cov / Math.sqrt(va * vb);
+      var score = ncc * Math.sqrt(m / maxLen);
+      nccArr[d + maxLagBins] = ncc;
+      any = true;
+      if (score > bestScore) { bestScore = score; bestD = d; bestNcc = ncc; }
+    }
+    if (!any) return null;
+    var bi = bestD + maxLagBins;
+    var sub = 0;
+    if (bi > 0 && bi < span - 1 && isFinite(nccArr[bi - 1]) && isFinite(nccArr[bi + 1])) {
+      var den = nccArr[bi - 1] - 2 * nccArr[bi] + nccArr[bi + 1];
+      if (den < -1e-9) sub = Math.max(-0.5, Math.min(0.5, 0.5 * (nccArr[bi - 1] - nccArr[bi + 1]) / den));
+    }
+    /* 주변(±1.5초)을 뺀 나머지 지연값들의 흩어짐과 비교해 얼마나 도드라지는지(신뢰도) */
+    var mad = Math.round(1.5 / hopSec);
+    var cnt = 0, sum = 0, sum2 = 0;
+    for (d = -maxLagBins; d <= maxLagBins; d++) {
+      if (Math.abs(d - bestD) <= mad) continue;
+      var v = nccArr[d + maxLagBins];
+      if (!isFinite(v)) continue;
+      cnt++; sum += v; sum2 += v * v;
+    }
+    var bgMean = cnt ? sum / cnt : 0;
+    var bgVar = cnt ? Math.max(0, sum2 / cnt - bgMean * bgMean) : 0;
+    var bgStd = Math.sqrt(bgVar);
+    var z = bgStd > 1e-6 ? (bestNcc - bgMean) / bgStd : 0;
+    return { valid: true, lagBins: bestD, lagSec: (bestD + sub) * hopSec, ncc: bestNcc, score: bestScore, z: z, bgStd: bgStd };
+  }
+
+  /* envs[0]을 기준으로 각 트랙이 얼마나 늦게 시작하는지(delta)를 찾아,
+     가장 빠른 트랙이 0초가 되도록 시작점(offset)을 계산한다. */
+  function computeSyncPlan(envs) {
+    if (!envs || envs.length < 2) return { ok: false, reason: 'short' };
+    var hopSec = envs[0].hopSec || SYNC_HOP;
+    var refEnv = smoothEnvelope(envs[0].env);
+    var deltas = [0];
+    var pairs = [];
+    for (var i = 1; i < envs.length; i++) {
+      var r = lagCorrelationNcc(refEnv, smoothEnvelope(envs[i].env), hopSec);
+      if (!r || !r.valid) return { ok: false, reason: 'nocorr', failedAt: i };
+      deltas.push(r.lagSec);
+      pairs.push(r);
+    }
+    var minD = deltas[0];
+    for (i = 1; i < deltas.length; i++) if (deltas[i] < minD) minD = deltas[i];
+    var offsets = deltas.map(function (d) { return Math.round(Math.max(0, d - minD) * 100) / 100; });
+    var minNcc = Infinity;
+    pairs.forEach(function (p) { if (p.ncc < minNcc) minNcc = p.ncc; });
+    var level = minNcc >= 0.45 ? 'high' : (minNcc >= 0.25 ? 'mid' : 'low');
+    return { ok: true, offsets: offsets, deltas: deltas, pairs: pairs, level: level, minNcc: minNcc };
+  }
+
+  function confLabel(level) {
+    return level === 'high' ? '신뢰도 높음' : (level === 'mid' ? '신뢰도 보통' : '신뢰도 낮음');
+  }
+
+  async function runAutoSync() {
+    if (autoSyncBusy) return;
+    var locals = localFileSlots();
+    if (locals.length < 2) {
+      toast(locals.length === 1
+        ? '📁 내 기기 영상을 한 개 더 고르면 소리 자동 싱크를 쓸 수 있어요.'
+        : '먼저 📁 내 기기 영상으로 영상 파일을 2개 이상 골라 주세요.');
+      return;
+    }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { toast('이 브라우저에서는 소리 자동 싱크를 쓸 수 없어요.'); return; }
+    autoSyncBusy = true;
+    if (tInputTimer) { clearTimeout(tInputTimer); tInputTimer = null; }
+    /* 분석하는 동안 재생을 멈춰 기기 디코더와 메모리를 비워 둔다 */
+    locals.forEach(function (s) {
+      try { if (s.video && !s.video.paused) s.video.pause(); } catch (e) { /* 무시 */ }
+    });
+    updateAutoSyncUI();
+    setSyncInfo('');
+    if (btnAutoSync) btnAutoSync.textContent = '소리 분석 중… (0/' + locals.length + ')';
+    var ctx = null;
+    var envs = [];
+    var failLabel = '';
+    try {
+      ctx = makeDecodeContext();
+      if (!ctx) { var noCtx = new Error('no-ctx'); noCtx.code = 'no-ctx'; throw noCtx; }
+      for (var i = 0; i < locals.length; i++) {
+        var s = locals[i];
+        failLabel = s.l || '파트';
+        if (btnAutoSync) btnAutoSync.textContent = '소리 분석 중… (' + (i + 1) + '/' + locals.length + ')';
+        await nextFrame();
+        var ab = await readFileArrayBuffer(s.localFile);
+        var audioBuf = await decodeAudioBuffer(ctx, ab);
+        ab = null;
+        var built = buildEnvelopeFromBuffer(audioBuf);
+        audioBuf = null;
+        if (!built || built.peakPow < 1e-7 || !built.env.length) {
+          var sErr = new Error('silent'); sErr.code = 'silent'; throw sErr;
+        }
+        envs.push(built);
+      }
+      if (btnAutoSync) btnAutoSync.textContent = '소리 맞추는 중…';
+      await nextFrame();
+      var plan = computeSyncPlan(envs);
+      envs = [];
+      if (!plan || !plan.ok) {
+        var nErr = new Error('nocorr'); nErr.code = 'nocorr'; throw nErr;
+      }
+      /* 분석하는 사이에 파일 구성이 바뀌었으면 엉뚱한 값이 덮이지 않게 멈춘다 */
+      if (locals.some(function (s3) { return slots.indexOf(s3) < 0 || s3.mode !== 'local' || !s3.localFile; })) {
+        var cErr = new Error('changed'); cErr.code = 'changed'; throw cErr;
+      }
+      failLabel = '';
+      var parts = [];
+      locals.forEach(function (s2, idx) {
+        var off = plan.offsets[idx];
+        s2.t = off;
+        s2.refs.t.value = fmtNum(off);
+        if (s2.video) seekVideo(s2.video, off);
+        parts.push((s2.l || '파트') + ' ' + fmtNum(off) + '초');
+      });
+      save(); scheduleUrl();
+      var ytCount = slots.filter(function (x) { return x.mode !== 'local' && (x.v || x.player); }).length;
+      var summary = parts.join(' · ');
+      var lvl = confLabel(plan.level);
+      var ytNote = ytCount ? ' · 유튜브 파트 ' + ytCount + '개는 그대로 두었어요' : '';
+      if (plan.level === 'low') {
+        setSyncInfo('✨ 싱크: ' + summary + ' · ' + lvl + ytNote, true);
+        toast('⚠️ 소리가 많이 달라서 정확도가 낮을 수 있어요 — ±0.1초로 살짝 맞춰 보세요. (' + summary + ')' + ytNote, 7000);
+      } else {
+        setSyncInfo('✨ 싱크: ' + summary + ' · ' + lvl + ytNote, false);
+        toast('✨ 싱크 완료! ' + summary + ' (' + lvl + ')' + ytNote, 6000);
+      }
+    } catch (err) {
+      envs = [];
+      var code = err && err.code;
+      var msg;
+      if (code === 'silent') msg = '⚠️ “' + failLabel + '” 영상에 소리가 없어서 맞추지 못했어요. 소리가 들어 있는 영상을 골라 주세요.';
+      else if (code === 'nocorr') msg = '⚠️ 소리가 너무 짧거나 서로 맞는 부분을 찾지 못했어요. ±0.1초 버튼으로 직접 맞춰 주세요.';
+      else if (code === 'no-ctx') msg = '⚠️ 이 브라우저에서는 소리 분석을 할 수 없어요.';
+      else if (code === 'changed') msg = '⚠️ 파일 구성이 바뀌어서 자동 싱크를 멈췄어요. 다시 한 번 눌러 주세요.';
+      else msg = '⚠️ “' + failLabel + '” 영상에서 소리를 읽지 못했어요. 영상이 너무 크거나 소리 형식이 지원되지 않을 수 있어요.';
+      setSyncInfo(msg, true);
+      toast(msg, 6000);
+    } finally {
+      if (ctx) { try { if (typeof ctx.close === 'function') ctx.close(); } catch (e2) { /* 무시 */ } }
+      autoSyncBusy = false;
+      updateAutoSyncUI();
+    }
   }
 
   /* ── 사용자 동작 ─────────────────────────── */
@@ -873,6 +1260,7 @@
     s.refs.url.value = 'https://www.youtube.com/watch?v=' + id;
     clearMsg(s);
     updateFileUI(s);
+    updateAutoSyncUI();
     phLoading(s);
     updateSlotStateUI(s);
     save(); scheduleUrl();
@@ -1072,6 +1460,7 @@
     var d = newSlotData(idx, { l: nextExtraLabel(), m: idx > 0 });
     var s = createSlot(d, idx);
     refreshOrder(); save(); scheduleUrl();
+    updateAutoSyncUI();
     toast('“' + d.l + '” 파트를 추가했어요');
     try { s.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* 무시 */ }
   }
@@ -1085,6 +1474,7 @@
     if (s.el && s.el.parentNode) s.el.parentNode.removeChild(s.el);
     slots.splice(idx, 1);
     refreshOrder(); save(); scheduleUrl();
+    updateAutoSyncUI();
     toast('파트를 뺐어요');
   }
 
@@ -1249,6 +1639,7 @@
     list.forEach(function (p, i) { createSlot(newSlotData(i, p), i); });
     refreshOrder();
     updateSpeedUI();
+    updateAutoSyncUI();
     startTicker();
     loadYTApi();
 
@@ -1256,6 +1647,7 @@
     document.getElementById('btnPause').addEventListener('click', pauseAll);
     document.getElementById('btnRestart').addEventListener('click', restartAll);
     document.getElementById('btnCopy').addEventListener('click', copyShare);
+    btnAutoSync.addEventListener('click', function () { runAutoSync(); });
     btnAdd.addEventListener('click', onAdd);
     var spds = document.querySelectorAll('.spd');
     for (var i = 0; i < spds.length; i++) {
@@ -1277,7 +1669,14 @@
     slotState: slotState,
     getTime: getTime,
     slots: function () { return slots; },
-    state: function () { return state; }
+    state: function () { return state; },
+    buildOnsetEnvelope: buildOnsetEnvelope,
+    buildEnvelopeFromBuffer: buildEnvelopeFromBuffer,
+    smoothEnvelope: smoothEnvelope,
+    lagCorrelationNcc: lagCorrelationNcc,
+    computeSyncPlan: computeSyncPlan,
+    runAutoSync: runAutoSync,
+    updateAutoSyncUI: updateAutoSyncUI
   };
 
   init();
