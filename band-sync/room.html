@@ -1,0 +1,3360 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>함께 합주 방 — 가족밴드</title>
+<meta name="description" content="방장이 파트별 악보 영상과 시작점을 모두 세팅하면, 가족은 링크로 들어와 자기 파트만 누르면 영상이 기기로 바로 전송되고 3·2·1 카운트다운에 맞춰 같이 재생해요.">
+<meta name="theme-color" content="#2f55d4">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="함께 합주 방">
+<meta name="application-name" content="함께 합주 방">
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  [hidden]{display:none !important}
+  :root{
+    --bg:#f1f3f8; --card:#ffffff; --ink:#131a27; --muted:#5a6477; --line:#d9deea; --soft:#eaeef6;
+    --brand:#2f55d4; --brand-2:#2343b0; --on-brand:#ffffff; --ok:#0e6b45; --ok-bg:#e7f6ee; --ok-line:#bfe6d2;
+    --warn-ink:#8a5400; --warn-bg:#fff3d9; --warn-line:#f1d79a;
+    --err-ink:#982a1f; --err-bg:#fdebe9; --err-line:#f4c4bd;
+    --shadow:0 2px 12px rgba(18,28,58,.06);
+    --stage-empty:#c3cbdb;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1016; --card:#161b25; --ink:#eef2f9; --muted:#9ba5b9; --line:#2a3140; --soft:#1d2432;
+      --brand:#3f63e6; --brand-2:#3352c6; --on-brand:#ffffff; --ok:#8fe6bc; --ok-bg:#123024; --ok-line:#1f5c42;
+      --warn-ink:#ffd68a; --warn-bg:#33270d; --warn-line:#5c4717;
+      --err-ink:#ffb6aa; --err-bg:#3b1c18; --err-line:#5c2a23;
+      --shadow:0 2px 12px rgba(0,0,0,.35);
+      --stage-empty:#8d97ad;
+    }
+  }
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;font-size:16px;line-height:1.5;-webkit-tap-highlight-color:transparent}
+  button,input{font-family:inherit}
+  input[type=number]{-moz-appearance:textfield}
+  input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+  .top{max-width:1180px;margin:0 auto;padding:10px 12px 6px;padding-top:calc(10px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .top h1{margin:0;font-size:20px;font-weight:900;letter-spacing:-.02em;line-height:1.25}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;font-weight:800;color:var(--muted);margin-left:auto}
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:#9aa4b8;flex:0 0 auto}
+  .pill.ok{color:var(--ok);border-color:var(--ok-line);background:var(--ok-bg)}
+  .pill.ok .dot{background:#19a463}
+  .pill.warn{color:var(--warn-ink);border-color:var(--warn-line);background:var(--warn-bg)}
+  .pill.warn .dot{background:#e09a1a}
+  .pill.bad{color:var(--err-ink);border-color:var(--err-line);background:var(--err-bg)}
+  .pill.bad .dot{background:#d43c33}
+
+  .wrap{max-width:1180px;margin:0 auto;padding:4px 12px 30px;padding-bottom:calc(30px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px}
+  .card h2{margin:0;font-size:15.5px;font-weight:900;letter-spacing:-.01em;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .grow{flex:1 1 auto}
+  .card h2 .grow{flex:1 1 auto}
+  .helper{margin:0;font-size:12.5px;color:var(--muted);line-height:1.55;word-break:keep-all}
+  .helper b{color:var(--ink)}
+
+  .btn{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;font-size:15px;line-height:1.2;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;text-decoration:none;transition:background .12s ease,border-color .12s ease,transform .06s ease}
+  .btn:active{transform:scale(.985)}
+  .btn:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid rgba(80,120,255,.55);outline-offset:2px}
+  .btn:disabled{opacity:.45;cursor:default;pointer-events:none}
+  .btn.sm{min-height:44px;padding:0 10px;font-size:13.5px;border-radius:11px}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+  .btn.ghost{background:var(--soft)}
+  .btn[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+  .btn.wide{width:100%}
+
+  input[type=text],input[type=number],input[type=search]{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;font-weight:700;padding:0 12px;min-width:0}
+  input::placeholder{color:var(--muted);opacity:.75;font-weight:600}
+
+  /* ── room card ── */
+  .room-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .room-sum{font-size:13.5px;font-weight:800;color:var(--muted)}
+  .room-sum b{color:var(--ink);font-size:15px;letter-spacing:.04em}
+  .room-body{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:var(--soft);padding:4px;border-radius:13px}
+  .tab{min-height:44px;border:0;border-radius:10px;background:transparent;font-weight:800;font-size:13.5px;color:var(--muted);cursor:pointer;padding:0 6px;line-height:1.25}
+  .tab.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.10)}
+  .code-row{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
+  .code-row input{width:104px;text-align:center;font-size:22px;font-weight:900;letter-spacing:.18em;padding:0 8px}
+  .code-row .btn{flex:1 1 auto}
+  .invite-box{display:flex;gap:6px;align-items:center}
+  .invite-box input{flex:1 1 auto;font-size:13px;font-weight:700}
+
+  /* ── members ── */
+  .mchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .mchip{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;font-weight:800;line-height:1.3}
+  .mchip .dot{width:8px;height:8px;border-radius:50%;background:#19a463;flex:0 0 auto}
+  .mchip .st{color:var(--muted);font-weight:700}
+  .mchip.me{outline:2px solid rgba(47,85,212,.35)}
+  .mchip.warn .dot{background:#e09a1a}
+
+  /* ── layout ── */
+  .layout{display:flex;flex-direction:column;gap:12px}
+  .area-stage{grid-area:stage}.area-remote{grid-area:remote}.area-offset{grid-area:offset}.area-pick{grid-area:pick}.area-host{grid-area:host}.area-tips{grid-area:tips}
+  @media (min-width:980px){
+    body.role-host .layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,.9fr);grid-template-areas:"stage host" "remote host" "offset host" "tips host";gap:12px 14px;align-items:start}
+    body.role-member .layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,.9fr);grid-template-areas:"stage pick" "remote pick" "offset pick" "tips pick";gap:12px 14px;align-items:start}
+  }
+  body.role-host .member-only{display:none !important}
+  body.role-member .host-only{display:none !important}
+
+  /* ── stage ── */
+  .area-stage{display:flex;flex-direction:column;gap:8px}
+  .view-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .view-bar .lbl{font-size:12.5px;font-weight:800;color:var(--muted)}
+  .vbtn{min-height:44px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:13.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+  .vbtn.on{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+  .apply-row{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
+  .apply-chip{flex:1 1 200px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:6px 10px;border-radius:11px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;font-weight:800;text-align:center;word-break:keep-all;line-height:1.4}
+  .apply-chip.ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+  .stage{position:relative;width:100%;aspect-ratio:16/9;max-height:62dvh;min-height:170px;background:#000;border-radius:14px;overflow:hidden}
+  .stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
+  .stage.has-video video{display:block}
+  .stage-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:14px;color:var(--stage-empty);font-size:13.5px;font-weight:700;line-height:1.5;word-break:keep-all}
+  .stage.has-video .stage-empty{display:none}
+  .stage-empty .big{font-size:34px;line-height:1}
+  .countdown{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.22);pointer-events:none}
+  #countNum{font-size:clamp(90px,26vw,220px);font-weight:900;color:#fff;line-height:1;text-shadow:0 6px 30px rgba(0,0,0,.65);letter-spacing:-.02em}
+  #countNum.pop{animation:cdpop .28s ease-out}
+  @keyframes cdpop{0%{transform:scale(.55);opacity:.2}40%{transform:scale(1.1);opacity:1}100%{transform:scale(1);opacity:1}}
+  .progress{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:10px 12px;background:linear-gradient(transparent,rgba(0,0,0,.78));color:#fff;font-size:13px;font-weight:800}
+  .pbar{height:8px;border-radius:999px;background:rgba(255,255,255,.25);overflow:hidden;margin-top:6px}
+  .pfill{height:100%;width:0%;background:#6d97ff;border-radius:999px;transition:width .12s linear}
+  .err-overlay{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;background:rgba(10,14,22,.88);color:#fff;text-align:center;font-size:13.5px;font-weight:700;line-height:1.5;word-break:keep-all;overflow:auto}
+  .err-overlay .btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .err-overlay .btn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff}
+  .tap-to-play{position:absolute;inset:0;z-index:7;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:17px;font-weight:900;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:14px;text-align:center;word-break:keep-all}
+
+  body.zoomed{overflow:hidden}
+  body.zoomed .stage{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-height:none;aspect-ratio:auto;border-radius:0;z-index:100;min-height:0}
+  .zoom-bar{display:none}
+  body.zoomed .zoom-bar{display:flex;position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);gap:8px;z-index:130}
+  .zb{width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(15,18,26,.72);color:#fff;font-size:19px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+  /* ── remote ── */
+  .area-remote{display:flex;flex-direction:column;gap:8px}
+  .play-big{min-height:60px;font-size:19px;font-weight:900;background:var(--brand);border-color:var(--brand);color:var(--on-brand);border-radius:14px;box-shadow:0 4px 16px rgba(47,85,212,.30)}
+  .play-big:active{background:var(--brand-2)}
+  .rrow{display:flex;gap:8px}
+  .rrow .btn{flex:1 1 0;min-width:0}
+  .rrow.rwrap{flex-wrap:wrap}
+  .rrow.rwrap .btn{flex:1 1 28%;min-width:96px}
+  .speeds{display:flex;gap:6px;align-items:center}
+  .speeds .lbl{font-size:13px;font-weight:800;color:var(--muted);margin-right:2px;flex:0 0 auto}
+  .spd{flex:1 1 0;min-width:0;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:15px;font-weight:800;cursor:pointer}
+  .spd.on{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+  .session-line{font-size:13px;font-weight:800;text-align:center;padding:7px 8px;background:var(--soft);border-radius:10px;word-break:keep-all}
+
+  /* ── offset cards ── */
+  .off-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+  .off-wrap{display:inline-flex;align-items:center;gap:4px;font-size:13.5px;font-weight:800;color:var(--muted)}
+  .off-wrap input{width:78px;text-align:right;padding:0 8px}
+  .step{min-width:46px}
+  details.adv summary{cursor:pointer;font-weight:800;font-size:14px;min-height:44px;display:flex;align-items:center;list-style:none;gap:6px}
+  details.adv summary::-webkit-details-marker{display:none}
+  details.adv summary::before{content:"▸";font-size:12px;color:var(--muted)}
+  details.adv[open] summary::before{content:"▾"}
+
+  /* ── member picker ── */
+  .area-pick{display:flex;flex-direction:column;gap:10px}
+  .picker-body{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+  .part-now{font-size:13px;font-weight:800;color:var(--brand);background:var(--soft);padding:4px 10px;border-radius:999px;border:1px solid var(--line);line-height:1.4}
+  .pick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+  .pick-btn{min-height:80px;border-radius:15px;border:2px solid var(--line);background:var(--card);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 6px;cursor:pointer;touch-action:manipulation}
+  .pick-btn .pl{font-size:20px;font-weight:900;letter-spacing:-.01em;line-height:1.15}
+  .pick-btn .pb{font-size:11.5px;font-weight:800;color:var(--muted);line-height:1.3;text-align:center;word-break:keep-all}
+  .pick-btn.has{border-color:rgba(47,85,212,.45)}
+  .pick-btn.has .pb{color:var(--brand)}
+  .pick-btn.sel{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+  .pick-btn.sel .pb{color:rgba(255,255,255,.92)}
+  .pick-btn:disabled{opacity:.45;cursor:default}
+  .pick-wait{margin:0;font-size:13.5px;font-weight:700;color:var(--muted);line-height:1.55;word-break:keep-all}
+  details.fallback summary{cursor:pointer;font-weight:800;font-size:13.5px;min-height:44px;display:flex;align-items:center;list-style:none;color:var(--muted)}
+  details.fallback summary::-webkit-details-marker{display:none}
+  details.fallback summary::before{content:"▸";font-size:12px;margin-right:6px}
+  details.fallback[open] summary::before{content:"▾"}
+  details.fallback .inner{display:flex;flex-direction:column;gap:8px;padding-top:4px}
+
+  /* ── host panel ── */
+  .area-host{display:flex;flex-direction:column;gap:10px}
+  .part-list{display:flex;flex-direction:column;gap:8px}
+  .part-item{border:1px solid var(--line);border-radius:12px;padding:9px;display:flex;flex-direction:column;gap:7px;background:var(--card)}
+  .part-item.active{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
+  .pi-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .pi-num{font-size:12.5px;font-weight:900;color:var(--muted);min-width:16px}
+  .pi-label{flex:1 1 90px;min-width:80px !important;font-size:15px !important}
+  .pi-off-wrap{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:800;color:var(--muted)}
+  .pi-off-in{width:72px !important;text-align:right;padding:0 8px !important;min-height:44px !important}
+  .pi-file{flex:1 1 120px;font-size:12px;font-weight:700;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pi-file.has{color:var(--ok)}
+  .autosync{width:100%;min-height:50px;font-size:15.5px;font-weight:900;border-color:transparent;background:linear-gradient(135deg,#6a3df0 0%,#2f55d4 58%,#0e8f88 100%);color:#fff;box-shadow:0 4px 14px rgba(79,66,214,.26)}
+  .autosync.is-off{background:var(--soft);border-color:var(--line);color:var(--muted);box-shadow:none}
+  .sync-info{margin:0;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-size:12.5px;font-weight:800;line-height:1.45;text-align:center;word-break:keep-all}
+  .sync-info.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-ink)}
+
+  /* ── tips ── */
+  .tips{display:flex;flex-direction:column;gap:6px}
+  .tip{font-size:12.5px;color:var(--muted);line-height:1.55;word-break:keep-all;margin:0}
+  .tip b{color:var(--ink)}
+
+  #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(92vw,560px);background:#1a2233;color:#fff;padding:10px 14px;border-radius:12px;font-size:13.5px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.3);z-index:300;opacity:0;pointer-events:none;transition:opacity .18s ease;text-align:center;word-break:keep-all;line-height:1.5}
+  #toast.show{opacity:1}
+
+  @media (prefers-reduced-motion: reduce){
+    #countNum.pop{animation:none}
+    .btn,.pfill,#toast{transition:none}
+  }
+</style>
+</head>
+<body class="role-host">
+<header class="top">
+  <h1>🎸 함께 합주 방</h1>
+  <span id="statusPill" class="pill"><i class="dot"></i><span id="statusText">방에 들어가면 연결돼요</span></span>
+</header>
+
+<main class="wrap">
+
+  <!-- 1 · 방 코드 -->
+  <section class="card" id="roomCard">
+    <div class="room-head">
+      <h2>1 · 방</h2>
+      <span class="room-sum" id="roomSummary">아직 안 들어갔어요</span>
+      <span class="grow"></span>
+      <button type="button" class="btn sm primary" id="btnCopyInvite" hidden>🔗 초대 링크 복사</button>
+      <button type="button" class="btn sm ghost" id="btnRoomToggle" aria-expanded="true">접기</button>
+    </div>
+    <div class="room-body" id="roomBody">
+      <div class="tabs" role="tablist" aria-label="역할 선택">
+        <button type="button" class="tab" id="tabMember" role="tab" aria-selected="false">🎵 가족(링크로 들어오기)</button>
+        <button type="button" class="tab" id="tabHost" role="tab" aria-selected="false">👑 방장(내가 세팅하기)</button>
+      </div>
+      <div class="code-row">
+        <input type="text" id="roomInput" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4자리" aria-label="방 코드 4자리" autocomplete="off">
+        <button type="button" class="btn ghost" id="btnNewCode">🎲 새 번호</button>
+        <button type="button" class="btn primary" id="btnJoin">방 들어가기</button>
+      </div>
+      <div class="invite-box" id="inviteBox" hidden>
+        <input type="text" id="inviteLinkInput" readonly aria-label="초대 링크">
+        <button type="button" class="btn sm" id="btnSelectInvite">전체 선택</button>
+      </div>
+      <p class="helper">가족에게는 <b>🔗 초대 링크 복사</b>로 보내 주세요. 링크를 누르면 바로 이 방으로 들어와요. 이미 들어와 있다면 <b>⚙</b> 버튼으로 이 칸을 접고 펼칠 수 있어요.</p>
+      <p class="helper">🔒 영상 파일은 내 기기에만 남고, 재생 신호만 주고받아요. (영상은 서버에 올라가지 않고 같은 와이파이 기기끼리만 직접 전송돼요.)</p>
+    </div>
+  </section>
+
+  <!-- 접속 중인 가족 -->
+  <section class="card" id="membersCard">
+    <h2>👨‍👩‍👧‍👦 접속 중인 가족</h2>
+    <div class="mchips" id="memberChips"></div>
+    <p class="helper" id="hostOfflineNote" hidden style="margin-top:6px">⚠️ 방장 화면이 지금 꺼져 있는 것 같아요. 이미 받아 둔 영상은 계속 같이 재생할 수 있어요.</p>
+  </section>
+
+  <div class="layout">
+
+    <!-- 가족: 파트 고르기 -->
+    <section class="card area-pick member-only" id="memberPickerCard">
+      <h2><span class="grow">🎵 내 파트 고르기</span>
+        <span class="part-now" id="memberPartNow" hidden></span>
+        <button type="button" class="btn sm ghost" id="btnChangePart" hidden>파트 바꾸기</button>
+      </h2>
+      <div id="pickerBody" class="picker-body">
+        <p class="pick-wait" id="pickWait">⏳ 방장님이 방을 세팅하고 있어요… 잠시만 기다려 주세요.</p>
+        <div class="pick-grid" id="partPickGrid"></div>
+        <p class="helper" id="pickerNote">방장이 올려 둔 파트를 누르면, 그 영상이 방장 기기에서 내 기기로 바로 와요. 시작점은 방장이 맞춘 값이 자동으로 들어가요.</p>
+        <details class="fallback" id="fallbackDetails">
+          <summary>📁 직접 파일 고르기 (와이파이가 다를 때)</summary>
+          <div class="inner">
+            <p class="helper">같은 집 와이파이가 아니거나 연결이 잘 안 되면, 방장에게 받은 영상 파일(카톡·에어드랍 등)을 이 기기에서 직접 골라도 돼요. 방장이 맞춘 시작점은 그대로 적용돼요.</p>
+            <button type="button" class="btn wide" id="btnFallbackFile">📁 직접 내 기기 영상 고르기</button>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- 영상 무대 -->
+    <section class="card area-stage" id="stageCard">
+      <div class="view-bar host-only" id="hostViewBar">
+        <span class="lbl">👁 내가 볼 파트</span>
+        <span id="hostViewBtns" style="display:contents"></span>
+      </div>
+      <div class="apply-row">
+        <div class="apply-chip" id="applyChip">👑 방장님이 세팅한 시작점이 자동으로 적용돼요</div>
+        <a class="btn sm" id="btnSaveVideo" hidden download="내파트영상.mp4" href="#">💾 내 기기에 저장</a>
+      </div>
+      <div class="stage" id="stage">
+        <video id="vid" playsinline webkit-playsinline preload="auto" controls></video>
+        <div class="stage-empty" id="stageEmpty"><span class="big">🎼</span><span id="stageEmptyText">악보 영상이 여기에 크게 나와요</span></div>
+        <div class="countdown" id="countdown" hidden><span id="countNum">3</span></div>
+        <div class="progress" id="progressBox" hidden>
+          <div id="progressText">영상 받는 중…</div>
+          <div class="pbar"><div class="pfill" id="progressFill"></div></div>
+        </div>
+        <div class="err-overlay" id="errBox" hidden>
+          <div id="errText"></div>
+          <div class="btns">
+            <button type="button" class="btn sm" id="errRetry">↻ 다시 시도</button>
+            <button type="button" class="btn sm" id="errFile">📁 직접 내 기기 영상 고르기</button>
+          </div>
+        </div>
+        <button type="button" class="tap-to-play" id="tapToPlay" hidden>▶ 화면을 한 번 눌러 재생을 허용해 주세요</button>
+      </div>
+      <div class="zoom-bar" id="zoomBar">
+        <button type="button" class="zb" id="zbStart" aria-label="같이 시작">▶</button>
+        <button type="button" class="zb" id="zbPause" aria-label="다 같이 멈춤">⏸</button>
+        <button type="button" class="zb" id="zbReset" aria-label="처음으로">↺</button>
+        <button type="button" class="zb" id="zbExit" aria-label="크게 보기 닫기">✕</button>
+      </div>
+    </section>
+
+    <!-- 공용 리모컨 -->
+    <section class="card area-remote" id="remoteCard">
+      <h2>🎛 모두 함께 조작</h2>
+      <button type="button" class="btn play-big wide" id="btnStart">▶ 같이 시작</button>
+      <div class="rrow">
+        <button type="button" class="btn" id="btnPause">⏸ 다 같이 멈춤</button>
+        <button type="button" class="btn" id="btnReset">↺ 처음으로</button>
+      </div>
+      <div class="speeds" role="group" aria-label="재생 속도">
+        <span class="lbl">속도</span>
+        <button type="button" class="spd" data-rate="0.5">0.5×</button>
+        <button type="button" class="spd" data-rate="0.75">0.75×</button>
+        <button type="button" class="spd" data-rate="0.9">0.9×</button>
+        <button type="button" class="spd" data-rate="1">1.0×</button>
+      </div>
+      <div class="rrow rwrap">
+        <button type="button" class="btn sm" id="btnBack5">−5초</button>
+        <button type="button" class="btn sm" id="btnFwd5">+5초</button>
+        <button type="button" class="btn sm" id="btnMute" aria-pressed="false">🔊 소리 켜짐</button>
+        <button type="button" class="btn sm" id="btnCountSound" aria-pressed="false">🔔 소리 카운트</button>
+        <button type="button" class="btn sm" id="btnZoom">⛶ 크게 보기</button>
+      </div>
+      <div class="session-line" id="sessionLine">방에 들어가면 가족과 같이 시작할 수 있어요</div>
+      <p class="helper">📱 폰/태블릿은 처음 한 번 영상의 ▶를 눌러 두면 카운트다운 뒤 바로 자동 출발해요! 여러 대에서 소리가 겹치면 한 대만 🔊, 나머지는 🔇로 두세요. 방 안의 누구나 ▶ · ⏸ · ↺ 를 누를 수 있어요.</p>
+    </section>
+
+    <!-- 방장: 시작점 세부 조정 (보고 있는 파트) -->
+    <section class="card area-offset host-only" id="hostOffsetCard">
+      <h2 id="hostOffsetTitle">🎯 시작점</h2>
+      <p class="helper" id="hostOffsetHint">영상에서 첫 박자·첫 소절이 나오는 초를 맞춰 주세요. 바꾸면 가족 화면에도 바로 적용돼요.</p>
+      <div class="off-row">
+        <button type="button" class="btn sm step" data-step="-1">−1초</button>
+        <button type="button" class="btn sm step" data-step="-0.5">−0.5초</button>
+        <button type="button" class="btn sm step" data-step="-0.1">−0.1초</button>
+        <span class="off-wrap"><input type="number" id="hostOffsetInput" inputmode="decimal" step="0.1" min="0" aria-label="보고 있는 파트 시작점(초)">초</span>
+        <button type="button" class="btn sm step" data-step="0.1">+0.1초</button>
+        <button type="button" class="btn sm step" data-step="0.5">+0.5초</button>
+        <button type="button" class="btn sm step" data-step="1">+1초</button>
+      </div>
+      <button type="button" class="btn ghost wide" id="btnUseCurrent" style="margin-top:8px">📍 현재 위치로 시작점 지정</button>
+    </section>
+
+    <!-- 가족: 시작점 미세 조정 (고급, 접힘) -->
+    <section class="card area-offset member-only" id="memberOffsetCard">
+      <details class="adv" id="advDetails">
+        <summary>🔧 시작점 직접 조정 (보통 안 건드려도 돼요)</summary>
+        <p class="helper" id="memberOffsetNote" style="margin-top:4px">방장이 맞춘 시작점이 자동으로 들어가요.</p>
+        <div class="off-row">
+          <button type="button" class="btn sm step" data-step="-1">−1초</button>
+          <button type="button" class="btn sm step" data-step="-0.5">−0.5초</button>
+          <button type="button" class="btn sm step" data-step="-0.1">−0.1초</button>
+          <span class="off-wrap"><input type="number" id="memberOffsetInput" inputmode="decimal" step="0.1" min="0" aria-label="내 화면 시작점(초)">초</span>
+          <button type="button" class="btn sm step" data-step="0.1">+0.1초</button>
+          <button type="button" class="btn sm step" data-step="0.5">+0.5초</button>
+          <button type="button" class="btn sm step" data-step="1">+1초</button>
+        </div>
+        <div class="rrow rwrap" style="margin-top:8px">
+          <button type="button" class="btn ghost" id="btnMemberUseCurrent">📍 현재 위치로 시작점 지정</button>
+          <button type="button" class="btn ghost" id="btnMemberResetOffset">👑 방장 시작점으로 되돌리기</button>
+        </div>
+      </details>
+    </section>
+
+    <!-- 방장 패널 -->
+    <section class="card area-host host-only" id="hostPanel">
+      <h2>👑 방장 시작점 설정</h2>
+      <p class="helper">파트마다 <b>📁 영상</b>을 올리고 <b>시작점</b>을 맞춰 주세요. 여기서 세팅한 그대로 가족 화면에 자동 적용돼요. 파트 이름도 바꿀 수 있어요.</p>
+      <div class="part-list" id="partList"></div>
+      <button type="button" class="btn ghost wide" id="btnAddPart">＋ 파트 추가</button>
+      <button type="button" class="btn autosync" id="btnAutoSync">✨ 소리 자동 싱크</button>
+      <p class="sync-info" id="syncInfo" hidden></p>
+      <p class="helper">✨ <b>소리 자동 싱크</b>는 영상 2개 이상을 올린 뒤 누르면 각 영상 소리에서 박자·음이 바뀌는 지점을 찾아 시작점을 저절로 맞춰 줘요. 마음에 안 들면 ±0.1초로 살짝 조절하세요.</p>
+    </section>
+
+    <!-- 안내 -->
+    <section class="card area-tips tips">
+      <p class="tip">💡 <b>사용법</b> — 방장: 방 코드를 정하고 파트 영상·시작점을 다 올린 뒤 <b>🔗 초대 링크 복사</b>를 카톡으로 보내요. 가족: 링크를 열고 <b>내 파트만 딱 한 번</b> 누르면 끝! 방장이 <b>▶ 같이 시작</b>을 누르면 <b>3 · 2 · 1</b> 뒤 다 같이 출발해요.</p>
+      <p class="tip">📶 같은 집 와이파이에서 가장 빠르고 안정적이에요. 영상은 방장 화면이 켜져 있는 동안 가족 기기로 직접 전송돼요(인터넷 서버에는 안 올라가요).</p>
+      <p class="tip">💾 방장에게 영상을 한 번 받은 뒤 <b>💾 내 기기에 저장</b>해 두면, 방장이 집에 없어도 <b>📁 직접 파일 고르기</b>로 같이 연습할 수 있어요.</p>
+    </section>
+
+  </div>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileInput" accept="video/*" hidden>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ════════════════════════════════════════════════════════════
+     함께 합주 방 (band-sync/room.html)
+     - 방장이 파트별 영상·시작점·속도를 모두 세팅 → MQTT(manifest)로 공유
+     - 가족은 링크로 들어와 자기 파트만 누르면 WebRTC P2P(DataChannel)로
+       영상을 방장 기기에서 직접 받아 큰 화면으로 재생
+     - 재생/멈춤/처음으로/이동/속도는 MQTT로 동기화, 시작 시각은
+       '가장 작은 clientId = 시계 기준 기기'와 ping/pong 오프셋으로 정렬
+     - URL: ?room=1234 (가족으로 자동 참가) · ?host=1 (방장) ·
+            ?o=드럼:0,기타:2.3,건반:0.8 (시작점 미리 채우기) ·
+            ?part=기타 (가족 파트 미리 선택) · ?broker=wss://... (시험용)
+     ════════════════════════════════════════════════════════════ */
+
+  var V = 1;
+  var TOPIC_PREFIX = 'pickle-hb-band-v1/';
+  var DEFAULT_BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+  var CDN_LIST = [
+    'https://unpkg.com/mqtt@5.10.3/dist/mqtt.min.js',
+    'https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.3/mqtt.min.js'
+  ];
+  var RTC_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+  var LEAD_MS = 3200;
+  var HEARTBEAT_MS = 4000;
+  var STALE_MS = 12500;
+  var PING_MS = 2000;
+  var CHUNK = 64 * 1024;
+  var MAXBUF = 2 * 1024 * 1024;
+  var MAX_PARTS = 6;
+  var MAX_FILE = 2 * 1024 * 1024 * 1024;
+  var DEFAULT_PART_LABELS = ['드럼', '기타', '건반'];
+  var EXTRA_PART_LABELS = ['베이스', '보컬', '파트5', '파트6'];
+  var RATES = [0.5, 0.75, 0.9, 1];
+  var LS = 'bandRoom.v1.';
+
+  /* ── DOM ───────────────────────────────────── */
+  function $(id) { return document.getElementById(id); }
+  var video = $('vid');
+  var stage = $('stage');
+  var stageCard = $('stageCard');
+  var stageEmptyText = $('stageEmptyText');
+  var roomInput = $('roomInput');
+  var roomBody = $('roomBody');
+  var roomSummary = $('roomSummary');
+  var btnRoomToggle = $('btnRoomToggle');
+  var btnCopyInvite = $('btnCopyInvite');
+  var inviteBox = $('inviteBox');
+  var inviteLinkInput = $('inviteLinkInput');
+  var tabMember = $('tabMember');
+  var tabHost = $('tabHost');
+  var btnJoin = $('btnJoin');
+  var memberChips = $('memberChips');
+  var hostOfflineNote = $('hostOfflineNote');
+  var pickerBody = $('pickerBody');
+  var memberPartNow = $('memberPartNow');
+  var btnChangePart = $('btnChangePart');
+  var pickWait = $('pickWait');
+  var partPickGrid = $('partPickGrid');
+  var pickerNote = $('pickerNote');
+  var hostViewBtns = $('hostViewBtns');
+  var applyChip = $('applyChip');
+  var btnSaveVideo = $('btnSaveVideo');
+  var countdownEl = $('countdown');
+  var countNum = $('countNum');
+  var progressBox = $('progressBox');
+  var progressText = $('progressText');
+  var progressFill = $('progressFill');
+  var errBox = $('errBox');
+  var errText = $('errText');
+  var errRetry = $('errRetry');
+  var errFile = $('errFile');
+  var tapToPlay = $('tapToPlay');
+  var partList = $('partList');
+  var btnAddPart = $('btnAddPart');
+  var btnAutoSync = $('btnAutoSync');
+  var syncInfo = $('syncInfo');
+  var hostOffsetTitle = $('hostOffsetTitle');
+  var hostOffsetHint = $('hostOffsetHint');
+  var hostOffsetInput = $('hostOffsetInput');
+  var btnUseCurrent = $('btnUseCurrent');
+  var hostOffsetCard = $('hostOffsetCard');
+  var memberOffsetCard = $('memberOffsetCard');
+  var memberOffsetNote = $('memberOffsetNote');
+  var memberOffsetInput = $('memberOffsetInput');
+  var btnMemberUseCurrent = $('btnMemberUseCurrent');
+  var btnMemberResetOffset = $('btnMemberResetOffset');
+  var btnStart = $('btnStart');
+  var btnPause = $('btnPause');
+  var btnReset = $('btnReset');
+  var btnBack5 = $('btnBack5');
+  var btnFwd5 = $('btnFwd5');
+  var btnMute = $('btnMute');
+  var btnCountSound = $('btnCountSound');
+  var btnZoom = $('btnZoom');
+  var sessionLine = $('sessionLine');
+  var zoomBar = $('zoomBar');
+  var toastEl = $('toast');
+  var fileInput = $('fileInput');
+  var btnFallbackFile = $('btnFallbackFile');
+
+  /* ── state ─────────────────────────────────── */
+  var myId = 'p' + Math.random().toString(36).slice(2, 8);
+  var params = new URLSearchParams(location.search);
+  var urlPresets = null;
+  var urlPartParam = '';
+  var testBrokerParam = '';
+  var role = 'host';                 // 'host' | 'member'
+  var room = null;
+  var topic = null;
+  var roomCardCollapsed = false;
+  var peerOrderSeq = 0;
+
+  var conn = { state: 'idle', client: null, url: null, gen: 0, retryTimer: 0, lastGoodUrl: null, libTried: false, mqttLib: null };
+  var connected = false;
+
+  var peers = new Map();             // id -> {id, role, part, ready, state, lastSeen, order}
+  var hostId = null;
+  var manifest = null;               // {hostId, parts:[{id,label,offset,hasFile,fileName,fileSize,fileType}], rate, rev}
+  var hostPresenceOffsets = null;    // {label: offset} from host presence (fallback)
+
+  var hostParts = [];                // host truth: {id,label,offset,file,url,fileName,fileSize,fileType}
+  var hostViewPartId = 'p1';
+  var partSeq = 0;
+  var manifestRev = 1;
+  var lastManifestAt = 0;
+  var manifestTimer = 0;
+  var staticTimer = 0;
+
+  var rate = 1;
+  var muted = false;
+  var countSoundOn = false;
+  var selectedLabel = '';            // member's chosen part label
+  var memberOverride = null;         // member manual offset (null = follow host)
+  var memberOverrides = {};          // per-label overrides saved in localStorage
+  var memberState = { label: '', overrides: {} };
+
+  var clockOffset = 0;               // refClock - localClock (ms)
+  var clockErrMs = null;             // ± error estimate (ms)
+  var clockSamples = [];
+  var refId = null;
+  var lastPingT0 = 0;
+
+  var mediaUrl = null;
+  var mediaOwned = false;
+  var media = { ready: false, partId: null, source: '', fileName: '', loadSeq: 0 };
+  var sessionRel = 0;                // shared song-relative position (seconds)
+  var sched = null;                  // {startAtLocal, relPos, rate, offsetAtStart, fired, recorded, token, ...}
+  var schedToken = 0;
+  var playingSynced = false;
+  var lastStart = null;
+  var driftCount = 0;
+  var internalPauseUntil = 0;
+  var internalPlayUntil = 0;
+  var suppressSeekUntil = 0;
+  var mediaEpoch = 0;
+  var lastSeekBroadcast = 0;
+  var seekFlushTimer = 0;
+  var pendingSeekRel = null;
+
+  var hostConns = new Map();         // `${peerId}|${partId}` -> rec
+  var hostTransfers = new Map();     // peerId -> {partId, state, sent, size}
+  var memberTransfer = null;         // rec
+  var memberLastFailed = '';         // label + '|' + rev of a failed auto request
+  var pickerExpanded = false;
+  var pendingFileTarget = null;      // partId | 'member' | null
+
+  var audioCtx = null;
+  var beepOscs = [];
+  var wakeLock = null;
+  var autoSyncBusy = false;
+
+  var logs = [];
+  function debugLog(ev, data) {
+    var o = { ev: ev, t: Date.now(), p: Math.round(typeof performance !== 'undefined' ? performance.now() : 0) };
+    if (data) { for (var k in data) { o[k] = data[k]; } }
+    logs.push(o);
+    if (logs.length > 500) logs.shift();
+  }
+
+  var toastTimer = 0;
+  function toast(text, ms) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); toastTimer = 0; }, ms || 3600);
+  }
+
+  function round2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
+  function fmtOff(v) {
+    v = round2(v);
+    var s = Math.abs(v * 100 - Math.round(v * 10) * 10) < 0.001 ? v.toFixed(1) : v.toFixed(2);
+    return s;
+  }
+  function fmtRate(r) { r = sanitizeRate(r); return r === 1 ? '1.0×' : (r === 0.9 ? '0.9×' : (r === 0.75 ? '0.75×' : '0.5×')); }
+  function fmtBytes(b) {
+    b = Number(b) || 0;
+    if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+    if (b >= 1024) return Math.round(b / 1024) + ' KB';
+    return b + ' B';
+  }
+  function fmtTime(s) {
+    s = Math.max(0, Number(s) || 0);
+    var m = Math.floor(s / 60), r = s - m * 60;
+    return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1);
+  }
+  function clampOff(v) { v = Number(v); if (!isFinite(v)) return 0; return round2(Math.max(0, Math.min(3600, v))); }
+  function sanitizeRate(r) {
+    r = Number(r);
+    var best = 1, bd = Infinity;
+    for (var i = 0; i < RATES.length; i++) {
+      var d = Math.abs(RATES[i] - r);
+      if (d < bd) { bd = d; best = RATES[i]; }
+    }
+    return isFinite(r) && bd <= 0.06 ? best : 1;
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  /* ════════════════════════════════════════════
+     HOST PARTS
+     ════════════════════════════════════════════ */
+  function resetHostPartsDefault() {
+    hostParts = DEFAULT_PART_LABELS.map(function (label, i) {
+      return { id: 'p' + (i + 1), label: label, offset: 0, file: null, url: null, fileName: '', fileSize: 0, fileType: '' };
+    });
+    partSeq = 3;
+    hostViewPartId = 'p1';
+  }
+  function hostPartById(id) {
+    for (var i = 0; i < hostParts.length; i++) if (hostParts[i].id === id) return hostParts[i];
+    return null;
+  }
+  function hostViewPart() { return hostPartById(hostViewPartId) || hostParts[0] || null; }
+  function hostViewLabel() { var p = hostViewPart(); return p ? p.label : '방장'; }
+  function hostViewOffset() { var p = hostViewPart(); return p ? round2(p.offset) : 0; }
+  function nextPartLabel() {
+    var used = {};
+    hostParts.forEach(function (p) { used[p.label] = 1; });
+    for (var i = 0; i < EXTRA_PART_LABELS.length; i++) if (!used[EXTRA_PART_LABELS[i]]) return EXTRA_PART_LABELS[i];
+    var n = hostParts.length + 1;
+    while (used['파트' + n]) n++;
+    return '파트' + n;
+  }
+  function addHostPart(label, offset) {
+    if (hostParts.length >= MAX_PARTS) { toast('파트는 최대 ' + MAX_PARTS + '개까지 만들어요.'); return null; }
+    partSeq += 1;
+    var p = { id: 'p' + partSeq, label: label || nextPartLabel(), offset: clampOff(offset || 0), file: null, url: null, fileName: '', fileSize: 0, fileType: '' };
+    hostParts.push(p);
+    return p;
+  }
+  function removeHostPart(id) {
+    if (hostParts.length <= 1) { toast('파트는 최소 1개는 남겨 둬요.'); return; }
+    var idx = -1;
+    for (var i = 0; i < hostParts.length; i++) if (hostParts[i].id === id) { idx = i; break; }
+    if (idx < 0) return;
+    var p = hostParts[idx];
+    closeHostConnsForPart(id);
+    if (p.url) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
+    hostParts.splice(idx, 1);
+    if (hostViewPartId === id) {
+      hostViewPartId = hostParts[0].id;
+      switchHostPreview();
+    }
+    manifestRev += 1;
+    saveHostConfig(); scheduleBroadcastManifest(120);
+    renderAll();
+  }
+  function setHostFile(partId, file) {
+    var p = hostPartById(partId);
+    if (!p) return;
+    if (!isVideoFile(file)) { toast('영상 파일이 아니에요. 갤러리의 동영상을 골라 주세요.'); return; }
+    if (file.size > MAX_FILE) { toast('영상이 너무 커요(2GB 넘음). 조금 짧거나 가벼운 파일을 골라 주세요.'); return; }
+    closeHostConnsForPart(partId);
+    hostTransfers.forEach(function (t, k) { if (t.partId === partId) hostTransfers.delete(k); });
+    if (p.url) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
+    p.file = file;
+    p.fileName = file.name || ('영상 ' + p.label);
+    p.fileSize = file.size || 0;
+    p.fileType = file.type || guessVideoType(p.fileName);
+    p.url = URL.createObjectURL(file);
+    manifestRev += 1;
+    saveHostConfig(); scheduleBroadcastManifest(120);
+    if (hostViewPartId === partId) attachHostPreview();
+    renderAll();
+    renderMembers();
+    toast('“' + p.label + '”에 영상 올렸어요 (' + fmtBytes(p.fileSize) + '). 가족이 그 파트를 고르면 자동으로 보내 줘요.');
+  }
+  function guessVideoType(name) {
+    name = String(name || '').toLowerCase();
+    if (/\.webm$/.test(name)) return 'video/webm';
+    if (/\.mov$/.test(name)) return 'video/quicktime';
+    if (/\.mkv$/.test(name)) return 'video/x-matroska';
+    return 'video/mp4';
+  }
+  function isVideoFile(file) {
+    if (!file) return false;
+    if (file.type && file.type.indexOf('video/') === 0) return true;
+    return /\.(mp4|m4v|webm|mov|mkv|avi|3gp)$/i.test(file.name || '');
+  }
+  function attachHostPreview() {
+    var p = hostViewPart();
+    if (p && p.url) attachMediaUrl(p.url, { owned: false, partId: p.id, source: 'host', fileName: p.fileName });
+    else releaseMedia();
+  }
+  function switchHostPreview() {
+    // 방장이 보고 있는 파트를 바꾼다 (재생 중이었다면 이 기기만 잠시 멈춤)
+    if (role !== 'host') return;
+    var wasLive = playingSynced || !!sched;
+    if (wasLive) {
+      sessionRel = currentRel();
+      cancelScheduleLocal();
+      playingSynced = false;
+      releaseWakeLock();
+    }
+    attachHostPreview();
+    updateOffsetUI(); updateApplyChip(); updateSessionLine(); updateRemoteUI(); publishPresenceNow();
+  }
+  function setHostViewPart(id) {
+    if (role !== 'host' || hostViewPartId === id) return;
+    hostViewPartId = id;
+    saveHostConfig();
+    renderHostViewBar();
+    renderHostPanel();
+    switchHostPreview();
+    renderAll();
+  }
+  function setHostOffset(partId, value, opts) {
+    opts = opts || {};
+    var p = hostPartById(partId);
+    if (!p) return;
+    var n = Number(value);
+    if (!isFinite(n)) return;
+    n = clampOff(n);
+    if (p.offset === n) { if (!opts.quiet) syncOffsetInputs(opts.src); return; }
+    p.offset = n;
+    saveHostConfig();
+    manifestRev += 1;
+    scheduleBroadcastManifest(140);
+    syncOffsetInputs(opts.src);
+    if (!opts.quiet) {
+      if (media.ready && media.partId === p.id && media.source === 'host' && !playingSynced && !sched && sessionRel <= 0.02) {
+        progSeek(clampTime(p.offset));
+      }
+      updateOffsetUI(); updateApplyChip(); updateSessionLine();
+    }
+  }
+  function saveHostConfig() {
+    try {
+      var key = LS + 'host.' + (room || 'x');
+      localStorage.setItem(key, JSON.stringify({
+        rate: rate, viewPartId: hostViewPartId,
+        parts: hostParts.map(function (p) { return { id: p.id, label: p.label, offset: round2(p.offset) }; })
+      }));
+    } catch (e) {}
+  }
+  function loadHostConfig(roomCode) {
+    try {
+      var raw = localStorage.getItem(LS + 'host.' + roomCode);
+      if (!raw) return false;
+      var obj = JSON.parse(raw);
+      if (!obj || !Array.isArray(obj.parts) || !obj.parts.length) return false;
+      var parts = [];
+      obj.parts.slice(0, MAX_PARTS).forEach(function (sp, i) {
+        if (!sp) return;
+        parts.push({
+          id: String(sp.id || ('p' + (i + 1))).slice(0, 8) || ('p' + (i + 1)),
+          label: String(sp.label || '파트').slice(0, 10) || '파트',
+          offset: clampOff(sp.offset),
+          file: null, url: null, fileName: '', fileSize: 0, fileType: ''
+        });
+      });
+      if (!parts.length) return false;
+      hostParts = parts;
+      partSeq = 0;
+      hostParts.forEach(function (p) { var m = /^p(\d+)$/.exec(p.id); if (m) partSeq = Math.max(partSeq, Number(m[1])); });
+      partSeq = Math.max(partSeq, hostParts.length);
+      hostViewPartId = hostPartById(String(obj.viewPartId || '')) ? String(obj.viewPartId) : hostParts[0].id;
+      if (obj.rate != null) rate = sanitizeRate(obj.rate);
+      return true;
+    } catch (e) { return false; }
+  }
+  function applyHostPresets(presets) {
+    if (!presets || !presets.length) return;
+    presets.forEach(function (pr) {
+      var found = null;
+      for (var i = 0; i < hostParts.length; i++) if (hostParts[i].label === pr.label) { found = hostParts[i]; break; }
+      if (found) found.offset = clampOff(pr.offset);
+      else if (hostParts.length < MAX_PARTS) addHostPart(pr.label, pr.offset);
+    });
+  }
+
+  /* ════════════════════════════════════════════
+     MANIFEST / PRESENCE
+     ════════════════════════════════════════════ */
+  function buildManifest() {
+    return {
+      type: 'manifest', hostId: myId, rev: manifestRev, rate: rate,
+      parts: hostParts.map(function (p) {
+        return { id: p.id, label: p.label, offset: round2(p.offset), hasFile: !!p.file, fileName: p.fileName || '', fileSize: p.fileSize || 0, fileType: p.fileType || '' };
+      })
+    };
+  }
+  function cleanParts(arr) {
+    if (!Array.isArray(arr)) return [];
+    var out = [];
+    arr.slice(0, MAX_PARTS).forEach(function (p, i) {
+      if (!p) return;
+      out.push({
+        id: String(p.id || ('p' + (i + 1))).slice(0, 12),
+        label: (String(p.label || '파트').slice(0, 20) || '파트'),
+        offset: clampOff(p.offset),
+        hasFile: !!p.hasFile,
+        fileName: String(p.fileName || '').slice(0, 120),
+        fileSize: Math.max(0, Number(p.fileSize) || 0),
+        fileType: String(p.fileType || '').slice(0, 60)
+      });
+    });
+    return out;
+  }
+  function sanitizeOffsetsMap(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    var out = {}, n = 0;
+    for (var k in obj) {
+      if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+      if (n >= MAX_PARTS) break;
+      var label = String(k).slice(0, 20);
+      var v = Number(obj[k]);
+      if (!label || !isFinite(v)) continue;
+      out[label] = clampOff(v); n++;
+    }
+    return n ? out : null;
+  }
+
+  function publish(obj) {
+    if (!connected || !conn.client || !topic) return;
+    var msg = {};
+    for (var k in obj) msg[k] = obj[k];
+    msg.v = V; msg.from = myId; msg.ts = Date.now();
+    try { conn.client.publish(topic, JSON.stringify(msg), { qos: 0, retain: false }); }
+    catch (e) { debugLog('pub-err', { err: String(e) }); }
+  }
+  function syncStateName() {
+    if (playingSynced) return 'playing';
+    if (sched) return 'countdown';
+    return media.ready ? 'ready' : 'idle';
+  }
+  function hostSelfReady() {
+    var p = hostViewPart();
+    return !!(media.ready && p && media.partId === p.id && media.source === 'host');
+  }
+  function memberSelfPart() {
+    return selectedLabel || '';
+  }
+  function memberSelfReady() {
+    return !!(media.ready && selectedLabel && (media.source === 'p2p' || media.source === 'local'));
+  }
+  function memberPresenceMsg() {
+    return { type: 'presence', role: 'member', part: memberSelfPart(), ready: memberSelfReady(), state: syncStateName() };
+  }
+  function hostPresenceMsg() {
+    var offsets = {};
+    hostParts.forEach(function (p) { offsets[p.label] = round2(p.offset); });
+    return {
+      type: 'presence', role: 'host', part: hostViewLabel(), ready: hostSelfReady(), state: syncStateName(),
+      offsets: offsets, rate: rate, rev: manifestRev
+    };
+  }
+  function publishPresenceNow() {
+    if (role === 'host') publish(hostPresenceMsg());
+    else publish(memberPresenceMsg());
+  }
+  function scheduleBroadcastManifest(delay) {
+    if (role !== 'host' || !room || !connected) return;
+    if (manifestTimer) return;
+    manifestTimer = setTimeout(function () { manifestTimer = 0; broadcastManifestNow(); }, delay == null ? 150 : delay);
+  }
+  function broadcastManifestNow() {
+    if (role !== 'host' || !room || !connected) return;
+    lastManifestAt = Date.now();
+    publish(buildManifest());
+  }
+
+  /* ════════════════════════════════════════════
+     MQTT CONNECTION
+     ════════════════════════════════════════════ */
+  function brokerList() {
+    if (testBrokerParam) return testBrokerParam.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var list = DEFAULT_BROKERS.slice();
+    if (conn.lastGoodUrl) {
+      list = [conn.lastGoodUrl].concat(list.filter(function (u) { return u !== conn.lastGoodUrl; }));
+    }
+    return list;
+  }
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src; s.async = true;
+      s.onload = function () { resolve(true); };
+      s.onerror = function () { try { s.remove(); } catch (e) {} reject(new Error('load fail ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function ensureMqttLib() {
+    if (window.mqtt && typeof window.mqtt.connect === 'function') return Promise.resolve(true);
+    if (conn.mqttLib) return conn.mqttLib;
+    conn.mqttLib = (function () {
+      var i = 0;
+      function next() {
+        if (window.mqtt && typeof window.mqtt.connect === 'function') return Promise.resolve(true);
+        if (i >= CDN_LIST.length) { conn.mqttLib = null; return Promise.resolve(false); }
+        var src = CDN_LIST[i++];
+        return loadScript(src).then(function () {
+          if (window.mqtt && typeof window.mqtt.connect === 'function') return true;
+          return next();
+        }, function () { return next(); });
+      }
+      return next();
+    })();
+    return conn.mqttLib;
+  }
+  function teardownClient() {
+    if (conn.client) {
+      var c = conn.client; conn.client = null;
+      try { c.removeAllListeners && c.removeAllListeners(); } catch (e) {}
+      try { c.end(true); } catch (e2) {}
+    }
+    if (conn.retryTimer) { clearTimeout(conn.retryTimer); conn.retryTimer = 0; }
+  }
+  function scheduleConnRetry(delay) {
+    if (conn.retryTimer) return;
+    conn.retryTimer = setTimeout(function () { conn.retryTimer = 0; connectBroker(); }, delay || 5000);
+  }
+  function connectBroker() {
+    if (!room) return;
+    var gen = ++conn.gen;
+    teardownClient();
+    connected = false;
+    conn.state = 'connecting';
+    updateStatusPill();
+    ensureMqttLib().then(function (ok) {
+      if (gen !== conn.gen) return;
+      if (!ok) {
+        conn.state = 'failed';
+        updateStatusPill();
+        debugLog('lib-fail');
+        toast('연결에 필요한 프로그램을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.', 5000);
+        scheduleConnRetry(7000);
+        return;
+      }
+      var list = brokerList();
+      var idx = 0;
+      function tryNext() {
+        if (gen !== conn.gen) return;
+        if (idx >= list.length) {
+          conn.state = 'failed';
+          updateStatusPill();
+          debugLog('conn-all-fail');
+          scheduleConnRetry(6000);
+          return;
+        }
+        var url = list[idx++];
+        tryBroker(url, gen).then(function (ok) {
+          if (gen !== conn.gen) return;
+          if (ok) return;
+          tryNext();
+        });
+      }
+      tryNext();
+    });
+  }
+  function tryBroker(url, gen) {
+    return new Promise(function (resolve) {
+      if (!window.mqtt || typeof window.mqtt.connect !== 'function') { resolve(false); return; }
+      var settled = false, client = null;
+      var timer = 0;
+      function finish(ok, c) {
+        if (settled) return; settled = true;
+        if (timer) clearTimeout(timer);
+        if (ok) { conn.client = c; onConnected(c, url, gen); resolve(true); }
+        else { if (c) { try { c.removeAllListeners && c.removeAllListeners(); } catch (e) {} try { c.end(true); } catch (e2) {} } resolve(false); }
+      }
+      timer = setTimeout(function () { finish(false, client); }, 8000);
+      try {
+        client = window.mqtt.connect(url, {
+          clientId: 'hb_' + myId + '_' + Math.random().toString(36).slice(2, 6),
+          clean: true, keepalive: 20, connectTimeout: 6500, reconnectPeriod: 0, protocolVersion: 4
+        });
+      } catch (e) { finish(false, null); return; }
+      client.on('connect', function () { finish(true, client); });
+      client.on('error', function () { finish(false, client); });
+      client.on('close', function () { finish(false, client); });
+    });
+  }
+  function onConnected(client, url, gen) {
+    if (gen !== conn.gen) return;
+    connected = true;
+    conn.state = 'ok'; conn.url = url; conn.lastGoodUrl = url;
+    debugLog('conn', { url: url });
+    client.on('message', function (t, payload) {
+      if (gen !== conn.gen) return;
+      if (t !== topic) return;
+      var txt = '';
+      try { txt = typeof payload === 'string' ? payload : payload.toString(); } catch (e) { return; }
+      var msg = null;
+      try { msg = JSON.parse(txt); } catch (e2) { return; }
+      if (!msg || typeof msg.type !== 'string') return;
+      if (msg.from === myId) return;
+      try { handleMessage(msg); } catch (err) { debugLog('msg-err', { t: msg.type, err: String(err && err.message || err) }); }
+    });
+    client.on('close', function () {
+      if (gen !== conn.gen) return;
+      connected = false;
+      conn.client = null;
+      conn.state = 'reconnecting';
+      debugLog('conn-close');
+      updateStatusPill();
+      scheduleConnRetry(1200);
+    });
+    client.on('error', function () {});
+    client.subscribe(topic, { qos: 0 }, function (err) {
+      if (gen !== conn.gen) return;
+      if (err) { debugLog('sub-err', { err: String(err) }); }
+      else { debugLog('sub', { topic: topic }); }
+    });
+    publishPresenceNow();
+    if (role === 'host') { manifestRev += 1; broadcastManifestNow(); }
+    else { maybeMemberSync(); }
+    recomputeRef();
+    pingTick();
+    updateStatusPill();
+    renderAll();
+  }
+  function handleMessage(msg) {
+    switch (msg.type) {
+      case 'presence': onPresence(msg); break;
+      case 'manifest': onManifest(msg); break;
+      case 'ping': onPing(msg); break;
+      case 'pong': onPong(msg); break;
+      case 'play': onRemotePlay(msg); break;
+      case 'pause': applyPause(true); break;
+      case 'reset': applyReset(); break;
+      case 'seek': applySeek(msg.relPos, true); break;
+      case 'rate': applyRate(msg.rate, true); break;
+      case 'bye': onBye(msg); break;
+      case 'rtc-request': onRtcRequest(msg); break;
+      case 'rtc-offer': onRtcOffer(msg); break;
+      case 'rtc-answer': onRtcAnswer(msg); break;
+      case 'rtc-ice': onRtcIce(msg); break;
+      case 'rtc-error': onRtcError(msg); break;
+      case 'rtc-cancel': onRtcCancel(msg); break;
+      default: break;
+    }
+  }
+
+  /* ════════════════════════════════════════════
+     PEERS / PRESENCE
+     ════════════════════════════════════════════ */
+  function onPresence(msg) {
+    var id = msg.from;
+    if (!id || id === myId) return;
+    var was = peers.get(id);
+    var now = Date.now();
+    var pr = {
+      id: id,
+      role: msg.role === 'host' ? 'host' : 'member',
+      part: typeof msg.part === 'string' ? msg.part.slice(0, 20) : '',
+      ready: !!msg.ready,
+      state: typeof msg.state === 'string' ? msg.state : '',
+      lastSeen: now,
+      order: was ? was.order : (++peerOrderSeq)
+    };
+    peers.set(id, pr);
+    var isNew = !was || (now - was.lastSeen > 6500);
+    if (pr.role === 'host') {
+      if (hostId !== id) {
+        hostId = id;
+        if (role === 'member') { memberLastFailed = ''; }
+      }
+      var offs = sanitizeOffsetsMap(msg.offsets);
+      if (offs) hostPresenceOffsets = offs;
+      if (role === 'member' && !manifest) {
+        renderMemberPicker();
+        updateApplyChip();
+        maybeMemberSync();
+      }
+    }
+    if (isNew) {
+      if (role === 'host') {
+        scheduleBroadcastManifest(80);
+        setTimeout(function () { if (connected && role === 'host') publishPresenceNow(); }, 140);
+      } else {
+        setTimeout(function () { if (connected && role === 'member') publishPresenceNow(); }, 80 + Math.random() * 120);
+      }
+    }
+    if (role === 'host' && msg.type === 'presence' && pr.role === 'member' && isNew) {
+      memberLastFailed = '';
+    }
+    if (role === 'host' && pr.ready) {
+      var tr = hostTransfers.get(id);
+      if (tr && tr.state !== 'sending') hostTransfers.delete(id);
+    }
+    recomputeRef();
+    renderMembers();
+    updateStatusPill();
+    if (role === 'member') { updateApplyChip(); updateOffsetUI(); }
+  }
+  function onBye(msg) {
+    var id = msg.from;
+    if (!id) return;
+    if (peers.has(id)) { peers.delete(id); debugLog('bye', { id: id }); }
+    if (role === 'host') { closeHostConnsForPeer(id); hostTransfers.delete(id); }
+    recomputeRef();
+    renderMembers();
+    updateStatusPill();
+  }
+  function purgeStalePeers() {
+    var now = Date.now(), changed = false;
+    var toDel = [];
+    peers.forEach(function (p, id) { if (now - p.lastSeen > STALE_MS) toDel.push(id); });
+    toDel.forEach(function (id) {
+      peers.delete(id); changed = true;
+      if (role === 'host') { closeHostConnsForPeer(id); hostTransfers.delete(id); }
+    });
+    if (changed) {
+      recomputeRef();
+      renderMembers();
+      updateStatusPill();
+    }
+  }
+  function activeIds() {
+    var ids = [myId];
+    peers.forEach(function (p, id) { ids.push(id); });
+    ids.sort();
+    return ids;
+  }
+  function recomputeRef() {
+    var ids = activeIds();
+    var newRef = ids[0];
+    if (newRef !== refId) {
+      refId = newRef;
+      clockSamples = [];
+      clockErrMs = null;
+      if (refId === myId) { clockOffset = 0; clockErrMs = 0; }
+      else { clockOffset = 0; clockErrMs = null; setTimeout(function () { if (connected) pingTick(); }, 80); }
+      debugLog('ref', { refId: refId });
+      updateStatusPill();
+    }
+  }
+
+  /* ════════════════════════════════════════════
+     CLOCK SYNC (ping / pong)
+     ════════════════════════════════════════════ */
+  function pingTick() {
+    if (!connected || !room) return;
+    recomputeRef();
+    if (!refId) return;
+    if (refId === myId) { clockOffset = 0; clockErrMs = 0; updateStatusPill(); return; }
+    lastPingT0 = Date.now();
+    publish({ type: 'ping', to: refId, t0: lastPingT0 });
+  }
+  function onPing(msg) {
+    if (msg.to !== myId) return;
+    if (typeof msg.t0 !== 'number') return;
+    publish({ type: 'pong', to: msg.from, t0: msg.t0, refNow: Date.now() });
+  }
+  function onPong(msg) {
+    if (msg.to !== myId) return;
+    if (msg.from !== refId) return;
+    if (typeof msg.t0 !== 'number' || typeof msg.refNow !== 'number') return;
+    var t1 = Date.now();
+    var rtt = t1 - msg.t0;
+    if (rtt < 0 || rtt > 6000) return;
+    var off = msg.refNow - (msg.t0 + t1) / 2;
+    clockSamples.push({ rtt: rtt, offset: off });
+    if (clockSamples.length > 5) clockSamples.shift();
+    var best = clockSamples[0];
+    for (var i = 1; i < clockSamples.length; i++) if (clockSamples[i].rtt < best.rtt) best = clockSamples[i];
+    clockOffset = best.offset;
+    clockErrMs = Math.max(0, Math.round(best.rtt / 2));
+    updateStatusPill();
+  }
+
+  /* ════════════════════════════════════════════
+     MEDIA (video element)
+     ════════════════════════════════════════════ */
+  function currentOffset() {
+    if (role === 'host') return hostViewOffset();
+    return memberTargetOffset();
+  }
+  function memberPartList() {
+    if (manifest && manifest.parts && manifest.parts.length) {
+      return manifest.parts.map(function (p) { return { id: p.id, label: p.label, offset: p.offset, hasFile: p.hasFile, source: 'manifest' }; });
+    }
+    if (hostPresenceOffsets) {
+      var out = [], i = 1;
+      for (var label in hostPresenceOffsets) {
+        if (!Object.prototype.hasOwnProperty.call(hostPresenceOffsets, label)) continue;
+        out.push({ id: 'u' + (i++), label: label, offset: hostPresenceOffsets[label], hasFile: true, source: 'presence' });
+      }
+      if (out.length) return out;
+    }
+    if (urlPresets) {
+      return urlPresets.map(function (p, idx) { return { id: 'u' + (idx + 1), label: p.label, offset: p.offset, hasFile: true, source: 'url' }; });
+    }
+    return [];
+  }
+  function memberCurrentPart() {
+    if (!selectedLabel) return null;
+    var list = memberPartList();
+    for (var i = 0; i < list.length; i++) if (list[i].label === selectedLabel) return list[i];
+    return null;
+  }
+  function memberTargetOffset() {
+    if (memberOverride != null) return clampOff(memberOverride);
+    var p = memberCurrentPart();
+    return p ? clampOff(p.offset) : 0;
+  }
+  function clampTime(t) {
+    if (!isFinite(t)) t = 0;
+    if (t < 0) t = 0;
+    var dur = video.duration;
+    if (isFinite(dur) && dur > 0) {
+      var maxT = Math.max(0, dur - 0.05);
+      if (t > maxT) t = maxT;
+    }
+    return t;
+  }
+  function progSeek(t) {
+    mediaEpoch += 1;
+    suppressSeekUntil = Date.now() + 500;
+    try { video.currentTime = t; } catch (e) {}
+  }
+  function attachMediaUrl(url, opts) {
+    opts = opts || {};
+    if (mediaUrl && mediaOwned && mediaUrl !== url) { try { URL.revokeObjectURL(mediaUrl); } catch (e) {} }
+    if (mediaUrl && mediaOwned && url !== mediaUrl) { try { URL.revokeObjectURL(mediaUrl); } catch (e2) {} }
+    mediaUrl = url;
+    mediaOwned = !!opts.owned;
+    media.ready = false;
+    media.partId = opts.partId || null;
+    media.source = opts.source || '';
+    media.fileName = opts.fileName || '';
+    media.loadSeq += 1;
+    hideTapToPlay(); hideErrBox(); hideProgress();
+    try { video.pause(); } catch (e3) {}
+    video.src = url;
+    try { video.load(); } catch (e4) {}
+    stage.classList.add('has-video');
+    updateSaveButton();
+    updateApplyChip();
+    updateStageEmpty();
+  }
+  function releaseMedia() {
+    if (mediaUrl && mediaOwned) { try { URL.revokeObjectURL(mediaUrl); } catch (e) {} }
+    mediaUrl = null; mediaOwned = false; media.ready = false; media.partId = null; media.source = ''; media.fileName = '';
+    try { video.pause(); } catch (e2) {}
+    video.removeAttribute('src');
+    try { video.load(); } catch (e3) {}
+    stage.classList.remove('has-video');
+    hideTapToPlay(); hideErrBox(); hideProgress();
+    updateSaveButton();
+    updateStageEmpty();
+  }
+  function updateStageEmpty() {
+    if (stage.classList.contains('has-video')) return;
+    if (role === 'host') {
+      var p = hostViewPart();
+      stageEmptyText.textContent = (p && p.file) ? '영상을 여는 중…' : '“' + (p ? p.label : '파트') + '” 영상을 아직 안 올렸어요. 오른쪽 👑 방장 설정에서 📁 영상을 올려 주세요.';
+    } else {
+      if (!room) stageEmptyText.textContent = '방에 들어가면 내 악보 영상이 여기에 크게 나와요';
+      else if (!selectedLabel) stageEmptyText.textContent = '위에서 내 파트를 고르면 악보 영상이 여기에 크게 나와요';
+      else stageEmptyText.textContent = '내 파트 영상을 방장에게서 받아 여기 크게 띄울게요';
+    }
+  }
+  function updateSaveButton() {
+    var show = !!(mediaUrl && media.source === 'p2p');
+    btnSaveVideo.hidden = !show;
+    if (show) {
+      var name = media.fileName || (selectedLabel ? (selectedLabel + '.mp4') : '내파트영상.mp4');
+      name = String(name).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80) || '내파트영상.mp4';
+      btnSaveVideo.setAttribute('download', name);
+      btnSaveVideo.setAttribute('href', mediaUrl);
+    } else {
+      btnSaveVideo.removeAttribute('href');
+    }
+  }
+
+  function onVideoMetadata() {
+    if (!mediaUrl) return;
+    media.ready = true;
+    try { video.muted = muted; video.playbackRate = rate; } catch (e) {}
+    if (sched && sched.fired && playingSynced) {
+      joinSessionLive();
+    } else {
+      var target = clampTime(currentOffset() + sessionRel);
+      progSeek(target);
+    }
+    hideProgress(); hideErrBox();
+    debugLog('video-ready', { partId: media.partId, source: media.source, offset: currentOffset(), ct: round2(video.currentTime) });
+    publishPresenceNow();
+    updateApplyChip(); updateOffsetUI(); updateRemoteUI(); updateSessionLine(); updateStageEmpty();
+    renderMembers();
+  }
+  function joinSessionLive() {
+    if (!sched || !sched.fired) return;
+    var relNow = sched.relPos + Math.max(0, Date.now() - sched.startAtLocal) / 1000 * sched.rate;
+    var off = currentOffset();
+    var dur = isFinite(video.duration) ? video.duration : 1e9;
+    if (off + relNow >= dur - 0.05) { progSeek(clampTime(Math.max(off, dur - 0.1))); return; }
+    sched.offsetAtStart = off; sched.relPos = relNow; sched.startAtLocal = Date.now();
+    sessionRel = relNow;
+    try { video.playbackRate = sched.rate; } catch (e2) {}
+    progSeek(clampTime(off + relNow));
+    internalPlayUntil = Date.now() + 700;
+    var p;
+    try { p = video.play(); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function () {
+      playingSynced = true; requestWakeLock(); publishPresenceNow();
+    }).catch(function () { showTapToPlay(); });
+  }
+  function onVideoError() {
+    if (!mediaUrl) return;
+    var code = video.error ? video.error.code : 0;
+    media.ready = false;
+    if (role === 'member') memberLastFailed = selectedLabel + '|' + (manifest ? manifest.rev : 0);
+    debugLog('video-error', { code: code });
+    showErrBox('이 영상을 브라우저에서 재생할 수 없어요. 코덱이 안 맞을 수 있으니 mp4(H.264) 파일이나 다른 영상으로 다시 시도해 주세요.', { retry: role === 'member', file: role === 'member' });
+    publishPresenceNow();
+    updateApplyChip(); renderMembers();
+  }
+  function onVideoPlaying() {
+    if (!media.ready) return;
+    if (sched && sched.fired && !sched.recorded) {
+      sched.recorded = true;
+      lastStart = {
+        t: Date.now(), perf: Math.round(performance.now()), partId: media.partId, source: media.source,
+        offset: sched.offsetAtStart, relPos: sched.relPos, rate: sched.rate,
+        currentTime: round2(video.currentTime), target: round2(sched.offsetAtStart + sched.relPos)
+      };
+      debugLog('playing', lastStart);
+    }
+    updateSessionLine();
+  }
+  function onVideoPause() {
+    if (Date.now() < internalPauseUntil) return;
+    if (video.ended) return;
+    if (playingSynced || (sched && sched.fired)) {
+      // 네이티브 컨트롤로 멈췄다 → 방 전체 멈춤으로 전파
+      pauseAll();
+    }
+  }
+  function onVideoPlay() {
+    if (Date.now() < internalPlayUntil) return;
+    if (playingSynced || sched) return;
+    toast('혼자 재생됐어요. 다 같이 맞추려면 ▶ 같이 시작을 눌러 주세요!', 4000);
+  }
+  function onVideoEnded() {
+    playingSynced = false;
+    sessionRel = 0;
+    releaseWakeLock();
+    publishPresenceNow();
+    updateRemoteUI(); updateSessionLine(); updateApplyChip(); renderMembers();
+  }
+  function onVideoSeeked() {
+    if (Date.now() < suppressSeekUntil) return;
+    if (!media.ready) return;
+    var rel = Math.max(0, round2(video.currentTime - currentOffset()));
+    sessionRel = rel;
+    if (sched) { sched.relPos = rel; if (sched.fired) sched.startAtLocal = Date.now(); }
+    publishSeekThrottled(rel);
+    updateSessionLine();
+  }
+  function publishSeekThrottled(rel) {
+    pendingSeekRel = rel;
+    var now = Date.now();
+    if (now - lastSeekBroadcast >= 220) {
+      lastSeekBroadcast = now;
+      pendingSeekRel = null;
+      publish({ type: 'seek', relPos: round2(rel) });
+    }
+    if (!seekFlushTimer) {
+      seekFlushTimer = setTimeout(function () {
+        seekFlushTimer = 0;
+        if (pendingSeekRel != null) {
+          lastSeekBroadcast = Date.now();
+          var r = pendingSeekRel; pendingSeekRel = null;
+          publish({ type: 'seek', relPos: round2(r) });
+        }
+      }, 240);
+    }
+  }
+
+  /* ════════════════════════════════════════════
+     SYNCHRONIZED PLAYBACK
+     ════════════════════════════════════════════ */
+  function currentRel() {
+    if (sched && sched.fired && playingSynced) {
+      return Math.max(0, sched.relPos + Math.max(0, Date.now() - sched.startAtLocal) / 1000 * sched.rate);
+    }
+    if (media.ready && !video.paused) return Math.max(0, video.currentTime - currentOffset());
+    return sessionRel;
+  }
+  function showNum(text) {
+    if (countdownEl.hidden) countdownEl.hidden = false;
+    if (text !== lastCountText) {
+      lastCountText = text;
+      countNum.textContent = text;
+      countNum.classList.remove('pop');
+      void countNum.offsetWidth;
+      countNum.classList.add('pop');
+      debugLog('count', { n: text });
+    }
+  }
+  var lastCountText = '';
+  function countdownHide() {
+    countdownEl.hidden = true;
+    lastCountText = '';
+    countNum.classList.remove('pop');
+  }
+  function cancelBeeps() {
+    if (beepOscs.length) {
+      beepOscs.forEach(function (o) { try { o.stop(); } catch (e) {} try { o.disconnect(); } catch (e2) {} });
+      beepOscs = [];
+    }
+  }
+  function cancelScheduleLocal() {
+    schedToken += 1;
+    if (sched) {
+      if (sched.fireTimer) clearTimeout(sched.fireTimer);
+      if (sched.tickTimer) clearInterval(sched.tickTimer);
+      sched = null;
+    }
+    countdownHide();
+    cancelBeeps();
+  }
+  function scheduleStart(startAtLocal, relPos, partRate) {
+    cancelScheduleLocal();
+    relPos = Math.max(0, Number(relPos) || 0);
+    partRate = sanitizeRate(partRate);
+    sessionRel = relPos;
+    var token = schedToken;
+    var off = currentOffset();
+    sched = {
+      startAtLocal: startAtLocal, relPos: relPos, rate: partRate, offsetAtStart: off,
+      fired: false, recorded: false, token: token, tickTimer: 0, fireTimer: 0
+    };
+    if (media.ready) {
+      internalPauseUntil = Date.now() + 500;
+      try { if (!video.paused) video.pause(); } catch (e) {}
+      try { video.playbackRate = partRate; } catch (e2) {}
+      progSeek(clampTime(off + relPos));
+    }
+    function tick() {
+      var s = sched;
+      if (!s || s.token !== token) return;
+      var rem = s.startAtLocal - Date.now();
+      if (rem > 0) {
+        showNum(String(Math.min(3, Math.ceil(rem / 1000))));
+      } else {
+        showNum('출발!');
+        if (rem < -950) { countdownHide(); if (s.tickTimer) { clearInterval(s.tickTimer); s.tickTimer = 0; } }
+      }
+    }
+    tick();
+    sched.tickTimer = setInterval(tick, 60);
+    sched.fireTimer = setTimeout(function () { fireStart(token); }, Math.max(0, startAtLocal - Date.now()));
+    scheduleBeeps(startAtLocal);
+    debugLog('sched', { startAtLocal: startAtLocal, relPos: relPos, rate: partRate, offset: off, lead: startAtLocal - Date.now() });
+    if (role === 'member') ensureStageVisible();
+    updateRemoteUI(); updateSessionLine(); publishPresenceNow();
+  }
+  function fireStart(token) {
+    if (!sched || sched.token !== token || sched.fired) return;
+    sched.fired = true;
+    var now = Date.now();
+    showNum('출발!');
+    if (!media.ready) {
+      playingSynced = true;
+      debugLog('fire', { t: now, noMedia: true });
+      publishPresenceNow(); updateApplyChip(); updateRemoteUI(); updateSessionLine(); renderMembers();
+      return;
+    }
+    var elapsed = Math.max(0, now - sched.startAtLocal);
+    var target = clampTime(sched.offsetAtStart + sched.relPos + elapsed / 1000 * sched.rate);
+    progSeek(target);
+    try { video.playbackRate = sched.rate; } catch (e1) {}
+    internalPlayUntil = Date.now() + 700;
+    var p;
+    try { p = video.play(); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function () {
+      if (!sched || sched.token !== token) return;
+      playingSynced = true;
+      debugLog('fire', { t: Date.now(), target: round2(target), offset: sched.offsetAtStart, rel: sched.relPos });
+      driftSoon(token, 70);
+      driftSoon(token, 420);
+      requestWakeLock();
+      publishPresenceNow(); updateApplyChip(); updateRemoteUI(); updateSessionLine(); renderMembers();
+    }).catch(function (err) {
+      playingSynced = false;
+      debugLog('play-rejected', { err: String(err && err.name || err) });
+      showTapToPlay();
+      toast('이 기기에서 자동 재생이 막혔어요. 영상 가운데 ▶ 버튼을 한 번 눌러 주세요!', 6500);
+    });
+  }
+  function driftSoon(token, delay) {
+    setTimeout(function () { driftCheck(token); }, delay);
+  }
+  function driftCheck(token) {
+    if (!sched || sched.token !== token || !sched.fired || !playingSynced || !media.ready) return;
+    if (video.paused || video.ended) return;
+    var elapsed = Math.max(0, Date.now() - sched.startAtLocal);
+    if (elapsed < 250) return;
+    var expected = sched.offsetAtStart + sched.relPos + elapsed / 1000 * sched.rate;
+    var err = video.currentTime - expected;
+    if (Math.abs(err) > 0.22) {
+      driftCount += 1;
+      debugLog('drift-fix', { err: round2(err), count: driftCount });
+      progSeek(clampTime(expected));
+    }
+  }
+  function requireRoomConnected() {
+    if (!room) { toast('먼저 방 코드를 넣고 방에 들어가 주세요.'); return false; }
+    if (!connected) { toast('아직 연결 중이에요. 잠시 뒤 다시 눌러 주세요.'); return false; }
+    return true;
+  }
+  function audioGesture() {
+    if (countSoundOn) ensureAudio();
+  }
+  function primeVideoOnGesture() {
+    if (!media.ready) return;
+    if (playingSynced || sched) return;
+    try {
+      var cur = video.currentTime;
+      var epoch = mediaEpoch;
+      var wasMuted = video.muted;
+      internalPlayUntil = Date.now() + 500;
+      internalPauseUntil = Date.now() + 900;
+      video.muted = true;
+      var p = video.play();
+      Promise.resolve(p).then(function () {
+        try {
+          if (mediaEpoch === epoch && !sched && !playingSynced) {
+            video.pause();
+            progSeek(cur);
+          } else if (sched && !sched.fired) {
+            video.pause();
+            progSeek(clampTime(sched.offsetAtStart + sched.relPos));
+          } else if (!sched && !playingSynced) {
+            video.pause();
+          }
+          video.muted = wasMuted;
+        } catch (e) {}
+      }).catch(function () { try { video.muted = wasMuted; } catch (e2) {} });
+    } catch (e3) {}
+  }
+  function startTogether() {
+    if (!requireRoomConnected()) return;
+    audioGesture();
+    primeVideoOnGesture();
+    var lead = LEAD_MS;
+    var startAtRef = Date.now() + clockOffset + lead;
+    var rel = round2(sessionRel);
+    publish({ type: 'play', startAtRefMs: startAtRef, leadMs: lead, relPos: rel, rate: rate });
+    debugLog('cmd-play', { relPos: rel, rate: rate });
+    scheduleStart(Date.now() + lead, rel, rate);
+  }
+  function pauseAll() {
+    if (!requireRoomConnected()) return;
+    publish({ type: 'pause' });
+    applyPause(false);
+  }
+  function resetAll() {
+    if (!requireRoomConnected()) return;
+    publish({ type: 'reset' });
+    applyReset();
+  }
+  function onRemotePlay(msg) {
+    var startAtRefMs = Number(msg.startAtRefMs);
+    var leadMs = Number(msg.leadMs) || 0;
+    var relPos = Math.max(0, Number(msg.relPos) || 0);
+    var r = sanitizeRate(msg.rate);
+    if (!isFinite(startAtRefMs)) return;
+    var now = Date.now();
+    var startLocal = startAtRefMs - clockOffset;
+    var fb = now + leadMs;
+    if (clockErrMs == null || !isFinite(startLocal) || Math.abs(startLocal - fb) > 800) startLocal = fb;
+    if (startLocal < now - 300) startLocal = now + 120;
+    if (startLocal > now + 10000) startLocal = now + LEAD_MS;
+    debugLog('remote-play', { startLocal: startLocal, relPos: relPos, rate: r, clockOffset: clockOffset, clockErrMs: clockErrMs });
+    scheduleStart(startLocal, relPos, r);
+  }
+  function applyPause(fromRemote) {
+    var rel = currentRel();
+    cancelScheduleLocal();
+    sessionRel = round2(rel);
+    playingSynced = false;
+    internalPauseUntil = Date.now() + 500;
+    if (media.ready) {
+      try { if (!video.paused) video.pause(); } catch (e) {}
+      progSeek(clampTime(currentOffset() + sessionRel));
+    }
+    releaseWakeLock();
+    debugLog('pause', { fromRemote: !!fromRemote, sessionRel: sessionRel });
+    updateApplyChip(); updateRemoteUI(); updateSessionLine(); publishPresenceNow(); renderMembers();
+  }
+  function applyReset() {
+    cancelScheduleLocal();
+    sessionRel = 0;
+    playingSynced = false;
+    internalPauseUntil = Date.now() + 500;
+    if (media.ready) {
+      try { if (!video.paused) video.pause(); } catch (e) {}
+      progSeek(clampTime(currentOffset()));
+    }
+    releaseWakeLock();
+    debugLog('reset', { target: currentOffset(), ct: round2(video.currentTime), ready: media.ready });
+    updateApplyChip(); updateRemoteUI(); updateSessionLine(); publishPresenceNow(); renderMembers();
+  }
+  function applySeek(relPos, fromRemote) {
+    relPos = Math.max(0, round2(Math.min(36000, Number(relPos) || 0)));
+    sessionRel = relPos;
+    if (sched) {
+      sched.relPos = relPos;
+      if (sched.fired) sched.startAtLocal = Date.now();
+    }
+    if (media.ready) progSeek(clampTime(currentOffset() + relPos));
+    if (!fromRemote) publish({ type: 'seek', relPos: relPos });
+    debugLog('seek', { relPos: relPos, fromRemote: !!fromRemote });
+    updateSessionLine();
+  }
+  function seekBy(delta) {
+    if (!requireRoomConnected()) return;
+    var base = currentRel();
+    var target = Math.max(0, round2(base + delta));
+    applySeek(target, false);
+  }
+  function applyRate(r, fromRemote) {
+    r = sanitizeRate(r);
+    if (sched && sched.fired && playingSynced) {
+      var relNow = round2(currentRel());
+      sched.relPos = relNow; sched.startAtLocal = Date.now(); sched.rate = r;
+      sessionRel = relNow;
+      if (media.ready) progSeek(clampTime(currentOffset() + relNow));
+    }
+    rate = r;
+    if (media.ready) { try { video.playbackRate = r; } catch (e) {} }
+    if (sched) sched.rate = r;
+    if (!fromRemote) saveLocalRate();
+    if (role === 'host' && fromRemote) { manifestRev += 1; scheduleBroadcastManifest(60); }
+    if (!fromRemote) publish({ type: 'rate', rate: r });
+    updateRemoteUI(); updateApplyChip(); updateSessionLine(); updateOffsetUI();
+  }
+  function saveLocalRate() { try { localStorage.setItem(LS + 'rate', String(rate)); } catch (e) {} }
+
+  /* ════════════════════════════════════════════
+     COUNT SOUND (삐·삐·삐·땅)
+     ════════════════════════════════════════════ */
+  function ensureAudio() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+  function scheduleBeeps(startAtLocal) {
+    cancelBeeps();
+    if (!countSoundOn) return;
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var nowMs = Date.now();
+    var targets = [
+      [startAtLocal - 3000, 880, 0.08],
+      [startAtLocal - 2000, 880, 0.08],
+      [startAtLocal - 1000, 880, 0.08],
+      [startAtLocal, 1320, 0.16]
+    ];
+    targets.forEach(function (t) {
+      var delay = (t[0] - nowMs) / 1000;
+      if (delay < 0.03) return;
+      try {
+        var osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = t[1];
+        var when = ctx.currentTime + delay;
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(0.22, when + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + t[2]);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(when); osc.stop(when + t[2] + 0.03);
+        beepOscs.push(osc);
+      } catch (e) {}
+    });
+  }
+
+  /* ════════════════════════════════════════════
+     WAKE LOCK
+     ════════════════════════════════════════════ */
+  function requestWakeLock() {
+    try {
+      if (!('wakeLock' in navigator) || wakeLock) return;
+      navigator.wakeLock.request('screen').then(function (wl) {
+        wakeLock = wl;
+        wl.addEventListener('release', function () { wakeLock = null; });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function releaseWakeLock() {
+    try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
+  }
+
+  /* ════════════════════════════════════════════
+     WEBRTC P2P — HOST SENDER
+     ════════════════════════════════════════════ */
+  function toSdpJson(desc) {
+    if (!desc) return null;
+    if (typeof desc.toJSON === 'function') return desc.toJSON();
+    return { type: desc.type, sdp: desc.sdp };
+  }
+  function candJson(c) {
+    if (!c) return null;
+    if (typeof c.toJSON === 'function') return c.toJSON();
+    return { candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex, usernameFragment: c.usernameFragment };
+  }
+  function flushIce(rec) {
+    if (!rec || !rec.pc || !rec.pc.remoteDescription) return;
+    var q = rec.pendingIce || [];
+    rec.pendingIce = [];
+    q.forEach(function (c) { rec.pc.addIceCandidate(c).catch(function () {}); });
+  }
+  function closeHostConn(key, keepTransferState) {
+    var rec = hostConns.get(key);
+    if (!rec) return;
+    hostConns.delete(key);
+    if (rec.timers) rec.timers.forEach(function (t) { clearTimeout(t); });
+    if (rec.interval) clearInterval(rec.interval);
+    try { if (rec.dc) rec.dc.close(); } catch (e) {}
+    try { rec.pc.close(); } catch (e2) {}
+    if (!keepTransferState) {
+      var cur = hostTransfers.get(rec.peerId);
+      if (cur && cur.partId === rec.partId && cur.state === 'sending') {
+        hostTransfers.set(rec.peerId, { partId: rec.partId, state: 'failed', sent: rec.sent || 0, size: rec.size || 0 });
+      }
+    }
+  }
+  function closeHostConnsForPeer(peerId) {
+    var keys = [];
+    hostConns.forEach(function (rec, k) { if (rec.peerId === peerId) keys.push(k); });
+    keys.forEach(function (k) { closeHostConn(k, true); });
+  }
+  function closeHostConnsForPart(partId) {
+    var keys = [];
+    hostConns.forEach(function (rec, k) { if (rec.realPartId === partId) keys.push(k); });
+    keys.forEach(function (k) { closeHostConn(k, true); });
+  }
+  function closeAllHostConns() {
+    var keys = [];
+    hostConns.forEach(function (rec, k) { keys.push(k); });
+    keys.forEach(function (k) { closeHostConn(k, true); });
+  }
+  function onRtcRequest(msg) {
+    if (role !== 'host') return;
+    if (msg.to && msg.to !== myId) return;
+    var peerId = msg.from;
+    if (!peerId) return;
+    var reqPartId = String(msg.partId || '');
+    var part = hostPartById(reqPartId);
+    if (!part && msg.partLabel) {
+      for (var i = 0; i < hostParts.length; i++) if (hostParts[i].label === msg.partLabel) { part = hostParts[i]; break; }
+    }
+    if (!part || !part.file) {
+      publish({ type: 'rtc-error', to: peerId, partId: reqPartId, reason: 'nofile' });
+      return;
+    }
+    var key = peerId + '|' + reqPartId;
+    closeHostConn(key, true);
+    var pc;
+    try { pc = new RTCPeerConnection(RTC_CONFIG); }
+    catch (e) { publish({ type: 'rtc-error', to: peerId, partId: reqPartId, reason: 'rtc' }); return; }
+    var rec = {
+      key: key, pc: pc, peerId: peerId, partId: reqPartId, realPartId: part.id,
+      state: 'connecting', sent: 0, size: part.file.size, dc: null, pendingIce: [], timers: [], interval: 0
+    };
+    hostConns.set(key, rec);
+    hostTransfers.set(peerId, { partId: reqPartId, state: 'connecting', sent: 0, size: part.file.size });
+    rec.timers.push(setTimeout(function () { if (rec.state === 'connecting') failHostTransfer(rec, 'timeout'); }, 15000));
+    var dc;
+    try { dc = pc.createDataChannel('video', { ordered: true }); }
+    catch (e2) { failHostTransfer(rec, 'dc'); return; }
+    dc.binaryType = 'arraybuffer';
+    dc.bufferedAmountLowThreshold = 256 * 1024;
+    rec.dc = dc;
+    dc.onopen = function () {
+      rec.state = 'sending';
+      debugLog('dc-open-host', { peerId: peerId, partId: part.id, size: part.file.size });
+      hostTransfers.set(peerId, { partId: reqPartId, state: 'sending', sent: 0, size: part.file.size });
+      renderMembers();
+      sendFileOverChannel(rec, part).catch(function (err) {
+        debugLog('send-err', { err: String(err && err.message || err) });
+        failHostTransfer(rec, 'send');
+      });
+    };
+    dc.onclose = function () {
+      if (rec.state === 'sending') failHostTransfer(rec, 'closed');
+    };
+    dc.onerror = function () { if (rec.state === 'sending') failHostTransfer(rec, 'error'); };
+    pc.onicecandidate = function (ev) {
+      if (ev.candidate) {
+        debugLog('host-ice', { c: String(ev.candidate.candidate || '').slice(0, 90) });
+        publish({ type: 'rtc-ice', to: peerId, partId: reqPartId, candidate: candJson(ev.candidate) });
+      }
+    };
+    pc.onconnectionstatechange = function () {
+      debugLog('host-pc', { state: pc.connectionState, ice: pc.iceConnectionState });
+      if (pc.connectionState === 'failed' && rec.state === 'connecting') failHostTransfer(rec, 'failed');
+    };
+    pc.createOffer().then(function (offer) {
+      return pc.setLocalDescription(offer).then(function () {
+        publish({ type: 'rtc-offer', to: peerId, partId: reqPartId, sdp: toSdpJson(pc.localDescription) });
+        debugLog('offer-sent', { peerId: peerId, partId: part.id });
+      });
+    }).catch(function () { failHostTransfer(rec, 'offer'); });
+    renderMembers();
+  }
+  function failHostTransfer(rec, reason) {    if (!rec || rec.state === 'failed' || rec.state === 'done') return;
+    rec.state = 'failed';
+    hostTransfers.set(rec.peerId, { partId: rec.partId, state: 'failed', sent: rec.sent || 0, size: rec.size || 0 });
+    publish({ type: 'rtc-error', to: rec.peerId, partId: rec.partId, reason: reason });
+    debugLog('host-transfer-fail', { reason: reason, peerId: rec.peerId });
+    closeHostConn(rec.key, true);
+    renderMembers();
+  }
+  function onRtcAnswer(msg) {
+    if (msg.to && msg.to !== myId) return;
+    var rec = hostConns.get(msg.from + '|' + msg.partId);
+    if (!rec || !msg.sdp) return;
+    rec.pc.setRemoteDescription(msg.sdp).then(function () {
+      flushIce(rec);
+      debugLog('answer-set', { peerId: msg.from });
+    }).catch(function () { failHostTransfer(rec, 'answer'); });
+  }
+  function onRtcIce(msg) {
+    if (msg.to && msg.to !== myId) return;
+    if (!msg.candidate) return;
+    if (role === 'host') {
+      var rec = hostConns.get(msg.from + '|' + msg.partId);
+      if (!rec) return;
+      debugLog('host-got-ice', { c: String(msg.candidate.candidate || '').slice(0, 90), noted: !!rec.pc.remoteDescription });
+      if (!rec.pc.remoteDescription) { rec.pendingIce.push(msg.candidate); return; }
+      rec.pc.addIceCandidate(msg.candidate).catch(function () {});
+    } else if (memberTransfer && msg.from === memberTransfer.hostId && msg.partId === memberTransfer.partId) {
+      debugLog('member-got-ice', { c: String(msg.candidate.candidate || '').slice(0, 90), noted: !!memberTransfer.pc.remoteDescription });
+      if (!memberTransfer.pc.remoteDescription) { memberTransfer.pendingIce.push(msg.candidate); return; }
+      memberTransfer.pc.addIceCandidate(msg.candidate).catch(function () {});
+    }
+  }
+  function waitBufferedLow(dc, maxBuf) {
+    return new Promise(function (resolve, reject) {
+      function check() {
+        if (!dc || dc.readyState !== 'open') { reject(new Error('channel closed')); return; }
+        if (dc.bufferedAmount <= maxBuf) { resolve(); return; }
+        setTimeout(check, 20);
+      }
+      check();
+    });
+  }
+  function sendFileOverChannel(rec, part) {
+    var dc = rec.dc, file = part.file;
+    var ftype = part.fileType || file.type || guessVideoType(part.fileName);
+    var header = JSON.stringify({
+      meta: true, partId: part.id, label: part.label, name: part.fileName || 'video.mp4',
+      type: ftype, size: file.size, offset: round2(part.offset)
+    });
+    dc.send(header);
+    var sent = 0;
+    function step() {
+      if (rec.state !== 'sending' && rec.state !== 'connecting') return Promise.reject(new Error('cancelled'));
+      if (rec.dc.readyState !== 'open') return Promise.reject(new Error('channel closed'));
+      return waitBufferedLow(dc, MAXBUF).then(function () {
+        if (rec.dc.readyState !== 'open') throw new Error('channel closed');
+        return file.slice(sent, Math.min(file.size, sent + CHUNK)).arrayBuffer();
+      }).then(function (buf) {
+        dc.send(buf);
+        sent += buf.byteLength;
+        rec.sent = sent;
+        hostTransfers.set(rec.peerId, { partId: rec.partId, state: 'sending', sent: sent, size: file.size });
+        renderMembersThrottled();
+        if (sent < file.size) return step();
+        return null;
+      });
+    }
+    return step().then(function () {
+      return waitBufferedLow(dc, 64 * 1024);
+    }).then(function () {
+      if (rec.dc.readyState !== 'open') throw new Error('channel closed');
+      rec.dc.send(JSON.stringify({ done: true, partId: part.id, size: file.size }));
+      rec.state = 'done';
+      hostTransfers.set(rec.peerId, { partId: rec.partId, state: 'done', sent: sent, size: file.size });
+      debugLog('host-transfer-done', { peerId: rec.peerId, partId: part.id, bytes: sent });
+      renderMembers();
+      rec.timers.push(setTimeout(function () { closeHostConn(rec.key, true); }, 2500));
+    });
+  }
+
+  /* ════════════════════════════════════════════
+     WEBRTC P2P — MEMBER RECEIVER
+     ════════════════════════════════════════════ */
+  function cancelMemberTransfer() {
+    var rec = memberTransfer;
+    if (!rec) return;
+    memberTransfer = null;
+    if (rec.connectTimer) clearTimeout(rec.connectTimer);
+    if (rec.idleTimer) clearTimeout(rec.idleTimer);
+    try { if (rec.dc) rec.dc.close(); } catch (e) {}
+    try { rec.pc.close(); } catch (e2) {}
+    if (connected && rec.hostId && rec.partId) {
+      try { publish({ type: 'rtc-cancel', to: rec.hostId, partId: rec.partId }); } catch (e3) {}
+    }
+  }
+  function failMemberTransfer(rec, reason) {
+    if (!rec) return;
+    if (rec.state === 'done') return;
+    rec.state = 'failed';
+    if (rec.connectTimer) clearTimeout(rec.connectTimer);
+    if (rec.idleTimer) clearTimeout(rec.idleTimer);
+    if (memberTransfer === rec) memberTransfer = null;
+    try { if (rec.dc) rec.dc.close(); } catch (e) {}
+    try { rec.pc.close(); } catch (e2) {}
+    debugLog('member-transfer-fail', { reason: reason, label: rec.label });
+    memberLastFailed = rec.label + '|' + (manifest ? manifest.rev : 0);
+    if (reason !== 'switched') {
+      var msg = '영상 연결이 잘 안 됐어요.';
+      if (reason === 'nofile') msg = '방장이 이 파트 영상을 아직 안 올렸어요. 다른 파트를 고르거나 방장에게 말해 주세요.';
+      else msg = '영상 연결이 잘 안 됐어요. 같은 집 와이파이에서 가장 잘 돼요(다른 와이파이·이동통신이면 연결이 막힐 수 있어요). 방장 화면이 켜져 있는지 확인하고, 아래 버튼으로 다시 시도하거나 내 기기의 영상 파일을 직접 골라도 돼요.';
+      showErrBox(msg, { retry: reason !== 'nofile', file: true });
+    }
+    renderMemberPicker();
+    ensureStageVisible();
+    publishPresenceNow();
+    updateApplyChip(); updateSessionLine();
+  }
+  function startMemberRequest() {
+    if (role !== 'member' || !room || !connected) return;
+    var p = memberCurrentPart();
+    if (!p) return;
+    if (manifest && p.hasFile === false) {
+      showErrBox('방장이 이 파트 영상을 아직 안 올렸어요. 다른 파트를 고르거나 방장에게 말해 주세요.', { retry: false, file: true });
+      return;
+    }
+    var hid = (manifest && manifest.hostId) || hostId;
+    if (!hid) {
+      showProgress('방장님을 기다리는 중…', 0, null);
+      return;
+    }
+    if (memberTransfer && memberTransfer.label === selectedLabel && (memberTransfer.state === 'connecting' || memberTransfer.state === 'receiving')) return;
+    cancelMemberTransfer();
+    var pc;
+    try { pc = new RTCPeerConnection(RTC_CONFIG); }
+    catch (e) { failMemberTransferSimple('rtc'); return; }
+    var rec = {
+      pc: pc, dc: null, partId: p.id, label: selectedLabel, hostId: hid,
+      state: 'connecting', chunks: [], recv: 0, size: 0, type: '', meta: null,
+      pendingIce: [], connectTimer: 0, idleTimer: 0, connectStart: Date.now()
+    };
+    memberTransfer = rec;
+    showErrBoxHide(); hideErrBox();
+    pc.onicecandidate = function (ev) {
+      if (ev.candidate) {
+        debugLog('member-ice', { c: String(ev.candidate.candidate || '').slice(0, 90) });
+        publish({ type: 'rtc-ice', to: hid, partId: rec.partId, candidate: candJson(ev.candidate) });
+      }
+    };
+    pc.ondatachannel = function (ev) {
+      var dc = ev.channel;
+      rec.dc = dc;
+      dc.binaryType = 'arraybuffer';
+      dc.onmessage = function (m) { onDcMessage(rec, m.data); };
+      dc.onclose = function () { if (rec.state === 'connecting' || rec.state === 'receiving') failMemberTransfer(rec, 'closed'); };
+      dc.onerror = function () {};
+    };
+    pc.onconnectionstatechange = function () {
+      debugLog('member-pc', { state: pc.connectionState, ice: pc.iceConnectionState });
+      if (pc.connectionState === 'failed' && (rec.state === 'connecting' || rec.state === 'receiving')) failMemberTransfer(rec, 'failed');
+    };
+    rec.connectTimer = setTimeout(function () {
+      if (memberTransfer === rec && rec.state === 'connecting') failMemberTransfer(rec, 'timeout');
+    }, 12000);
+    rec.idleTimer = 0;
+    showProgress('방장에게 연결 중…', 0, rec);
+    publish({ type: 'rtc-request', to: hid, partId: rec.partId, partLabel: selectedLabel });
+    debugLog('rtc-request', { to: hid, partId: rec.partId, label: selectedLabel });
+  }
+  function failMemberTransferSimple(reason) {
+    showErrBox('이 브라우저에서는 영상 직접 전송(WebRTC)을 쓸 수 없어요. 아래 📁 버튼으로 내 기기의 영상을 직접 골라 주세요.', { retry: false, file: true });
+    debugLog('member-transfer-fail', { reason: reason });
+  }
+  function onRtcOffer(msg) {
+    if (msg.to && msg.to !== myId) return;
+    var rec = memberTransfer;
+    if (!rec) return;
+    if (msg.from !== rec.hostId || msg.partId !== rec.partId) return;
+    if (!msg.sdp) return;
+    rec.pc.setRemoteDescription(msg.sdp).then(function () {
+      flushIce(rec);
+      return rec.pc.createAnswer();
+    }).then(function (answer) {
+      return rec.pc.setLocalDescription(answer);
+    }).then(function () {
+      publish({ type: 'rtc-answer', to: msg.from, partId: rec.partId, sdp: toSdpJson(rec.pc.localDescription) });
+      debugLog('answer-sent', { label: rec.label });
+    }).catch(function () { failMemberTransfer(rec, 'sdp'); });
+  }
+  function onRtcCancel(msg) {
+    if (role !== 'host') return;
+    if (msg.to && msg.to !== myId) return;
+    var key = msg.from + '|' + msg.partId;
+    if (hostConns.has(key)) {
+      var cur = hostTransfers.get(msg.from);
+      if (cur && cur.partId === msg.partId && cur.state !== 'sending') hostTransfers.delete(msg.from);
+      closeHostConn(key, true);
+      renderMembers();
+    }
+  }
+  function onRtcError(msg) {
+    if (msg.to && msg.to !== myId) return;
+    var rec = memberTransfer;
+    if (!rec || msg.partId !== rec.partId) return;
+    failMemberTransfer(rec, msg.reason || 'error');
+  }
+  function isArrayBufferLike(d) {
+    if (!d) return false;
+    if (d instanceof ArrayBuffer) return true;
+    return Object.prototype.toString.call(d) === '[object ArrayBuffer]';
+  }
+  function resetIdleTimer(rec) {
+    if (rec.idleTimer) clearTimeout(rec.idleTimer);
+    rec.idleTimer = setTimeout(function () {
+      if (memberTransfer === rec && rec.state === 'receiving') failMemberTransfer(rec, 'stalled');
+    }, 15000);
+  }
+  function onDcMessage(rec, data) {
+    if (rec.state === 'done' || rec.state === 'failed') return;
+    if (typeof data === 'string') {
+      var m = null;
+      try { m = JSON.parse(data); } catch (e) { return; }
+      if (!m) return;
+      if (m.meta) {
+        rec.meta = m;
+        rec.size = Math.max(0, Number(m.size) || 0);
+        rec.type = m.type || guessVideoType(m.name);
+        rec.state = 'receiving';
+        rec.chunks = []; rec.recv = 0;
+        if (rec.connectTimer) { clearTimeout(rec.connectTimer); rec.connectTimer = 0; }
+        resetIdleTimer(rec);
+        debugLog('dc-meta', { name: m.name, size: rec.size, type: rec.type });
+        showProgress('영상 받는 중… 0%', 0, rec);
+      } else if (m.done) {
+        rec.state = 'done';
+        if (rec.idleTimer) { clearTimeout(rec.idleTimer); rec.idleTimer = 0; }
+        finishMemberVideo(rec);
+      }
+    } else if (isArrayBufferLike(data)) {
+      rec.chunks.push(data);
+      rec.recv += data.byteLength;
+      if (rec.state === 'connecting') { rec.state = 'receiving'; if (rec.connectTimer) { clearTimeout(rec.connectTimer); rec.connectTimer = 0; } }
+      resetIdleTimer(rec);
+      var pct = rec.size ? Math.min(100, Math.floor(rec.recv / rec.size * 100)) : 0;
+      showProgress('영상 받는 중… ' + pct + '% · ' + fmtBytes(rec.recv) + ' / ' + fmtBytes(rec.size), pct / 100, rec);
+    } else if (data && data.buffer && isArrayBufferLike(data.buffer)) {
+      var ab = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+      rec.chunks.push(ab);
+      rec.recv += ab.byteLength;
+      if (rec.state === 'connecting') { rec.state = 'receiving'; if (rec.connectTimer) { clearTimeout(rec.connectTimer); rec.connectTimer = 0; } }
+      resetIdleTimer(rec);
+      var pct2 = rec.size ? Math.min(100, Math.floor(rec.recv / rec.size * 100)) : 0;
+      showProgress('영상 받는 중… ' + pct2 + '% · ' + fmtBytes(rec.recv) + ' / ' + fmtBytes(rec.size), pct2 / 100, rec);
+    }
+  }
+  function finishMemberVideo(rec) {
+    if (memberTransfer === rec) memberTransfer = null;
+    var type = rec.type || 'video/mp4';
+    var blob;
+    try { blob = new Blob(rec.chunks, { type: type }); }
+    catch (e) { failMemberTransfer(rec, 'blob'); return; }
+    rec.chunks = [];
+    try { if (rec.dc) rec.dc.close(); } catch (e2) {}
+    try { rec.pc.close(); } catch (e3) {}
+    var url = URL.createObjectURL(blob);
+    debugLog('member-blob', { bytes: rec.recv, size: rec.size, type: type, label: rec.label });
+    attachMediaUrl(url, { owned: true, partId: selectedLabel, source: 'p2p', fileName: rec.meta && rec.meta.name ? rec.meta.name : (selectedLabel + '.mp4') });
+    hideProgress();
+    updateSaveButton();
+    updateApplyChip(); updateSessionLine(); updateOffsetUI();
+    renderMemberPicker();
+  }
+
+  /* ════════════════════════════════════════════
+     MEMBER PART SELECTION
+     ════════════════════════════════════════════ */
+  function saveMemberState() {
+    try {
+      memberState = { label: selectedLabel, overrides: memberOverrides };
+      localStorage.setItem(LS + 'member.' + (room || 'x'), JSON.stringify(memberState));
+    } catch (e) {}
+  }
+  function loadMemberState(roomCode) {
+    memberOverrides = {};
+    try {
+      var raw = localStorage.getItem(LS + 'member.' + roomCode);
+      if (!raw) return { label: '', overrides: {} };
+      var obj = JSON.parse(raw);
+      var ov = {};
+      if (obj && obj.overrides && typeof obj.overrides === 'object') {
+        for (var k in obj.overrides) if (Object.prototype.hasOwnProperty.call(obj.overrides, k) && isFinite(Number(obj.overrides[k]))) ov[k] = clampOff(obj.overrides[k]);
+      }
+      memberOverrides = ov;
+      return { label: obj && typeof obj.label === 'string' ? obj.label.slice(0, 20) : '', overrides: ov };
+    } catch (e) { return { label: '', overrides: {} }; }
+  }
+  function selectMemberLabel(label) {
+    if (role !== 'member') return;
+    label = String(label || '').slice(0, 20);
+    if (!label) return;
+    var changed = label !== selectedLabel;
+    selectedLabel = label;
+    pickerExpanded = false;
+    memberOverride = (memberOverrides[label] != null) ? clampOff(memberOverrides[label]) : null;
+    memberLastFailed = '';
+    saveMemberState();
+    if (changed || !media.ready || media.partId !== label) {
+      // 바꾸기 전에 놀고 있던 재생 상태는 정리
+      if (playingSynced || sched) { sessionRel = currentRel(); cancelScheduleLocal(); playingSynced = false; releaseWakeLock(); }
+      cancelMemberTransfer();
+      releaseMedia();
+      hideErrBox();
+      updateStageEmpty();
+    }
+    renderMemberPicker();
+    updateApplyChip(); updateOffsetUI(); updateSessionLine(); updateRemoteUI();
+    publishPresenceNow();
+    updateSaveButton();
+    ensureStageVisible();
+    maybeMemberSync(true);
+  }
+  function ensureStageVisible() {
+    try {
+      var r = stageCard.getBoundingClientRect();
+      if (r.top > window.innerHeight * 0.5 || r.bottom < 140) stageCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {}
+  }
+  function maybeMemberSync(force) {
+    if (role !== 'member' || !room || !connected) return;
+    if (!selectedLabel) return;
+    var p = memberCurrentPart();
+    if (!p) { renderMemberPicker(); return; }
+    if (media.ready) { updateApplyChip(); return; }
+    if (memberTransfer && (memberTransfer.state === 'connecting' || memberTransfer.state === 'receiving')) return;
+    if (manifest && p.hasFile === false) { updateStageEmpty(); return; }
+    var failKey = selectedLabel + '|' + (manifest ? manifest.rev : 0);
+    if (!force && memberLastFailed === failKey) return;
+    if (memberLastFailed) memberLastFailed = '';
+    hideErrBox();
+    startMemberRequest();
+  }
+  function setMemberOverride(value, opts) {
+    opts = opts || {};
+    var n = Number(value);
+    if (!isFinite(n)) return;
+    n = clampOff(n);
+    memberOverride = n;
+    if (selectedLabel) { memberOverrides[selectedLabel] = n; saveMemberState(); }
+    syncOffsetInputs(opts.src);
+    if (media.ready && !playingSynced && !sched && sessionRel <= 0.02) progSeek(clampTime(memberTargetOffset()));
+    updateOffsetUI(); updateApplyChip(); updateSessionLine();
+  }
+  function resetMemberOverride() {
+    memberOverride = null;
+    if (selectedLabel) { delete memberOverrides[selectedLabel]; saveMemberState(); }
+    syncOffsetInputs();
+    if (media.ready && !playingSynced && !sched && sessionRel <= 0.02) progSeek(clampTime(memberTargetOffset()));
+    updateOffsetUI(); updateApplyChip(); updateSessionLine();
+    toast('방장이 맞춘 시작점 ' + fmtOff(memberTargetOffset()) + '초로 되돌렸어요.');
+  }
+
+  /* ════════════════════════════════════════════
+     MQTT INBOUND: MANIFEST
+     ════════════════════════════════════════════ */
+  function onManifest(msg) {
+    if (role === 'host') return;
+    var parts = cleanParts(msg.parts);
+    if (!parts.length) return;
+    var m = {
+      hostId: String(msg.hostId || msg.from || ''),
+      parts: parts,
+      rate: sanitizeRate(msg.rate),
+      rev: Number(msg.rev) || 0
+    };
+    var prevHost = hostId;
+    manifest = m;
+    if (m.hostId) hostId = m.hostId;
+    debugLog('manifest', { hostId: m.hostId, rev: m.rev, parts: parts.map(function (p) { return p.label + ':' + p.offset + (p.hasFile ? 'F' : '-'); }) });
+    if (m.rate !== rate) applyRate(m.rate, true);
+    if (selectedLabel) {
+      var cur = memberCurrentPart();
+      if (prevHost === null && connected) memberLastFailed = '';
+      if (cur && cur.hasFile === false && !media.ready && !memberTransfer) {
+        updateStageEmpty();
+        updateApplyChip();
+      } else if (cur) {
+        if (media.ready && !playingSynced && !sched && sessionRel <= 0.02 && memberOverride == null) progSeek(clampTime(memberTargetOffset()));
+        maybeMemberSync();
+      }
+    }
+    renderMemberPicker();
+    updateApplyChip(); updateOffsetUI(); updateSessionLine(); updateRemoteUI();
+    renderMembers();
+  }
+
+  /* ════════════════════════════════════════════
+     RENDER
+     ════════════════════════════════════════════ */
+  function updateStatusPill() {
+    var pill = $('statusPill'), txt = $('statusText');
+    var cls = '', text = '';
+    if (!room) { cls = ''; text = '방에 들어가면 연결돼요'; }
+    else if (conn.state === 'connecting') { cls = 'warn'; text = '연결 중…'; }
+    else if (conn.state === 'reconnecting') { cls = 'warn'; text = '연결 다시 시도 중…'; }
+    else if (!connected) { cls = 'bad'; text = (conn.state === 'failed' ? '연결 실패 · 다시 시도할게요' : '연결이 끊겼어요 · 다시 시도 중…'); }
+    else {
+      var n = peers.size + 1;
+      var s = '연결됨 · ' + n + '명';
+      if (n === 1) s += ' · 가족을 기다리는 중';
+      else if (refId === myId) s += ' · 내가 시계 기준';
+      else if (clockErrMs != null) s += ' · 오차 ±' + clockErrMs + 'ms';
+      else s += ' · 시계 맞추는 중…';
+      cls = 'ok'; text = s;
+    }
+    pill.className = 'pill' + (cls ? ' ' + cls : '');
+    txt.textContent = text;
+  }
+  function renderRoomCard() {
+    roomBody.hidden = !!roomCardCollapsed;
+    btnRoomToggle.textContent = roomCardCollapsed ? '⚙ 바꾸기' : '접기';
+    btnRoomToggle.setAttribute('aria-expanded', roomCardCollapsed ? 'false' : 'true');
+    tabMember.classList.toggle('on', role === 'member');
+    tabHost.classList.toggle('on', role === 'host');
+    tabMember.setAttribute('aria-selected', role === 'member' ? 'true' : 'false');
+    tabHost.setAttribute('aria-selected', role === 'host' ? 'true' : 'false');
+    if (room) {
+      var rl = role === 'host' ? '👑 방장' : '🎵 가족';
+      roomSummary.innerHTML = '';
+      roomSummary.appendChild(document.createTextNode('방 '));
+      var b = document.createElement('b'); b.textContent = room; roomSummary.appendChild(b);
+      roomSummary.appendChild(document.createTextNode(' · ' + rl));
+      btnCopyInvite.hidden = false;
+    } else {
+      roomSummary.textContent = '아직 안 들어갔어요';
+      btnCopyInvite.hidden = true;
+      inviteBox.hidden = true;
+    }
+  }
+  function selfChipInfo() {
+    var part = role === 'host' ? hostViewLabel() : memberSelfPart();
+    var ready = role === 'host' ? hostSelfReady() : memberSelfReady();
+    return { id: myId, me: true, role: role, part: part, ready: ready, state: syncStateName(), transfer: null };
+  }
+  function chipStatusText(item) {
+    var t = item.transfer;
+    if (t && t.state === 'sending') {
+      var pct = t.size ? Math.min(100, Math.floor((t.sent || 0) / t.size * 100)) : 0;
+      return '영상 전송 중 ' + pct + '%';
+    }
+    if (item.ready) return '준비 완료 ✅';
+    if (t && t.state === 'connecting') return '연결 중…';
+    if (t && t.state === 'done') return '전송 끝 · 여는 중…';
+    if (t && t.state === 'failed') return '전송 실패 · 다시 시도 필요';
+    return '대기 중';
+  }
+  function renderMembers() {
+    var items = [selfChipInfo()];
+    var others = [];
+    peers.forEach(function (p) {
+      others.push({
+        id: p.id, me: false, role: p.role, part: p.part, ready: p.ready, state: p.state,
+        order: p.order, transfer: role === 'host' ? (hostTransfers.get(p.id) || null) : null
+      });
+    });
+    others.sort(function (a, b) { return a.order - b.order; });
+    // 방장을 먼저
+    others.sort(function (a, b) { return (a.role === 'host' ? 0 : 1) - (b.role === 'host' ? 0 : 1); });
+    items = items.concat(others);
+    if (role === 'host') {
+      // 방장(나) 뒤에 가족들을 order 순으로
+      var me = items.shift();
+      items = [me].concat(others);
+    }
+    memberChips.innerHTML = '';
+    items.forEach(function (it) {
+      var chip = el('span', 'mchip' + (it.me ? ' me' : ''));
+      chip.appendChild(el('i', 'dot'));
+      var label = (it.role === 'host' ? '👑 ' : '') + (it.part || (it.role === 'host' ? '방장' : '파트 미선택')) + (it.me ? '(나)' : '');
+      chip.appendChild(el('span', 'ml', label));
+      chip.appendChild(el('span', 'st', ' · ' + chipStatusText(it)));
+      memberChips.appendChild(chip);
+    });
+    // 방장 오프라인 안내 (가족 화면)
+    var offline = false;
+    if (role === 'member' && manifest && hostId && hostId !== myId && !peers.has(hostId)) offline = true;
+    if (role === 'member' && manifest && hostId === myId) offline = false;
+    hostOfflineNote.hidden = !offline;
+  }
+  var memberRenderTimer = 0;
+  function renderMembersThrottled() {
+    if (memberRenderTimer) return;
+    memberRenderTimer = setTimeout(function () { memberRenderTimer = 0; renderMembers(); }, 180);
+  }
+  function renderHostViewBar() {
+    hostViewBtns.innerHTML = '';
+    hostParts.forEach(function (p) {
+      var b = el('button', 'vbtn' + (p.id === hostViewPartId ? ' on' : ''), '👁 ' + p.label);
+      b.type = 'button';
+      b.setAttribute('data-id', p.id);
+      if (p.id === hostViewPartId) b.setAttribute('aria-current', 'true');
+      hostViewBtns.appendChild(b);
+    });
+  }
+  function renderHostPanel() {
+    if (role !== 'host') return;
+    renderHostViewBar();
+    partList.innerHTML = '';
+    hostParts.forEach(function (p, i) {
+      var item = el('div', 'part-item' + (p.id === hostViewPartId ? ' active' : ''));
+      item.setAttribute('data-id', p.id);
+      // row 1: 보기 · 이름 · 시작점
+      var r1 = el('div', 'pi-row');
+      var vbtn = el('button', 'btn sm ' + (p.id === hostViewPartId ? 'primary' : 'ghost') + ' pi-view', p.id === hostViewPartId ? '👁 보는 중' : '👁 보기');
+      vbtn.type = 'button'; vbtn.setAttribute('data-id', p.id);
+      vbtn.setAttribute('aria-label', p.label + ' 영상 크게 보기');
+      r1.appendChild(el('span', 'pi-num', String(i + 1)));
+      var lab = document.createElement('input');
+      lab.type = 'text'; lab.className = 'pi-label'; lab.value = p.label; lab.maxLength = 10;
+      lab.setAttribute('aria-label', (i + 1) + '번 파트 이름');
+      lab.setAttribute('data-id', p.id);
+      r1.appendChild(lab);
+      r1.appendChild(vbtn);
+      var ow = el('span', 'pi-off-wrap');
+      var oi = document.createElement('input');
+      oi.type = 'number'; oi.className = 'pi-off-in'; oi.step = '0.1'; oi.min = '0'; oi.inputMode = 'decimal';
+      oi.value = String(round2(p.offset));
+      oi.setAttribute('data-id', p.id);
+      oi.setAttribute('aria-label', p.label + ' 시작점(초)');
+      ow.appendChild(document.createTextNode('시작점'));
+      ow.appendChild(oi);
+      ow.appendChild(document.createTextNode('초'));
+      r1.appendChild(ow);
+      item.appendChild(r1);
+      // row 2: 파일 상태 · 올리기 · 빼기
+      var r2 = el('div', 'pi-row');
+      var fst = el('span', 'pi-file' + (p.file ? ' has' : ''), p.file ? ('🎬 ' + p.fileName + ' · ' + fmtBytes(p.fileSize)) : '영상 없음 — 아직 안 올렸어요');
+      r2.appendChild(fst);
+      var pick = el('button', 'btn sm ' + (p.file ? 'ghost' : 'primary') + ' pi-pick', p.file ? '📁 바꾸기' : '📁 영상');
+      pick.type = 'button'; pick.setAttribute('data-id', p.id);
+      pick.setAttribute('aria-label', p.label + ' 영상 고르기');
+      r2.appendChild(pick);
+      var rm = el('button', 'btn sm ghost pi-remove', '✕');
+      rm.type = 'button'; rm.setAttribute('data-id', p.id);
+      rm.setAttribute('aria-label', p.label + ' 파트 빼기');
+      if (hostParts.length <= 1) rm.disabled = true;
+      r2.appendChild(rm);
+      item.appendChild(r2);
+      partList.appendChild(item);
+    });
+    syncOffsetInputs();
+    updateAutoSyncButton();
+  }
+  function renderMemberPicker() {
+    if (role !== 'member') return;
+    var list = memberPartList();
+    var compact = !!(selectedLabel && !pickerExpanded && room);
+    pickerBody.hidden = compact;
+    btnChangePart.hidden = !compact;
+    memberPartNow.hidden = !compact;
+    if (compact) {
+      memberPartNow.textContent = selectedLabel + ' · 시작점 ' + fmtOff(memberTargetOffset()) + '초';
+      return;
+    }
+    partPickGrid.innerHTML = '';
+    if (!list.length) {
+      partPickGrid.hidden = true;
+      pickWait.hidden = false;
+      pickWait.textContent = room
+        ? '⏳ 방장님을 기다리는 중이에요. 방 코드 “' + room + '”가 맞는지, 방장 화면이 켜져 있는지 확인해 주세요.'
+        : '방 코드를 넣고 방에 들어오면 파트가 여기에 나타나요.';
+      return;
+    }
+    partPickGrid.hidden = false;
+    pickWait.hidden = true;
+    list.forEach(function (p) {
+      var selected = p.label === selectedLabel;
+      var has = p.hasFile !== false;
+      var b = el('button', 'pick-btn' + (selected ? ' sel' : '') + (has ? ' has' : ''));
+      b.type = 'button';
+      b.setAttribute('data-label', p.label);
+      if (!has) b.disabled = true;
+      var pl = el('span', 'pl', p.label);
+      b.appendChild(pl);
+      var badgeText;
+      if (selected && media.ready && media.partId === p.label) badgeText = '✓ 선택됨 · ' + fmtOff(memberTargetOffset()) + '초';
+      else if (selected && memberTransfer && memberTransfer.label === p.label) badgeText = '영상 받는 중…';
+      else if (!has) badgeText = '영상 없음';
+      else badgeText = '시작점 ' + fmtOff(p.offset) + '초';
+      b.appendChild(el('span', 'pb', badgeText));
+      partPickGrid.appendChild(b);
+    });
+    pickerNote.textContent = manifest
+      ? '방장이 올려 둔 파트를 누르면 그 영상이 방장 기기에서 내 기기로 바로 와요. 시작점은 방장이 맞춘 값이 자동으로 들어가요.'
+      : '방장님이 방을 세팅하는 중이에요. 파트가 나타나면 내 파트를 눌러 주세요.';
+  }
+  function updateAutoSyncButton() {
+    if (!btnAutoSync) return;
+    if (autoSyncBusy) { btnAutoSync.disabled = true; return; }
+    btnAutoSync.disabled = false;
+    var n = 0;
+    hostParts.forEach(function (p) { if (p.file) n++; });
+    btnAutoSync.classList.toggle('is-off', n < 2);
+    btnAutoSync.title = n < 2 ? '영상을 2개 이상 올리면 소리로 시작점을 자동으로 맞춰요.' : '영상들의 소리를 분석해 시작점을 자동으로 맞춰요.';
+  }
+  function updateApplyChip() {
+    var text = '', ok = false;
+    if (role === 'host') {
+      var p = hostViewPart();
+      text = '🎬 “' + (p ? p.label : '파트') + '” 미리보기 · 시작점 ' + fmtOff(p ? p.offset : 0) + '초 · 속도 ' + fmtRate(rate);
+      ok = !!(p && p.file);
+    } else {
+      var cur = memberCurrentPart();
+      var off = memberTargetOffset();
+      if (!selectedLabel) {
+        text = '👑 방장님이 세팅한 시작점이 자동으로 적용돼요';
+      } else if (memberOverride != null) {
+        text = '🔧 내가 조정한 시작점: ' + fmtOff(off) + '초 (방장 설정 ' + fmtOff(cur ? cur.offset : off) + '초)';
+        ok = !!media.ready;
+      } else if (media.ready) {
+        text = '👑 방장이 맞춘 시작점: ' + fmtOff(off) + '초 자동 적용됨 ✅';
+        ok = true;
+      } else {
+        text = '👑 방장 세팅 · 시작점 ' + fmtOff(off) + '초 · 영상이 오면 바로 적용돼요';
+      }
+    }
+    applyChip.textContent = text;
+    applyChip.classList.toggle('ok', ok);
+  }
+  function updateRemoteUI() {
+    Array.prototype.forEach.call(document.querySelectorAll('.spd'), function (b) {
+      var r = sanitizeRate(b.getAttribute('data-rate'));
+      b.classList.toggle('on', Math.abs(r - rate) < 0.001);
+      b.setAttribute('aria-pressed', Math.abs(r - rate) < 0.001 ? 'true' : 'false');
+    });
+    btnMute.textContent = muted ? '🔇 음소거' : '🔊 소리 켜짐';
+    btnMute.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    btnCountSound.textContent = countSoundOn ? '🔔 소리 카운트 켜짐' : '🔔 소리 카운트';
+    btnCountSound.setAttribute('aria-pressed', countSoundOn ? 'true' : 'false');
+    btnZoom.textContent = document.body.classList.contains('zoomed') ? '✕ 크게 보기 닫기' : '⛶ 크게 보기';
+    var zoomed = document.body.classList.contains('zoomed');
+    zoomBar.hidden = !zoomed;
+    updateSessionLine();
+  }
+  function updateSessionLine() {
+    var el2 = sessionLine;
+    if (!room) { el2.textContent = '방에 들어가면 가족과 같이 시작할 수 있어요'; return; }
+    if (sched && !sched.fired) { el2.textContent = '⏳ 카운트다운 중… 곧 출발!'; return; }
+    if (playingSynced) { el2.textContent = '▶ 재생 중 · ' + fmtTime(currentRel()) + ' 지점 (' + fmtRate(rate) + ')'; return; }
+    if (media.ready) {
+      el2.textContent = '⏸ 대기 중 · ' + fmtOff(currentOffset()) + '초 지점부터' + (sessionRel > 0.05 ? ' (이어서 ' + fmtTime(sessionRel) + ')' : '');
+    } else if (role === 'member') {
+      el2.textContent = selectedLabel ? '⏸ 대기 중 · “' + selectedLabel + '” 영상을 준비하고 있어요' : '⏸ 대기 중 · 위에서 내 파트를 골라 주세요';
+    } else {
+      el2.textContent = '⏸ 대기 중 · 방장 설정에서 영상을 올려 주세요';
+    }
+  }
+  function syncOffsetInputs(skipEl) {
+    if (role === 'host') {
+      hostParts.forEach(function (p) {
+        var q = document.querySelector('#partList .pi-off-in[data-id="' + p.id + '"]');
+        var want = String(round2(p.offset));
+        if (q && q !== skipEl && q !== document.activeElement && q.value !== want) q.value = want;
+      });
+      var vp = hostViewPart();
+      if (hostOffsetInput && hostOffsetInput !== skipEl && hostOffsetInput !== document.activeElement && vp) {
+        var want2 = String(round2(vp.offset));
+        if (hostOffsetInput.value !== want2) hostOffsetInput.value = want2;
+      }
+    } else {
+      if (memberOffsetInput && memberOffsetInput !== skipEl && memberOffsetInput !== document.activeElement) {
+        var want3 = String(round2(memberTargetOffset()));
+        if (memberOffsetInput.value !== want3) memberOffsetInput.value = want3;
+      }
+    }
+  }
+  function updateOffsetUI() {
+    if (role === 'host') {
+      var p = hostViewPart();
+      hostOffsetTitle.textContent = '🎯 “' + (p ? p.label : '파트') + '” 시작점';
+      hostOffsetHint.textContent = (p && p.file)
+        ? '영상에서 첫 박자·첫 소절이 나오는 초를 맞춰 주세요. 바꾸면 가족 화면에도 바로 적용돼요.'
+        : '이 파트에는 아직 영상이 없어요. 📁 영상을 올리면 바로 맞춰 볼 수 있어요(시작점은 지금 정해도 저장돼요).';
+      btnUseCurrent.disabled = !(media.ready && p && media.partId === p.id && media.source === 'host');
+    } else {
+      var cur = memberCurrentPart();
+      var off = memberTargetOffset();
+      if (cur) {
+        memberOffsetNote.textContent = '방장이 맞춘 시작점은 ' + fmtOff(cur.offset) + '초예요.' + (memberOverride != null ? ' 지금은 내가 ' + fmtOff(off) + '초로 조정했어요.' : ' 이 값이 자동으로 들어가요.');
+      } else if (selectedLabel) {
+        memberOffsetNote.textContent = '방장 세팅을 기다리는 중이에요. 지금은 ' + fmtOff(off) + '초로 맞춰져 있어요.';
+      } else {
+        memberOffsetNote.textContent = '파트를 고르면 방장이 맞춘 시작점이 자동으로 들어가요.';
+      }
+      btnMemberUseCurrent.disabled = !media.ready;
+      btnMemberResetOffset.disabled = memberOverride == null;
+    }
+    syncOffsetInputs();
+  }
+  function renderAll() {
+    document.body.classList.toggle('role-host', role === 'host');
+    document.body.classList.toggle('role-member', role === 'member');
+    renderRoomCard();
+    renderMembers();
+    renderMemberPicker();
+    if (role === 'host') renderHostPanel();
+    updateApplyChip();
+    updateRemoteUI();
+    updateOffsetUI();
+    updateStatusPill();
+    updateSaveButton();
+    updateStageEmpty();
+  }
+
+  /* ════════════════════════════════════════════
+     ROOM JOIN / LEAVE / ROLE
+     ════════════════════════════════════════════ */
+  function leaveRoom() {
+    try { if (connected && topic) publish({ type: 'bye', role: role }); } catch (e) {}
+    conn.gen += 1;
+    teardownClient();
+    connected = false;
+    conn.state = 'idle'; conn.url = null;
+    topic = null;
+    closeAllHostConns();
+    cancelMemberTransfer();
+    peers.clear();
+    hostId = null;
+    manifest = null;
+    hostPresenceOffsets = null;
+    hostTransfers.clear();
+    clockSamples = []; clockOffset = 0; clockErrMs = null; refId = null;
+    cancelScheduleLocal();
+    playingSynced = false;
+    sessionRel = 0;
+    memberLastFailed = '';
+    room = null;
+  }
+  function updateUrlForMember() {
+    try {
+      var p = new URLSearchParams();
+      if (room) p.set('room', room);
+      if (testBrokerParam) p.set('broker', testBrokerParam);
+      var qs = p.toString();
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
+    } catch (e) {}
+  }
+  function updateUrlForHost() {
+    try {
+      if (!params.get('host')) return;
+      var p = new URLSearchParams();
+      if (room) p.set('room', room);
+      p.set('host', '1');
+      if (testBrokerParam) p.set('broker', testBrokerParam);
+      history.replaceState(null, '', location.pathname + '?' + p.toString());
+    } catch (e) {}
+  }
+  function joinRoom(code) {
+    code = String(code == null ? roomInput.value : code).trim().replace(/\D/g, '');
+    if (!/^\d{4}$/.test(code)) {
+      toast('방 코드는 숫자 4자리예요 (예: 4821)');
+      roomCardCollapsed = false;
+      renderRoomCard();
+      try { roomInput.focus(); } catch (e) {}
+      return false;
+    }
+    leaveRoom();
+    room = code;
+    topic = TOPIC_PREFIX + room;
+    roomCardCollapsed = true;
+    roomInput.value = room;
+    if (role === 'host') {
+      hostId = myId;
+      if (hostParts.every(function (p) { return !p.file; })) loadHostConfig(room);
+      if (urlPresets) applyHostPresets(urlPresets);
+      if (!hostPartById(hostViewPartId)) hostViewPartId = hostParts[0].id;
+      updateUrlForHost();
+      if (hostViewPart() && hostViewPart().url) attachHostPreview(); else releaseMedia();
+    } else {
+      hostId = null; manifest = null; hostPresenceOffsets = null;
+      memberState = loadMemberState(room);
+      memberOverrides = memberState.overrides || {};
+      selectedLabel = memberState.label || urlPartParam || '';
+      memberOverride = (selectedLabel && memberOverrides[selectedLabel] != null) ? clampOff(memberOverrides[selectedLabel]) : null;
+      memberLastFailed = '';
+      updateUrlForMember();
+    }
+    debugLog('join', { room: room, role: role });
+    renderAll();
+    connectBroker();
+    return true;
+  }
+  function leaveByUser() {
+    leaveRoom();
+    roomCardCollapsed = false;
+    renderAll();
+    toast('방에서 나왔어요.');
+  }
+  function setRole(r) {
+    if (r !== 'host' && r !== 'member') return;
+    if (role === r) return;
+    var curRoom = room || (/^\d{4}$/.test(roomInput.value.trim()) ? roomInput.value.trim() : '');
+    leaveRoom();
+    role = r;
+    if (r === 'host') {
+      hostId = myId;
+      releaseMedia();
+      sessionRel = 0; playingSynced = false;
+    } else {
+      releaseMedia();
+      selectedLabel = ''; memberOverride = null;
+    }
+    renderAll();
+    if (curRoom && curRoom.length === 4) joinRoom(curRoom);
+  }
+
+  /* ════════════════════════════════════════════
+     UI HELPERS: progress / errors
+     ════════════════════════════════════════════ */
+  function showProgress(text, frac, rec) {
+    progressBox.hidden = false;
+    progressText.textContent = text;
+    progressFill.style.width = Math.max(0, Math.min(100, Math.round((frac || 0) * 100))) + '%';
+  }
+  function hideProgress() { progressBox.hidden = true; progressFill.style.width = '0%'; }
+  function showErrBox(text, opts) {
+    opts = opts || {};
+    errText.textContent = text;
+    errRetry.hidden = !opts.retry;
+    errFile.hidden = !opts.file;
+    errBox.hidden = false;
+    hideProgress();
+  }
+  function hideErrBox() { errBox.hidden = true; }
+  function showErrBoxHide() { errBox.hidden = true; }
+  function showTapToPlay() { tapToPlay.hidden = false; }
+  function hideTapToPlay() { tapToPlay.hidden = true; }
+  function resumeFromTap() {
+    hideTapToPlay();
+    if (!media.ready) return;
+    ensureAudio();
+    if (sched && sched.fired) {
+      var exp = clampTime(sched.offsetAtStart + sched.relPos + Math.max(0, Date.now() - sched.startAtLocal) / 1000 * sched.rate);
+      progSeek(exp);
+      try { video.playbackRate = sched.rate; } catch (e) {}
+    }
+    internalPlayUntil = Date.now() + 800;
+    var p;
+    try { p = video.play(); } catch (e2) { p = Promise.reject(e2); }
+    Promise.resolve(p).then(function () {
+      if (sched && sched.fired) { playingSynced = true; requestWakeLock(); }
+      publishPresenceNow(); updateRemoteUI(); updateSessionLine(); updateApplyChip(); renderMembers();
+    }).catch(function () { showTapToPlay(); });
+  }
+
+  /* ════════════════════════════════════════════
+     COPY INVITE LINK
+     ════════════════════════════════════════════ */
+  function buildInviteUrl() {
+    if (!room) return '';
+    var base = location.origin + location.pathname;
+    var parts = [];
+    hostParts.forEach(function (p) { parts.push(encodeURIComponent(p.label) + ':' + fmtOff(p.offset)); });
+    var q = '?room=' + encodeURIComponent(room);
+    if (parts.length) q += '&o=' + parts.join(',');
+    return base + q;
+  }
+  function copyInvite() {
+    if (!room) { toast('먼저 방에 들어가 주세요.'); return; }
+    var url = buildInviteUrl();
+    inviteLinkInput.value = url;
+    inviteBox.hidden = false;
+    function fallbackCopy() {
+      try {
+        inviteLinkInput.focus();
+        inviteLinkInput.select();
+        inviteLinkInput.setSelectionRange(0, url.length);
+        var ok = document.execCommand && document.execCommand('copy');
+        if (ok) { toast('초대 링크를 복사했어요! 카톡에 붙여넣어 보내 주세요.'); }
+        else { toast('링크를 길게 눌러 복사해 주세요. 아래 칸에 링크가 있어요.'); }
+      } catch (e) { toast('링크를 길게 눌러 복사해 주세요. 아래 칸에 링크가 있어요.'); }
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () {
+          toast('초대 링크를 복사했어요! 카톡에 붙여넣어 보내 주세요.');
+        }).catch(fallbackCopy);
+      } else fallbackCopy();
+    } catch (e2) { fallbackCopy(); }
+  }
+
+  /* ════════════════════════════════════════════
+     AUTO SYNC (host) — 8kHz log-RMS onset envelope
+     ════════════════════════════════════════════ */
+  var SYNC_HOP = 0.01;
+  var SYNC_MAX_LAG = 45;
+  var SYNC_MIN_OVERLAP = 12;
+
+  function nextFrame() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }
+  function readFileArrayBuffer(file) {
+    if (file && typeof file.arrayBuffer === 'function') return file.arrayBuffer();
+    return new Promise(function (resolve, reject) {
+      try {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(fr.result); };
+        fr.onerror = function () { reject(fr.error || new Error('read')); };
+        fr.readAsArrayBuffer(file);
+      } catch (e) { reject(e); }
+    });
+  }
+  function makeDecodeContext() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { return new AC({ sampleRate: 8000 }); } catch (e) {}
+    try { return new AC(); } catch (e2) { return null; }
+  }
+  function decodeAudioBuffer(ctx, arrayBuffer) {
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      function ok(b) { if (!done) { done = true; resolve(b); } }
+      function fail(e) { if (!done) { done = true; reject(e || new Error('decode')); } }
+      var p;
+      try { p = ctx.decodeAudioData(arrayBuffer, ok, fail); } catch (e) { fail(e); return; }
+      if (p && typeof p.then === 'function') p.then(ok, fail);
+    });
+  }
+  function buildEnvelopeFromBuffer(buf) {
+    var sr = buf.sampleRate;
+    var hop = Math.max(1, Math.round(sr * SYNC_HOP));
+    var n = Math.floor(buf.length / hop);
+    var env = new Float32Array(n);
+    var ch0 = buf.getChannelData(0);
+    var ch1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
+    var prev = -12, peak = 0;
+    for (var i = 0; i < n; i++) {
+      var sum = 0, base = i * hop;
+      if (ch1) {
+        for (var j = 0; j < hop; j++) { var x = (ch0[base + j] + ch1[base + j]) * 0.5; sum += x * x; }
+      } else {
+        for (var j2 = 0; j2 < hop; j2++) { var y = ch0[base + j2]; sum += y * y; }
+      }
+      var pow = sum / hop;
+      if (pow > peak) peak = pow;
+      var lp = Math.log(pow + 1e-7);
+      var d = lp - prev;
+      if (d < 0) d = 0;
+      env[i] = d;
+      prev = lp;
+    }
+    return { env: env, hopSec: hop / sr, peakPow: peak };
+  }
+  function smoothEnvelope(env) {
+    var n = env.length;
+    var out = new Float32Array(n);
+    if (!n) return out;
+    out[0] = env[0]; out[n - 1] = env[n - 1];
+    for (var i = 1; i < n - 1; i++) out[i] = (env[i - 1] + 2 * env[i] + env[i + 1]) * 0.25;
+    return out;
+  }
+  function nextPow2(n) { var p = 1; while (p < n) p <<= 1; return p; }
+  function fft(re, im, inverse) {
+    var n = re.length;
+    for (var i = 1, j = 0; i < n; i++) {
+      var bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        var tr = re[i]; re[i] = re[j]; re[j] = tr;
+        var ti = im[i]; im[i] = im[j]; im[j] = ti;
+      }
+    }
+    for (var len = 2; len <= n; len <<= 1) {
+      var half = len >> 1;
+      var ang = (inverse ? -2 : 2) * Math.PI / len;
+      for (var start = 0; start < n; start += len) {
+        for (var k = 0; k < half; k++) {
+          var a = ang * k;
+          var wr = Math.cos(a), wi = Math.sin(a);
+          var i1 = start + k, i2 = i1 + half;
+          var vr = re[i2] * wr - im[i2] * wi;
+          var vi = re[i2] * wi + im[i2] * wr;
+          re[i2] = re[i1] - vr; im[i2] = im[i1] - vi;
+          re[i1] += vr; im[i1] += vi;
+        }
+      }
+    }
+    if (inverse) { for (var q = 0; q < n; q++) { re[q] /= n; im[q] /= n; } }
+  }
+  function lagCorrelationNcc(a, b, hopSec, maxLagSec, minOverlapSec) {
+    hopSec = hopSec || SYNC_HOP;
+    var maxLagSecV = (maxLagSec == null) ? SYNC_MAX_LAG : maxLagSec;
+    var minOverlapSecV = (minOverlapSec == null) ? SYNC_MIN_OVERLAP : minOverlapSec;
+    var nA = a.length, nB = b.length;
+    if (nA < 20 || nB < 20) return null;
+    var minOv = Math.min(Math.round(minOverlapSecV / hopSec), Math.floor(Math.min(nA, nB) * 0.5));
+    if (minOv < 1) return null;
+    var maxLagBins = Math.min(Math.round(maxLagSecV / hopSec), Math.max(nA, nB) - minOv);
+    if (maxLagBins < 0) return null;
+    var N = nextPow2(nA + nB - 1);
+    var reA = new Float64Array(N), imA = new Float64Array(N);
+    var reB = new Float64Array(N), imB = new Float64Array(N);
+    for (var i = 0; i < nA; i++) reA[nA - 1 - i] = a[i];
+    for (var j = 0; j < nB; j++) reB[j] = b[j];
+    fft(reA, imA, false);
+    fft(reB, imB, false);
+    for (var k = 0; k < N; k++) {
+      var xr = reA[k] * reB[k] - imA[k] * imB[k];
+      var xi = reA[k] * imB[k] + imA[k] * reB[k];
+      reA[k] = xr; imA[k] = xi;
+    }
+    fft(reA, imA, true);
+    reB = null; imB = null;
+    var PA = new Float64Array(nA + 1), PA2 = new Float64Array(nA + 1);
+    for (i = 0; i < nA; i++) { PA[i + 1] = PA[i] + a[i]; PA2[i + 1] = PA2[i] + a[i] * a[i]; }
+    var PB = new Float64Array(nB + 1), PB2 = new Float64Array(nB + 1);
+    for (j = 0; j < nB; j++) { PB[j + 1] = PB[j] + b[j]; PB2[j + 1] = PB2[j] + b[j] * b[j]; }
+    var span = 2 * maxLagBins + 1;
+    var nccArr = new Float64Array(span);
+    for (i = 0; i < span; i++) nccArr[i] = NaN;
+    var maxLen = Math.max(nA, nB);
+    var bestD = -1, bestNcc = 0, bestScore = -Infinity, any = false;
+    for (var d = -maxLagBins; d <= maxLagBins; d++) {
+      var lo = Math.max(0, -d), hi = Math.min(nA, nB - d);
+      var m = hi - lo;
+      if (m < minOv) continue;
+      var idx = nA - 1 + d;
+      if (idx < 0 || idx >= nA + nB - 1) continue;
+      var sAB = reA[idx];
+      var sA = PA[hi] - PA[lo], sB = PB[hi + d] - PB[lo + d];
+      var sA2 = PA2[hi] - PA2[lo], sB2 = PB2[hi + d] - PB2[lo + d];
+      var cov = sAB - sA * sB / m;
+      var va = sA2 - sA * sA / m, vb = sB2 - sB * sB / m;
+      if (va <= 1e-9 || vb <= 1e-9) continue;
+      var ncc = cov / Math.sqrt(va * vb);
+      var score = ncc * Math.sqrt(m / maxLen);
+      nccArr[d + maxLagBins] = ncc;
+      any = true;
+      if (score > bestScore) { bestScore = score; bestD = d; bestNcc = ncc; }
+    }
+    if (!any) return null;
+    var bi = bestD + maxLagBins;
+    var sub = 0;
+    if (bi > 0 && bi < span - 1 && isFinite(nccArr[bi - 1]) && isFinite(nccArr[bi + 1])) {
+      var den = nccArr[bi - 1] - 2 * nccArr[bi] + nccArr[bi + 1];
+      if (den < -1e-9) sub = Math.max(-0.5, Math.min(0.5, 0.5 * (nccArr[bi - 1] - nccArr[bi + 1]) / den));
+    }
+    var mad = Math.round(1.5 / hopSec);
+    var cnt = 0, sum = 0, sum2 = 0;
+    for (d = -maxLagBins; d <= maxLagBins; d++) {
+      if (Math.abs(d - bestD) <= mad) continue;
+      var v = nccArr[d + maxLagBins];
+      if (!isFinite(v)) continue;
+      cnt++; sum += v; sum2 += v * v;
+    }
+    var bgMean = cnt ? sum / cnt : 0;
+    var bgVar = cnt ? Math.max(0, sum2 / cnt - bgMean * bgMean) : 0;
+    var bgStd = Math.sqrt(bgVar);
+    var z = bgStd > 1e-6 ? (bestNcc - bgMean) / bgStd : 0;
+    return { valid: true, lagBins: bestD, lagSec: (bestD + sub) * hopSec, ncc: bestNcc, score: bestScore, z: z, bgStd: bgStd };
+  }
+  function computeSyncPlan(envs) {
+    if (!envs || envs.length < 2) return { ok: false, reason: 'short' };
+    var hopSec = envs[0].hopSec || SYNC_HOP;
+    var refEnv = smoothEnvelope(envs[0].env);
+    var deltas = [0];
+    var pairs = [];
+    for (var i = 1; i < envs.length; i++) {
+      var r = lagCorrelationNcc(refEnv, smoothEnvelope(envs[i].env), hopSec);
+      if (!r || !r.valid) return { ok: false, reason: 'nocorr', failedAt: i };
+      deltas.push(r.lagSec);
+      pairs.push(r);
+    }
+    var minD = deltas[0];
+    for (i = 1; i < deltas.length; i++) if (deltas[i] < minD) minD = deltas[i];
+    var offsets = deltas.map(function (d) { return Math.round(Math.max(0, d - minD) * 100) / 100; });
+    var minNcc = Infinity;
+    pairs.forEach(function (p) { if (p.ncc < minNcc) minNcc = p.ncc; });
+    var level = minNcc >= 0.45 ? 'high' : (minNcc >= 0.25 ? 'mid' : 'low');
+    return { ok: true, offsets: offsets, deltas: deltas, pairs: pairs, level: level, minNcc: minNcc };
+  }
+  function confLabel(level) { return level === 'high' ? '신뢰도 높음' : (level === 'mid' ? '신뢰도 보통' : '신뢰도 낮음'); }
+  function setSyncInfo(text, warn) {
+    syncInfo.textContent = text || '';
+    syncInfo.hidden = !text;
+    syncInfo.classList.toggle('warn', !!warn);
+  }
+  function runAutoSync() {
+    if (autoSyncBusy) return;
+    var targets = hostParts.filter(function (p) { return p.file; });
+    if (targets.length < 2) {
+      toast(targets.length === 1 ? '영상을 한 개 더 올리면 소리 자동 싱크를 쓸 수 있어요.' : '먼저 📁 영상으로 파트 영상을 2개 이상 올려 주세요.');
+      return;
+    }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { toast('이 브라우저에서는 소리 자동 싱크를 쓸 수 없어요.'); return; }
+    autoSyncBusy = true;
+    updateAutoSyncButton();
+    setSyncInfo('');
+    btnAutoSync.textContent = '소리 분석 중… (0/' + targets.length + ')';
+    var ctx = null, envs = [], failLabel = '';
+    (function () {
+      ctx = makeDecodeContext();
+    })();
+    if (!ctx) { autoSyncBusy = false; updateAutoSyncButton(); btnAutoSync.textContent = '✨ 소리 자동 싱크'; toast('이 브라우저에서는 소리 분석을 할 수 없어요.'); return; }
+    var chain = Promise.resolve();
+    targets.forEach(function (part, i) {
+      chain = chain.then(function () {
+        failLabel = part.label || '파트';
+        btnAutoSync.textContent = '소리 분석 중… (' + (i + 1) + '/' + targets.length + ')';
+        return nextFrame().then(function () { return readFileArrayBuffer(part.file); }).then(function (ab) {
+          return decodeAudioBuffer(ctx, ab).then(function (audioBuf) {
+            var built = buildEnvelopeFromBuffer(audioBuf);
+            if (!built || built.peakPow < 1e-7 || !built.env.length) {
+              var e1 = new Error('silent'); e1.code = 'silent'; throw e1;
+            }
+            envs.push(built);
+          });
+        });
+      });
+    });
+    chain.then(function () {
+      btnAutoSync.textContent = '소리 맞추는 중…';
+      return nextFrame();
+    }).then(function () {
+      var plan = computeSyncPlan(envs);
+      envs = [];
+      if (!plan || !plan.ok) { var e2 = new Error('nocorr'); e2.code = 'nocorr'; throw e2; }
+      // 분석하는 사이에 파일 구성이 바뀌었으면 중단
+      var nowParts = hostParts.filter(function (p) { return p.file; });
+      if (nowParts.length !== targets.length) { var e3 = new Error('changed'); e3.code = 'changed'; throw e3; }
+      failLabel = '';
+      var summaryParts = [];
+      targets.forEach(function (p, idx) {
+        var off = plan.offsets[idx];
+        setHostOffset(p.id, off, { quiet: true });
+        summaryParts.push(p.label + ' ' + fmtOff(off) + '초');
+      });
+      manifestRev += 1;
+      scheduleBroadcastManifest(60);
+      syncOffsetInputs();
+      updateOffsetUI(); updateApplyChip(); updateSessionLine();
+      if (role === 'host' && media.ready && media.partId === hostViewPartId && !playingSynced && !sched && sessionRel <= 0.02) {
+        progSeek(clampTime(hostViewOffset()));
+      }
+      var summary = summaryParts.join(' · ');
+      var lvl = confLabel(plan.level);
+      debugLog('autosync', { offsets: plan.offsets, level: plan.level });
+      if (plan.level === 'low') {
+        setSyncInfo('✨ 싱크: ' + summary + ' · ' + lvl, true);
+        toast('소리가 많이 달라서 정확도가 낮을 수 있어요 — ±0.1초로 살짝 맞춰 보세요. (' + summary + ')', 7000);
+      } else {
+        setSyncInfo('✨ 싱크: ' + summary + ' · ' + lvl, false);
+        toast('✨ 싱크 완료! ' + summary + ' (' + lvl + ')', 6000);
+      }
+    }).catch(function (err) {
+      envs = [];
+      var code = err && err.code;
+      var msg;
+      if (code === 'silent') msg = '⚠️ “' + failLabel + '” 영상에 소리가 없어서 맞추지 못했어요. 소리가 들어 있는 영상을 골라 주세요.';
+      else if (code === 'nocorr') msg = '⚠️ 소리가 너무 짧거나 서로 맞는 부분을 찾지 못했어요. ±0.1초 버튼으로 직접 맞춰 주세요.';
+      else if (code === 'changed') msg = '⚠️ 파일 구성이 바뀌어서 자동 싱크를 멈췄어요. 다시 한 번 눌러 주세요.';
+      else msg = '⚠️ “' + failLabel + '” 영상에서 소리를 읽지 못했어요. 영상이 너무 크거나 소리 형식이 지원되지 않을 수 있어요.';
+      setSyncInfo(msg, true);
+      toast(msg, 6000);
+    }).then(function () {
+      try { if (ctx && typeof ctx.close === 'function') ctx.close(); } catch (e) {}
+      autoSyncBusy = false;
+      updateAutoSyncButton();
+      btnAutoSync.textContent = '✨ 소리 자동 싱크';
+    });
+  }
+
+  /* ════════════════════════════════════════════
+     EVENT WIRING
+     ════════════════════════════════════════════ */
+  function wire() {
+    // room card
+    btnRoomToggle.addEventListener('click', function () {
+      roomCardCollapsed = !roomCardCollapsed;
+      renderRoomCard();
+    });
+    tabMember.addEventListener('click', function () { setRole('member'); });
+    tabHost.addEventListener('click', function () { setRole('host'); });
+    btnNewCode.addEventListener('click', function () {
+      roomInput.value = String(Math.floor(1000 + Math.random() * 9000));
+      roomInput.focus();
+    });
+    btnJoin.addEventListener('click', function () { joinRoom(); });
+    roomInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); joinRoom(); } });
+    roomInput.addEventListener('input', function () {
+      var v = roomInput.value.replace(/\D/g, '').slice(0, 4);
+      if (roomInput.value !== v) roomInput.value = v;
+    });
+    btnCopyInvite.addEventListener('click', copyInvite);
+    $('btnSelectInvite').addEventListener('click', function () {
+      inviteLinkInput.focus(); inviteLinkInput.select();
+      try { inviteLinkInput.setSelectionRange(0, inviteLinkInput.value.length); } catch (e) {}
+    });
+
+    // member picker
+    partPickGrid.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('.pick-btn') : null;
+      if (!b || b.disabled) return;
+      ensureAudio();
+      selectMemberLabel(b.getAttribute('data-label'));
+    });
+    btnChangePart.addEventListener('click', function () {
+      pickerExpanded = true;
+      renderMemberPicker();
+      try { $('memberPickerCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+    });
+    btnFallbackFile.addEventListener('click', function () { pendingFileTarget = 'member'; fileInput.click(); });
+    errFile.addEventListener('click', function () { pendingFileTarget = 'member'; fileInput.click(); });
+    errRetry.addEventListener('click', function () {
+      hideErrBox();
+      memberLastFailed = '';
+      if (role === 'member') maybeMemberSync(true);
+    });
+
+    // host panel
+    partList.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var v = t.closest('.pi-view');
+      if (v) { setHostViewPart(v.getAttribute('data-id')); return; }
+      var pk = t.closest('.pi-pick');
+      if (pk) { pendingFileTarget = pk.getAttribute('data-id'); fileInput.click(); return; }
+      var rm = t.closest('.pi-remove');
+      if (rm) { removeHostPart(rm.getAttribute('data-id')); return; }
+    });
+    partList.addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t || !t.classList) return;
+      if (t.classList.contains('pi-off-in')) {
+        if (t.value.trim() === '') return;
+        var n = Number(t.value);
+        if (!isFinite(n)) return;
+        setHostOffset(t.getAttribute('data-id'), n, { src: t });
+      }
+    });
+    partList.addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || !t.classList) return;
+      if (t.classList.contains('pi-label')) {
+        var id = t.getAttribute('data-id');
+        var p = hostPartById(id);
+        if (!p) return;
+        var label = String(t.value || '').trim().slice(0, 10);
+        if (!label) label = p.label;
+        if (label === p.label) { t.value = label; return; }
+        p.label = label;
+        manifestRev += 1;
+        saveHostConfig(); scheduleBroadcastManifest(120);
+        renderAll(); publishPresenceNow(); renderMembers();
+      } else if (t.classList.contains('pi-off-in')) {
+        // blur 이후 값 정리
+        var p2 = hostPartById(t.getAttribute('data-id'));
+        if (p2) t.value = String(round2(p2.offset));
+      }
+    });
+    hostViewBtns.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('.vbtn') : null;
+      if (b) setHostViewPart(b.getAttribute('data-id'));
+    });
+    btnAddPart.addEventListener('click', function () {
+      var p = addHostPart();
+      if (!p) return;
+      manifestRev += 1;
+      saveHostConfig(); scheduleBroadcastManifest(120);
+      renderAll();
+    });
+    btnAutoSync.addEventListener('click', runAutoSync);
+
+    // host offset card
+    hostOffsetCard.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-step]') : null;
+      if (!b) return;
+      var p = hostViewPart(); if (!p) return;
+      var step = Number(b.getAttribute('data-step'));
+      setHostOffset(p.id, round2(p.offset + step), {});
+    });
+    hostOffsetInput.addEventListener('input', function () {
+      if (hostOffsetInput.value.trim() === '') return;
+      var n = Number(hostOffsetInput.value);
+      if (!isFinite(n)) return;
+      var p = hostViewPart(); if (!p) return;
+      setHostOffset(p.id, n, { src: hostOffsetInput });
+    });
+    hostOffsetInput.addEventListener('change', function () {
+      var p = hostViewPart(); if (p) hostOffsetInput.value = String(round2(p.offset));
+    });
+    btnUseCurrent.addEventListener('click', function () {
+      var p = hostViewPart();
+      if (!p || !(media.ready && media.partId === p.id && media.source === 'host')) { toast('먼저 이 파트의 영상을 띄워 주세요.'); return; }
+      var t = round2(video.currentTime);
+      setHostOffset(p.id, t, {});
+      hostOffsetInput.value = String(round2(t));
+      toast('“' + p.label + '” 시작점을 ' + fmtOff(t) + '초로 맞췄어요.');
+    });
+
+    // member offset card
+    memberOffsetCard.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-step]') : null;
+      if (!b) return;
+      var step = Number(b.getAttribute('data-step'));
+      setMemberOverride(round2(memberTargetOffset() + step), {});
+    });
+    memberOffsetInput.addEventListener('input', function () {
+      if (memberOffsetInput.value.trim() === '') return;
+      var n = Number(memberOffsetInput.value);
+      if (!isFinite(n)) return;
+      setMemberOverride(n, { src: memberOffsetInput });
+    });
+    memberOffsetInput.addEventListener('change', function () { memberOffsetInput.value = String(round2(memberTargetOffset())); });
+    btnMemberUseCurrent.addEventListener('click', function () {
+      if (!media.ready) { toast('먼저 내 파트 영상이 준비돼야 해요.'); return; }
+      var t = round2(video.currentTime);
+      setMemberOverride(t, {});
+      memberOffsetInput.value = String(round2(t));
+      toast('내 화면 시작점을 ' + fmtOff(t) + '초로 맞췄어요.');
+    });
+    btnMemberResetOffset.addEventListener('click', resetMemberOverride);
+
+    // remote
+    btnStart.addEventListener('click', startTogether);
+    btnPause.addEventListener('click', pauseAll);
+    btnReset.addEventListener('click', resetAll);
+    btnBack5.addEventListener('click', function () { seekBy(-5); });
+    btnFwd5.addEventListener('click', function () { seekBy(5); });
+    btnMute.addEventListener('click', function () {
+      muted = !muted;
+      try { video.muted = muted; } catch (e) {}
+      try { localStorage.setItem(LS + 'muted', muted ? '1' : '0'); } catch (e2) {}
+      updateRemoteUI();
+      toast(muted ? '이 기기 소리를 꺼 뒀어요 🔇' : '이 기기 소리를 켰어요 🔊 (여러 대에서 겹치면 한 대만 켜 주세요)');
+    });
+    btnCountSound.addEventListener('click', function () {
+      countSoundOn = !countSoundOn;
+      try { localStorage.setItem(LS + 'count', countSoundOn ? '1' : '0'); } catch (e) {}
+      if (countSoundOn) { ensureAudio(); toast('이 기기에서 카운트 소리(삐·삐·삐·땅)가 나요. 다른 기기에서도 들으려면 그 기기에서 켜 주세요.'); }
+      updateRemoteUI();
+    });
+    btnZoom.addEventListener('click', function () {
+      var z = document.body.classList.toggle('zoomed');
+      updateRemoteUI();
+      if (z) toast('크게 보기 · 아래 동그란 버튼(▶ ⏸ ↺ ✕)으로 조작해요.');
+    });
+    $('zbExit').addEventListener('click', function () { document.body.classList.remove('zoomed'); updateRemoteUI(); });
+    $('zbStart').addEventListener('click', startTogether);
+    $('zbPause').addEventListener('click', pauseAll);
+    $('zbReset').addEventListener('click', resetAll);
+    Array.prototype.forEach.call(document.querySelectorAll('.spd'), function (b) {
+      b.addEventListener('click', function () { applyRate(sanitizeRate(b.getAttribute('data-rate')), false); });
+    });
+
+    tapToPlay.addEventListener('click', resumeFromTap);
+
+    // file input
+    fileInput.addEventListener('change', function () {
+      var f = fileInput.files && fileInput.files[0];
+      var target = pendingFileTarget;
+      pendingFileTarget = null;
+      try { fileInput.value = ''; } catch (e) {}
+      if (!f || !target) return;
+      if (target === 'member') setMemberLocalFile(f);
+      else setHostFile(target, f);
+    });
+
+    // video events
+    video.addEventListener('loadedmetadata', onVideoMetadata);
+    video.addEventListener('playing', onVideoPlaying);
+    video.addEventListener('play', onVideoPlay);
+    video.addEventListener('pause', onVideoPause);
+    video.addEventListener('ended', onVideoEnded);
+    video.addEventListener('seeked', onVideoSeeked);
+    video.addEventListener('error', onVideoError);
+
+    // first gesture unlocks audio + video priming
+    document.addEventListener('pointerdown', function () {
+      if (countSoundOn) ensureAudio();
+      if (media.ready && !playingSynced && !sched && video.paused) primeVideoOnGesture();
+    }, true);
+
+    // page lifecycle
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) {
+        if (connected) { publishPresenceNow(); if (role === 'host') scheduleBroadcastManifest(60); pingTick(); }
+        if (playingSynced) requestWakeLock();
+      }
+    });
+    window.addEventListener('pagehide', cleanupOnLeave);
+    window.addEventListener('beforeunload', cleanupOnLeave);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && document.body.classList.contains('zoomed')) { document.body.classList.remove('zoomed'); updateRemoteUI(); }
+    });
+  }
+  function cleanupOnLeave() {
+    try { if (connected && topic) publish({ type: 'bye', role: role }); } catch (e) {}
+    closeAllHostConns();
+    cancelMemberTransfer();
+    cancelScheduleLocal();
+  }
+  function setMemberLocalFile(file) {
+    if (!isVideoFile(file)) { toast('영상 파일이 아니에요. 갤러리의 동영상을 골라 주세요.'); return; }
+    cancelMemberTransfer();
+    hideErrBox();
+    var url = URL.createObjectURL(file);
+    attachMediaUrl(url, { owned: true, partId: selectedLabel || 'local', source: 'local', fileName: file.name || 'video.mp4' });
+    toast('내 기기 영상으로 준비했어요.' + (selectedLabel ? ' 방장이 맞춘 시작점 ' + fmtOff(memberTargetOffset()) + '초를 그대로 적용할게요.' : ' 파트를 먼저 고르면 방장이 맞춘 시작점이 자동으로 적용돼요.'));
+    pickerExpanded = false;
+    renderMemberPicker();
+    ensureStageVisible();
+    updateApplyChip(); updateSessionLine(); updateOffsetUI();
+  }
+
+  /* ════════════════════════════════════════════
+     TIMERS
+     ════════════════════════════════════════════ */
+  function startTimers() {
+    setInterval(function () {
+      if (!connected || !room) return;
+      publishPresenceNow();
+      if (role === 'host' && Date.now() - lastManifestAt > 10000) broadcastManifestNow();
+    }, HEARTBEAT_MS);
+    setInterval(function () { if (room) pingTick(); }, PING_MS);
+    setInterval(function () { purgeStalePeers(); updateStatusPill(); }, 1000);
+    setInterval(function () {
+      updateSessionLine();
+      if (playingSynced && sched && sched.fired) driftCheck(sched.token);
+    }, 600);
+  }
+
+  /* ════════════════════════════════════════════
+     INIT
+     ════════════════════════════════════════════ */
+  function parseOffsetsParam(raw) {
+    if (!raw) return null;
+    var out = [];
+    var t = String(raw).trim();
+    if (!t) return null;
+    if (t.charAt(0) === '{') {
+      try {
+        var obj = JSON.parse(t);
+        Object.keys(obj).forEach(function (k) {
+          var n = Number(obj[k]);
+          if (k && isFinite(n) && n >= 0) out.push({ label: String(k).trim().slice(0, 20), offset: clampOff(n) });
+        });
+        return out.length ? out : null;
+      } catch (e) {}
+    }
+    t.split(',').forEach(function (pair) {
+      var i = pair.lastIndexOf(':');
+      if (i <= 0) return;
+      var label = pair.slice(0, i).trim();
+      var n = Number(pair.slice(i + 1));
+      if (label && isFinite(n) && n >= 0) out.push({ label: label.slice(0, 20), offset: clampOff(n) });
+    });
+    return out.length ? out : null;
+  }
+
+  function init() {
+    urlPresets = parseOffsetsParam(params.get('o') || params.get('offsets') || '');
+    urlPartParam = String(params.get('part') || '').trim().slice(0, 20);
+    testBrokerParam = params.get('broker') || '';
+    try {
+      muted = localStorage.getItem(LS + 'muted') === '1';
+      countSoundOn = localStorage.getItem(LS + 'count') === '1';
+      var savedRate = localStorage.getItem(LS + 'rate');
+      if (savedRate != null) rate = sanitizeRate(savedRate);
+    } catch (e) {}
+    resetHostPartsDefault();
+    var roomParam = String(params.get('room') || '').trim();
+    var wantHost = params.get('host') === '1' || !/^\d{4}$/.test(roomParam);
+    role = wantHost ? 'host' : 'member';
+    if (role === 'host' && urlPresets) applyHostPresets(urlPresets);
+    wire();
+    document.body.classList.toggle('role-host', role === 'host');
+    document.body.classList.toggle('role-member', role === 'member');
+    try { video.muted = muted; } catch (e2) {}
+    renderAll();
+    startTimers();
+    debugLog('init', { role: role, room: roomParam, presets: urlPresets ? urlPresets.length : 0 });
+    if (/^\d{4}$/.test(roomParam)) {
+      roomInput.value = roomParam;
+      joinRoom(roomParam);
+    } else {
+      roomCardCollapsed = false;
+      renderRoomCard();
+    }
+  }
+
+  /* ════════════════════════════════════════════
+     DEBUG API (확인용)
+     ════════════════════════════════════════════ */
+  window.__bandRoom = {
+    getState: function () {
+      var plist = [];
+      peers.forEach(function (p) { plist.push({ id: p.id, role: p.role, part: p.part, ready: p.ready, state: p.state }); });
+      return {
+        room: room, role: role, myId: myId, connected: connected, broker: conn.url, connState: conn.state,
+        peers: plist, hostId: hostId,
+        manifest: manifest ? { hostId: manifest.hostId, rev: manifest.rev, rate: manifest.rate, parts: manifest.parts.map(function (p) { return { id: p.id, label: p.label, offset: p.offset, hasFile: p.hasFile, fileSize: p.fileSize }; }) } : null,
+        selectedLabel: selectedLabel, memberOffset: memberTargetOffset(), memberOverride: memberOverride,
+        hostViewPartId: hostViewPartId,
+        hostParts: hostParts.map(function (p) { return { id: p.id, label: p.label, offset: p.offset, hasFile: !!p.file, fileName: p.fileName, fileSize: p.fileSize }; }),
+        rate: rate, muted: muted,
+        mediaReady: media.ready, mediaPartId: media.partId, mediaSource: media.source,
+        mediaUrlKind: mediaUrl ? (mediaUrl.indexOf('blob:') === 0 ? 'blob' : 'url') : null,
+        videoTime: round2(video.currentTime), videoPaused: video.paused, videoRate: video.playbackRate, videoMuted: video.muted,
+        duration: isFinite(video.duration) ? round2(video.duration) : null,
+        clockOffset: Math.round(clockOffset), clockErrMs: clockErrMs, refId: refId,
+        playingSynced: playingSynced, sessionRel: round2(sessionRel),
+        sched: sched ? { startAtLocal: sched.startAtLocal, relPos: round2(sched.relPos), rate: sched.rate, offsetAtStart: round2(sched.offsetAtStart), fired: sched.fired } : null,
+        lastStart: lastStart, driftCount: driftCount,
+        memberTransfer: memberTransfer ? { state: memberTransfer.state, recv: memberTransfer.recv, size: memberTransfer.size, label: memberTransfer.label } : null,
+        hostTransfers: (function () { var o = {}; hostTransfers.forEach(function (v, k) { o[k] = { partId: v.partId, state: v.state, sent: v.sent, size: v.size }; }); return o; })(),
+        applyChip: applyChip.textContent, statusText: $('statusText').textContent,
+        countdownVisible: !countdownEl.hidden, countText: countNum.textContent,
+        saveBtnVisible: !btnSaveVideo.hidden, saveHref: btnSaveVideo.getAttribute('href') ? 'blob' : null
+      };
+    },
+    getLogs: function () { return logs.slice(); }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
