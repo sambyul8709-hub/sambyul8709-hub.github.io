@@ -941,9 +941,18 @@
   }
 
   /* ── 소리 자동 싱크 ──────────────────────── */
-  var SYNC_HOP = 0.01;        /* 10ms 단위 에너지 칸 */
-  var SYNC_MAX_LAG = 45;      /* ±45초까지 찾아봄 */
-  var SYNC_MIN_OVERLAP = 12;  /* 최소 12초는 겹쳐야 함 */
+  /* 소리를 512샘플 하니 창 · 10ms 간격으로 잘라, 주파수 4밴드의 '스펙트럴 플럭스(onset)'를 만든다.
+     악기가 달라도(기타·피아노·드럼) 박자·음이 바뀌는 순간이 함께 나타나 서로 맞춰진다. */
+  var SYNC_FPS = 100;                              /* 초당 100칸 = 10ms 해상도 */
+  var SYNC_WIN = 512;                              /* STFT 창 길이 (8kHz에서 64ms) */
+  var SYNC_BANDS_HZ = [80, 400, 1000, 2000, 3600]; /* 4밴드 경계 (Hz) */
+  var SYNC_SMOOTH = 5;                             /* 온셋 곡선 5칸(50ms) 평균으로 살짝 부드럽게 */
+  var SYNC_LOW_WEIGHT = 0.25;                      /* 저역(80~400Hz) 밴드에 더 주는 가중치 */
+  var SYNC_MAX_LAG = 45;                           /* ±45초까지 찾아봄 */
+  var SYNC_MIN_OVERLAP = 12;                       /* 최소 12초는 겹쳐야 함 */
+  var SYNC_CHUNK_SEC = 20;                         /* 구간 합의: 20초 덩어리마다 따로 상관을 내서 평균 */
+  var SYNC_CONF_HIGH = 0.30;                       /* 신뢰도 높음 경계 (실제 기타-피아노 0.34, 같은 곡 합성 0.82~0.94) */
+  var SYNC_CONF_MID = 0.22;                        /* 신뢰도 보통 경계 (다른 곡 0.08~0.10, 박자만 같은 가짜 0.17~0.23) */
 
   function localFileSlots() {
     return slots.filter(function (s) { return s.mode === 'local' && s.localFile; });
@@ -1010,87 +1019,46 @@
     });
   }
 
-  /* 소리 전체를 10ms 칸마다의 '로그 에너지가 확 올라간 정도'(onset)로 줄인다 */
-  function buildOnsetEnvelope(samples, sampleRate) {
-    var hop = Math.max(1, Math.round(sampleRate * SYNC_HOP));
-    var n = Math.floor(samples.length / hop);
-    var env = new Float32Array(n);
-    var prev = -12, peak = 0;
+  /* ── 빠른 radix-2 FFT (크기별 트위들·비트역전 표를 한 번만 만들어 둔다) ── */
+  var fftTables = {};
+  function getFftTable(n) {
+    var tb = fftTables[n];
+    if (tb) return tb;
+    var bits = 0, p = n;
+    while (p > 1) { p >>= 1; bits++; }
+    var rev = new Int32Array(n);
     for (var i = 0; i < n; i++) {
-      var sum = 0, base = i * hop;
-      for (var j = 0; j < hop; j++) { var x = samples[base + j]; sum += x * x; }
-      var pow = sum / hop;
-      if (pow > peak) peak = pow;
-      var lp = Math.log(pow + 1e-7);
-      var d = lp - prev;
-      if (d < 0) d = 0;
-      env[i] = d;
-      prev = lp;
+      var r = 0, x = i;
+      for (var b = 0; b < bits; b++) { r = (r << 1) | (x & 1); x >>= 1; }
+      rev[i] = r;
     }
-    return { env: env, hopSec: hop / sampleRate, peakPow: peak };
-  }
-
-  function buildEnvelopeFromBuffer(buf) {
-    var sr = buf.sampleRate;
-    var hop = Math.max(1, Math.round(sr * SYNC_HOP));
-    var n = Math.floor(buf.length / hop);
-    var env = new Float32Array(n);
-    var ch0 = buf.getChannelData(0);
-    var ch1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
-    var prev = -12, peak = 0;
-    for (var i = 0; i < n; i++) {
-      var sum = 0, base = i * hop;
-      if (ch1) {
-        for (var j = 0; j < hop; j++) { var x = (ch0[base + j] + ch1[base + j]) * 0.5; sum += x * x; }
-      } else {
-        for (var j2 = 0; j2 < hop; j2++) { var y = ch0[base + j2]; sum += y * y; }
-      }
-      var pow = sum / hop;
-      if (pow > peak) peak = pow;
-      var lp = Math.log(pow + 1e-7);
-      var d = lp - prev;
-      if (d < 0) d = 0;
-      env[i] = d;
-      prev = lp;
+    var half = n >> 1;
+    var cosT = new Float64Array(half), sinT = new Float64Array(half);
+    for (i = 0; i < half; i++) {
+      var a = -2 * Math.PI * i / n;
+      cosT[i] = Math.cos(a);
+      sinT[i] = Math.sin(a);
     }
-    return { env: env, hopSec: hop / sr, peakPow: peak };
+    tb = { n: n, rev: rev, cos: cosT, sin: sinT };
+    fftTables[n] = tb;
+    return tb;
   }
-
-  /* 살짝 부드럽게(30ms) 해서 연주자마다 조금씩 다른 박자 오차를 흡수한다 */
-  function smoothEnvelope(env) {
-    var n = env.length;
-    var out = new Float32Array(n);
-    if (!n) return out;
-    out[0] = env[0];
-    out[n - 1] = env[n - 1];
-    for (var i = 1; i < n - 1; i++) out[i] = (env[i - 1] + 2 * env[i] + env[i + 1]) * 0.25;
-    return out;
-  }
-
-  function nextPow2(n) {
-    var p = 1;
-    while (p < n) p <<= 1;
-    return p;
-  }
-
-  function fft(re, im, inverse) {
-    var n = re.length;
-    for (var i = 1, j = 0; i < n; i++) {
-      var bit = n >> 1;
-      for (; j & bit; bit >>= 1) j ^= bit;
-      j ^= bit;
+  function fftRun(tb, re, im, inverse) {
+    var n = tb.n, rev = tb.rev, cosT = tb.cos, sinT = tb.sin;
+    var i, j;
+    for (i = 0; i < n; i++) {
+      j = rev[i];
       if (i < j) {
         var tr = re[i]; re[i] = re[j]; re[j] = tr;
         var ti = im[i]; im[i] = im[j]; im[j] = ti;
       }
     }
     for (var len = 2; len <= n; len <<= 1) {
-      var half = len >> 1;
-      var ang = (inverse ? -2 : 2) * Math.PI / len;
+      var half = len >> 1, step = n / len;
       for (var start = 0; start < n; start += len) {
         for (var k = 0; k < half; k++) {
-          var a = ang * k;
-          var wr = Math.cos(a), wi = Math.sin(a);
+          var idx = k * step;
+          var wr = cosT[idx], wi = inverse ? -sinT[idx] : sinT[idx];
           var i1 = start + k, i2 = i1 + half;
           var vr = re[i2] * wr - im[i2] * wi;
           var vi = re[i2] * wi + im[i2] * wr;
@@ -1100,15 +1068,140 @@
       }
     }
     if (inverse) {
-      for (var q = 0; q < n; q++) { re[q] /= n; im[q] /= n; }
+      var inv = 1 / n;
+      for (i = 0; i < n; i++) { re[i] *= inv; im[i] *= inv; }
     }
   }
 
-  /* 두 온셋 엔벨로프가 b[i + d] ≈ a[i] 가 되는 d(초)를 찾는다.
-     d = 0.01초 단위 상관 + 겹치는 길이에 따른 가중치(score) → 가장 큰 곳이 정답.
-     같은 박자 반복 때문에 다른 곳도 높게 나오는 곡에서 겹침이 긴 쪽을 고르게 해 준다. */
-  function lagCorrelationNcc(a, b, hopSec, maxLagSec, minOverlapSec) {
-    hopSec = hopSec || SYNC_HOP;
+  /* 온셋 곡선을 k칸 이동평균으로 살짝 부드럽게 (끝은 잘라내지 않고 있는 값만 평균) */
+  function smoothFlux(arr, k) {
+    var n = arr.length, out = new Float32Array(n);
+    if (!n) return out;
+    var half = (k - 1) >> 1;
+    for (var i = 0; i < n; i++) {
+      var lo = i - half; if (lo < 0) lo = 0;
+      var hi = i + half; if (hi > n - 1) hi = n - 1;
+      var sum = 0;
+      for (var j = lo; j <= hi; j++) sum += arr[j];
+      out[i] = sum / (hi - lo + 1);
+    }
+    return out;
+  }
+
+  /* 평균 0, 표준편차 1로 정규화 (제자리에서) */
+  function zNorm(arr) {
+    var n = arr.length, i;
+    if (!n) return arr;
+    var sum = 0;
+    for (i = 0; i < n; i++) sum += arr[i];
+    var mean = sum / n;
+    var v = 0;
+    for (i = 0; i < n; i++) { var d = arr[i] - mean; v += d * d; }
+    var sd = Math.sqrt(v / n);
+    if (!(sd > 1e-12)) {
+      for (i = 0; i < n; i++) arr[i] = 0;
+      return arr;
+    }
+    for (i = 0; i < n; i++) arr[i] = (arr[i] - mean) / sd;
+    return arr;
+  }
+
+  /* 한 트랙의 소리 → 100Hz 멀티밴드 스펙트럴 플럭스 온셋 곡선 (Float32Array 한 개만 남기고 소리는 버린다)
+     - 512샘플 하니 창, hop = 10ms
+     - 각 프레임 크기 |X[k]|가 바로 전 프레임보다 커진 양(양수 반파 정류)을 4밴드별로 합침
+     - 4밴드 합(전체 대역) + 저역 밴드 0.25 가중 → 50ms 평균으로 부드럽게 → z-점수 정규화 */
+  function buildOnsetEnvelope(samples, sampleRate) {
+    var sr = sampleRate || 8000;
+    var N = SYNC_WIN;
+    var hop = Math.max(1, Math.round(sr / SYNC_FPS));
+    var n = Math.floor((samples.length - N) / hop) + 1;
+    if (!(n > 1)) return { env: new Float32Array(0), hopSec: hop / sr, peak: 0, frames: 0 };
+    var tb = getFftTable(N);
+    var halfN = N >> 1;
+    var win = new Float32Array(N);
+    for (var w = 0; w < N; w++) win[w] = 0.5 - 0.5 * Math.cos(2 * Math.PI * w / (N - 1));
+    /* 밴드별 주파수 칸 범위 (Hz → bin). 겹치지 않게 이어 붙인다. */
+    var edge = [];
+    for (var bi0 = 0; bi0 < SYNC_BANDS_HZ.length; bi0++) {
+      edge.push(Math.min(halfN - 1, Math.max(1, Math.round(SYNC_BANDS_HZ[bi0] * N / sr))));
+    }
+    var kLo = [], kHi = [];
+    for (var b = 0; b < 4; b++) {
+      var lo = (b === 0) ? edge[0] : (kHi[b - 1] + 1);
+      var hi = (b === 3) ? Math.min(halfN - 1, Math.max(lo, Math.round(3600 * N / sr))) : Math.max(lo, edge[b + 1]);
+      if (hi < lo) hi = lo;
+      kLo.push(lo); kHi.push(hi);
+    }
+    var kMin = kLo[0], kMax = kHi[3];
+    var bandFlux = [new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+    var prevMag = new Float64Array(kMax + 1);
+    var re = new Float64Array(N), im = new Float64Array(N);
+    var mag = new Float64Array(kMax + 1);
+    var peak = 0;
+    for (var s = 0; s < samples.length; s++) {
+      var av = samples[s] < 0 ? -samples[s] : samples[s];
+      if (av > peak) peak = av;
+    }
+    for (var t = 0; t < n; t++) {
+      var base = t * hop;
+      for (var i = 0; i < N; i++) { re[i] = samples[base + i] * win[i]; im[i] = 0; }
+      fftRun(tb, re, im, false);
+      for (var k = kMin; k <= kMax; k++) mag[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+      if (t > 0) {
+        for (var bi = 0; bi < 4; bi++) {
+          var sum = 0;
+          for (var kk = kLo[bi]; kk <= kHi[bi]; kk++) {
+            var df = mag[kk] - prevMag[kk];
+            if (df > 0) sum += df;
+          }
+          bandFlux[bi][t] = sum;
+        }
+      }
+      for (k = kMin; k <= kMax; k++) prevMag[k] = mag[k];
+    }
+    var total = new Float32Array(n);
+    var lowSm = null;
+    for (var q = 0; q < 4; q++) {
+      var sm = smoothFlux(bandFlux[q], SYNC_SMOOTH);
+      if (q === 0) lowSm = sm;
+      for (i = 0; i < n; i++) total[i] += sm[i];
+    }
+    var zTotal = zNorm(total);
+    var zLow = zNorm(lowSm);
+    var env = new Float32Array(n);
+    for (i = 0; i < n; i++) env[i] = zTotal[i] + SYNC_LOW_WEIGHT * zLow[i];
+    zNorm(env);
+    return { env: env, hopSec: hop / sr, peak: peak, frames: n };
+  }
+
+  /* AudioBuffer → 모노로 섞어 온셋 곡선 만들기 (디코딩한 소리는 여기서 끝내 버린다) */
+  function buildEnvelopeFromBuffer(buf) {
+    var sr = buf.sampleRate;
+    var ch0 = buf.getChannelData(0);
+    var ch1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
+    var n = buf.length;
+    var mono = new Float32Array(n);
+    var i;
+    if (ch1) { for (i = 0; i < n; i++) mono[i] = (ch0[i] + ch1[i]) * 0.5; }
+    else { for (i = 0; i < n; i++) mono[i] = ch0[i]; }
+    var built = buildOnsetEnvelope(mono, sr);
+    mono = null;
+    return built;
+  }
+
+  function nextPow2(n) {
+    var p = 1;
+    while (p < n) p <<= 1;
+    return p;
+  }
+
+  /* 두 온셋 곡선에서
+     1) 전체 겹침의 NCC(정규화 상호상관)와
+     2) 20초 덩어리마다 따로 낸 NCC의 가중 평균(구간 합의, chorus·반복 구간이 엉뚱하게 이기지 못하게)
+     를 반반 섞어 점수로 삼고, 겹침이 긴 쪽(sqrt(overlap))에 가중치를 준다.
+     d = 0.01초 단위 상관 + best 주변 포물선 보간(0.01초보다 잘게) → lagSec */
+  function lagConsensus(a, b, hopSec, maxLagSec, minOverlapSec) {
+    hopSec = hopSec || 0.01;
     var maxLagSecV = (maxLagSec == null) ? SYNC_MAX_LAG : maxLagSec;
     var minOverlapSecV = (minOverlapSec == null) ? SYNC_MIN_OVERLAP : minOverlapSec;
     var nA = a.length, nB = b.length;
@@ -1117,90 +1210,152 @@
     if (minOv < 1) return null;
     var maxLagBins = Math.min(Math.round(maxLagSecV / hopSec), Math.max(nA, nB) - minOv);
     if (maxLagBins < 0) return null;
-    var N = nextPow2(nA + nB - 1);
-    var reA = new Float64Array(N), imA = new Float64Array(N);
-    var reB = new Float64Array(N), imB = new Float64Array(N);
-    for (var i = 0; i < nA; i++) reA[nA - 1 - i] = a[i];
-    for (var j = 0; j < nB; j++) reB[j] = b[j];
-    fft(reA, imA, false);
-    fft(reB, imB, false);
-    for (var k = 0; k < N; k++) {
-      var xr = reA[k] * reB[k] - imA[k] * imB[k];
-      var xi = reA[k] * imB[k] + imA[k] * reB[k];
-      reA[k] = xr; imA[k] = xi;
+    var dMin = Math.max(-maxLagBins, -(nA - 1));
+    var dMax = Math.min(maxLagBins, nB - 1);
+    if (dMax < dMin) return null;
+    var span = dMax - dMin + 1;
+    var i, j, k;
+
+    /* ① 전체 겹침 NCC — FFT 하나로 모든 지연의 상호상관을 구한다 */
+    var N1 = nextPow2(nA + nB - 1);
+    var tb1 = getFftTable(N1);
+    var reA = new Float64Array(N1), imA = new Float64Array(N1), reB = new Float64Array(N1), imB = new Float64Array(N1);
+    for (i = 0; i < nA; i++) reA[nA - 1 - i] = a[i];
+    for (j = 0; j < nB; j++) reB[j] = b[j];
+    fftRun(tb1, reA, imA, false);
+    fftRun(tb1, reB, imB, false);
+    for (k = 0; k < N1; k++) {
+      var xr0 = reA[k] * reB[k] - imA[k] * imB[k];
+      var xi0 = reA[k] * imB[k] + imA[k] * reB[k];
+      reA[k] = xr0; imA[k] = xi0;
     }
-    fft(reA, imA, true);
+    fftRun(tb1, reA, imA, true);
     reB = null; imB = null;
     var PA = new Float64Array(nA + 1), PA2 = new Float64Array(nA + 1);
     for (i = 0; i < nA; i++) { PA[i + 1] = PA[i] + a[i]; PA2[i + 1] = PA2[i] + a[i] * a[i]; }
     var PB = new Float64Array(nB + 1), PB2 = new Float64Array(nB + 1);
     for (j = 0; j < nB; j++) { PB[j + 1] = PB[j] + b[j]; PB2[j + 1] = PB2[j] + b[j] * b[j]; }
-    var span = 2 * maxLagBins + 1;
-    var nccArr = new Float64Array(span);
-    for (i = 0; i < span; i++) nccArr[i] = NaN;
-    var maxLen = Math.max(nA, nB);
-    var bestD = -1, bestNcc = 0, bestScore = -Infinity, any = false;
-    for (var d = -maxLagBins; d <= maxLagBins; d++) {
-      var lo = Math.max(0, -d), hi = Math.min(nA, nB - d);
-      var m = hi - lo;
+    var nccG = new Float64Array(span), ovl = new Float64Array(span);
+    for (i = 0; i < span; i++) nccG[i] = NaN;
+    for (var d = dMin; d <= dMax; d++) {
+      var lo = Math.max(0, -d), hi = Math.min(nA, nB - d), m = hi - lo;
+      ovl[d - dMin] = m;
       if (m < minOv) continue;
-      var idx = nA - 1 + d;
-      if (idx < 0 || idx >= nA + nB - 1) continue;
-      var sAB = reA[idx];
+      var sAB = reA[nA - 1 + d];
       var sA = PA[hi] - PA[lo], sB = PB[hi + d] - PB[lo + d];
       var sA2 = PA2[hi] - PA2[lo], sB2 = PB2[hi + d] - PB2[lo + d];
       var cov = sAB - sA * sB / m;
       var va = sA2 - sA * sA / m, vb = sB2 - sB * sB / m;
       if (va <= 1e-9 || vb <= 1e-9) continue;
-      var ncc = cov / Math.sqrt(va * vb);
-      var score = ncc * Math.sqrt(m / maxLen);
-      nccArr[d + maxLagBins] = ncc;
-      any = true;
-      if (score > bestScore) { bestScore = score; bestD = d; bestNcc = ncc; }
+      nccG[d - dMin] = cov / Math.sqrt(va * vb);
     }
-    if (!any) return null;
-    var bi = bestD + maxLagBins;
+
+    /* ② 구간 합의 — A를 20초 덩어리로 나눠 덩어리마다 NCC를 내고 겹친 비율(sqrt)만큼 가중 평균 */
+    var chunkBins = Math.max(1, Math.round(SYNC_CHUNK_SEC / hopSec));
+    var C = Math.max(1, Math.round(nA / chunkBins));
+    var Lc = Math.ceil(nA / C);
+    var N2 = nextPow2(Lc + nB - 1);
+    var tb2 = getFftTable(N2);
+    var bRe = new Float64Array(N2), bIm = new Float64Array(N2);
+    for (j = 0; j < nB; j++) bRe[j] = b[j];
+    fftRun(tb2, bRe, bIm, false);
+    var num = new Float64Array(span), den = new Float64Array(span);
+    var cRe = new Float64Array(N2), cIm = new Float64Array(N2);
+    for (var c = 0; c < C; c++) {
+      var s0 = c * Lc, e0 = Math.min(nA, s0 + Lc), Ln = e0 - s0;
+      if (Ln < 8) continue;
+      for (i = 0; i < N2; i++) { cRe[i] = 0; cIm[i] = 0; }
+      for (i = 0; i < Ln; i++) cRe[Ln - 1 - i] = a[s0 + i];
+      fftRun(tb2, cRe, cIm, false);
+      for (k = 0; k < N2; k++) {
+        var xr = cRe[k] * bRe[k] - cIm[k] * bIm[k];
+        var xi = cRe[k] * bIm[k] + cIm[k] * bRe[k];
+        cRe[k] = xr; cIm[k] = xi;
+      }
+      fftRun(tb2, cRe, cIm, true);
+      var PS = new Float64Array(Ln + 1), PS2 = new Float64Array(Ln + 1);
+      for (i = 0; i < Ln; i++) { var sv = a[s0 + i]; PS[i + 1] = PS[i] + sv; PS2[i + 1] = PS2[i] + sv * sv; }
+      for (var dd = dMin; dd <= dMax; dd++) {
+        var ix = dd - dMin;
+        if (!(ovl[ix] >= minOv)) continue;
+        var i0 = Math.max(-dd, s0), i1 = Math.min(nB - dd, e0);
+        var cnt = i1 - i0;
+        if (cnt <= 0) continue;
+        var wgt = Math.sqrt(cnt / Ln);
+        den[ix] += wgt;
+        var sABc = cRe[Ln - 1 + s0 + dd];
+        var al = i0 - s0, ah = i1 - s0;
+        var bl = i0 + dd, bh = i1 + dd;
+        var sAc = PS[ah] - PS[al], sA2c = PS2[ah] - PS2[al];
+        var sBc = PB[bh] - PB[bl], sB2c = PB2[bh] - PB2[bl];
+        var covc = sABc - sAc * sBc / cnt;
+        var vac = sA2c - sAc * sAc / cnt, vbc = sB2c - sBc * sBc / cnt;
+        if (vac <= 1e-9 || vbc <= 1e-9) continue;
+        num[ix] += wgt * covc / Math.sqrt(vac * vbc);
+      }
+    }
+    var cons = new Float64Array(span);
+    for (i = 0; i < span; i++) cons[i] = den[i] > 0 ? num[i] / den[i] : NaN;
+
+    /* ③ 전체 NCC와 구간 합의를 반반 섞고, 겹침 길이 가중(sqrt) → 가장 좋은 지연 찾기 */
+    var comb = new Float64Array(span), score = new Float64Array(span);
+    var maxLen = Math.max(nA, nB);
+    var bestI = -1, bestScore = -Infinity;
+    for (i = 0; i < span; i++) {
+      var gNan = !isFinite(nccG[i]), cNan = !isFinite(cons[i]);
+      if (gNan && cNan) { comb[i] = NaN; score[i] = NaN; continue; }
+      var cv = 0.5 * (gNan ? 0 : nccG[i]) + 0.5 * (cNan ? 0 : cons[i]);
+      comb[i] = cv;
+      score[i] = cv * Math.sqrt(ovl[i] / maxLen);
+      if (score[i] > bestScore) { bestScore = score[i]; bestI = i; }
+    }
+    if (bestI < 0) return null;
+    /* 포물선 보간으로 0.01초보다 잘게 (예: 0.235초) */
     var sub = 0;
-    if (bi > 0 && bi < span - 1 && isFinite(nccArr[bi - 1]) && isFinite(nccArr[bi + 1])) {
-      var den = nccArr[bi - 1] - 2 * nccArr[bi] + nccArr[bi + 1];
-      if (den < -1e-9) sub = Math.max(-0.5, Math.min(0.5, 0.5 * (nccArr[bi - 1] - nccArr[bi + 1]) / den));
+    if (bestI > 0 && bestI < span - 1 && isFinite(comb[bestI - 1]) && isFinite(comb[bestI + 1])) {
+      var den2 = comb[bestI - 1] - 2 * comb[bestI] + comb[bestI + 1];
+      if (den2 < -1e-9) sub = Math.max(-0.5, Math.min(0.5, 0.5 * (comb[bestI - 1] - comb[bestI + 1]) / den2));
     }
-    /* 주변(±1.5초)을 뺀 나머지 지연값들의 흩어짐과 비교해 얼마나 도드라지는지(신뢰도) */
+    var bestD = dMin + bestI;
+    /* 주변(±1.5초)을 뺀 나머지 지연값들과 비교해 얼마나 도드라지는지(z) */
     var mad = Math.round(1.5 / hopSec);
-    var cnt = 0, sum = 0, sum2 = 0;
-    for (d = -maxLagBins; d <= maxLagBins; d++) {
-      if (Math.abs(d - bestD) <= mad) continue;
-      var v = nccArr[d + maxLagBins];
-      if (!isFinite(v)) continue;
-      cnt++; sum += v; sum2 += v * v;
+    var cntB = 0, sumB = 0, sum2B = 0;
+    for (i = 0; i < span; i++) {
+      if (Math.abs(i - bestI) <= mad) continue;
+      var vv = comb[i];
+      if (!isFinite(vv)) continue;
+      cntB++; sumB += vv; sum2B += vv * vv;
     }
-    var bgMean = cnt ? sum / cnt : 0;
-    var bgVar = cnt ? Math.max(0, sum2 / cnt - bgMean * bgMean) : 0;
+    var bgMean = cntB ? sumB / cntB : 0;
+    var bgVar = cntB ? Math.max(0, sum2B / cntB - bgMean * bgMean) : 0;
     var bgStd = Math.sqrt(bgVar);
-    var z = bgStd > 1e-6 ? (bestNcc - bgMean) / bgStd : 0;
-    return { valid: true, lagBins: bestD, lagSec: (bestD + sub) * hopSec, ncc: bestNcc, score: bestScore, z: z, bgStd: bgStd };
+    var z = bgStd > 1e-6 ? (comb[bestI] - bgMean) / bgStd : 0;
+    return {
+      valid: true, lagBins: bestD, sub: sub, lagSec: (bestD + sub) * hopSec,
+      ncc: comb[bestI], nccGlobal: nccG[bestI], cons: cons[bestI], z: z, score: bestScore
+    };
   }
 
   /* envs[0]을 기준으로 각 트랙이 얼마나 늦게 시작하는지(delta)를 찾아,
      가장 빠른 트랙이 0초가 되도록 시작점(offset)을 계산한다. */
   function computeSyncPlan(envs) {
     if (!envs || envs.length < 2) return { ok: false, reason: 'short' };
-    var hopSec = envs[0].hopSec || SYNC_HOP;
-    var refEnv = smoothEnvelope(envs[0].env);
+    var hopSec = envs[0].hopSec || 0.01;
+    var refEnv = envs[0].env;
     var deltas = [0];
     var pairs = [];
     for (var i = 1; i < envs.length; i++) {
-      var r = lagCorrelationNcc(refEnv, smoothEnvelope(envs[i].env), hopSec);
+      var r = lagConsensus(refEnv, envs[i].env, hopSec);
       if (!r || !r.valid) return { ok: false, reason: 'nocorr', failedAt: i };
       deltas.push(r.lagSec);
       pairs.push(r);
     }
     var minD = deltas[0];
     for (i = 1; i < deltas.length; i++) if (deltas[i] < minD) minD = deltas[i];
-    var offsets = deltas.map(function (d) { return Math.round(Math.max(0, d - minD) * 100) / 100; });
+    var offsets = deltas.map(function (d) { return Math.round((Math.max(0, d - minD) + 1e-9) * 100) / 100; });
     var minNcc = Infinity;
     pairs.forEach(function (p) { if (p.ncc < minNcc) minNcc = p.ncc; });
-    var level = minNcc >= 0.45 ? 'high' : (minNcc >= 0.25 ? 'mid' : 'low');
+    var level = minNcc >= SYNC_CONF_HIGH ? 'high' : (minNcc >= SYNC_CONF_MID ? 'mid' : 'low');
     return { ok: true, offsets: offsets, deltas: deltas, pairs: pairs, level: level, minNcc: minNcc };
   }
 
@@ -1245,7 +1400,7 @@
         ab = null;
         var built = buildEnvelopeFromBuffer(audioBuf);
         audioBuf = null;
-        if (!built || built.peakPow < 1e-7 || !built.env.length) {
+        if (!built || !built.env.length || !(built.peak > 1e-4)) {
           var sErr = new Error('silent'); sErr.code = 'silent'; throw sErr;
         }
         envs.push(built);
@@ -1300,7 +1455,6 @@
       updateAutoSyncUI();
     }
   }
-
   /* ── 🔗 연동 재생 ─────────────────────────── */
   function updateLinkedUI() {
     if (!btnLinked) return;
@@ -1538,7 +1692,32 @@
     return slots.filter(slotPlayable);
   }
 
+  /* 위치 이동(seek)이 끝날 때까지 최대 ms만 기다린다 ('seeked' 이벤트 또는 시간초과) */
+  function waitSeeked(v, ms) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        try { v.removeEventListener('seeked', finish); v.removeEventListener('error', finish); } catch (e) { /* 무시 */ }
+        clearTimeout(tm);
+        resolve();
+      }
+      var tm = setTimeout(finish, ms);
+      v.addEventListener('seeked', finish);
+      v.addEventListener('error', finish);
+    });
+  }
+  function delayMs(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+  var playWaitBusy = false;
+
+  /* ▶ 동시 재생: 멈춰 있는 내 기기 영상이 목표 지점과 30ms 넘게 어긋나 있으면
+     먼저 위치를 옮기고, 최대 ~180ms만 'seeked'를 기다린 뒤 모두 한 박자에 play()를 부른다.
+     (두 번째 영상이 위치 이동을 늦게 끝내 150ms 어긋나 출발하는 문제를 막는다) */
   function playAll() {
+    if (playWaitBusy) return;
     var list = readySlots();
     if (!list.length) {
       var anyBroken = slots.some(function (s) { return s.error; });
@@ -1548,37 +1727,89 @@
       else toast('먼저 유튜브 링크를 넣거나 📁 내 기기 영상을 골라 주세요.');
       return;
     }
+    /* 이어서 재생할 위치(각 시작점으로부터의 상대 초): 재생 중인 영상 → 멈춰 있지만 이미 시작한 영상 순으로 찾는다 */
+    var relPos = 0, anySeat = false;
+    list.forEach(function (s) {
+      if (!isPlayingSlot(s)) return;
+      var r = getTime(s);
+      if (!isFinite(r)) return;
+      r = Math.max(0, r - s.t);
+      if (!anySeat || r > relPos) relPos = r;
+      anySeat = true;
+    });
+    if (!anySeat) {
+      list.forEach(function (s) {
+        var seated;
+        if (s.mode === 'local') seated = !!(s._played && !(s.video && s.video.ended));
+        else seated = (s.ytState === 1 || s.ytState === 2 || s.ytState === 3);
+        if (!seated) return;
+        var r = getTime(s);
+        if (!isFinite(r)) return;
+        r = Math.max(0, r - s.t);
+        if (!anySeat || r > relPos) relPos = r;
+        anySeat = true;
+      });
+    }
+    var waits = [];
     list.forEach(function (s) {
       quietPlay(s);
       quietSeek(s);
       applySettings(s);
       s._syncCount = 0;
       s._lastSyncSeek = 0;
-      if (s.mode === 'local') {
-        var v = s.video;
-        if (!v) return;
-        try {
-          /* 끝까지 갔거나 시작한 적 없이 0초에 멈춰 있으면 시작점으로 맞춘 뒤 재생 */
-          if (v.ended || (!s._played && Math.abs(v.currentTime) < 0.01 && s.t > 0)) seekVideo(v, s.t);
-          s._played = true;
-          var pr = v.play();
-          if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 자동 재생 차단·중단은 조용히 넘어감 */ });
-        } catch (e) { /* 무시 */ }
-      } else {
-        try {
-          if (s.player.getPlayerState() === 0) s.player.seekTo(s.t, true);
-          s.player.playVideo();
-        } catch (e) { /* 무시 */ }
-      }
+      if (s.mode !== 'local') return;
+      var v = s.video;
+      if (!v) return;
+      try {
+        var tt = clampToDuration(v, s.t + relPos);
+        var cur = Number(v.currentTime) || 0;
+        var stopped = v.paused || v.ended;
+        if (stopped) {
+          /* 끝까지 갔거나 목표 지점과 30ms 넘게 어긋나 있으면 먼저 위치를 옮기고, 옮기는 중이면 끝나길 기다린다 */
+          if (v.ended || Math.abs(cur - tt) > 0.03) {
+            seekVideo(v, tt);
+            waits.push(waitSeeked(v, 180));
+          } else if (v.seeking) {
+            waits.push(waitSeeked(v, 180));
+          }
+        }
+      } catch (e) { /* 무시 */ }
     });
-    sync.active = true;
-    sync.startedAt = Date.now();
-    sync.warned = false;
-    sync.total = 0;
-    var waiting = slots.filter(function (s) { return hasSource(s) && !s.error && !slotPlayable(s); }).length;
-    var broken = slots.filter(function (s) { return s.error; }).length;
-    if (waiting) toast('아직 준비 중인 영상이 있어요. 잠시 후 다시 눌러 주세요.');
-    else if (broken) toast('재생할 수 없는 영상은 빼고 재생해요.');
+    function startAll() {
+      list.forEach(function (s) {
+        if (s.mode === 'local') {
+          var v = s.video;
+          if (!v) return;
+          try {
+            s._played = true;
+            var pr = v.play();
+            if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 자동 재생 차단·중단은 조용히 넘어감 */ });
+          } catch (e) { /* 무시 */ }
+        } else {
+          try {
+            if (s.player.getPlayerState() === 0) s.player.seekTo(s.t, true);
+            s.player.playVideo();
+          } catch (e2) { /* 무시 */ }
+        }
+      });
+      sync.active = true;
+      sync.startedAt = Date.now();
+      sync.warned = false;
+      sync.total = 0;
+      var waiting = slots.filter(function (x) { return hasSource(x) && !x.error && !slotPlayable(x); }).length;
+      var broken = slots.filter(function (x) { return x.error; }).length;
+      if (waiting) toast('아직 준비 중인 영상이 있어요. 잠시 후 다시 눌러 주세요.');
+      else if (broken) toast('재생할 수 없는 영상은 빼고 재생해요.');
+    }
+    if (!waits.length) { startAll(); return; }
+    playWaitBusy = true;
+    Promise.race([Promise.all(waits), delayMs(180)]).then(function () {
+      playWaitBusy = false;
+      startAll();
+    }, function () {
+      playWaitBusy = false;
+      startAll();
+    });
   }
 
   function pauseAll() {
@@ -1903,8 +2134,9 @@
     state: function () { return state; },
     buildOnsetEnvelope: buildOnsetEnvelope,
     buildEnvelopeFromBuffer: buildEnvelopeFromBuffer,
-    smoothEnvelope: smoothEnvelope,
-    lagCorrelationNcc: lagCorrelationNcc,
+    smoothEnvelope: smoothFlux,
+    lagConsensus: lagConsensus,
+    lagCorrelationNcc: lagConsensus,
     computeSyncPlan: computeSyncPlan,
     runAutoSync: runAutoSync,
     updateAutoSyncUI: updateAutoSyncUI,
