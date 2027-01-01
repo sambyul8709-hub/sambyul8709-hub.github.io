@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>가족밴드 동시 재생</title>
-<meta name="description" content="유튜브 연주 영상을 파트별로 나란히 띄워, 시작점·속도·소리를 맞춰 한 번에 같이 재생하는 합주 연습 페이지.">
+<meta name="description" content="유튜브 연주 영상과 내 기기에 저장한 동영상 파일을 파트별로 나란히 띄워, 시작점·속도·소리를 맞춰 한 번에 같이 재생하는 합주 연습 페이지.">
 <meta name="theme-color" content="#2f55d4">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex, nofollow">
@@ -101,11 +101,21 @@
   .url::placeholder{color:var(--muted);opacity:.9;font-size:13px}
   .load{flex:0 0 auto;padding:0 14px;background:var(--c);border-color:var(--c);color:#fff;font-weight:800;white-space:nowrap}
 
+  .filerow{display:flex}
+  .filebtn{flex:1 1 auto;min-width:0;min-height:46px;background:var(--soft);font-size:14.5px;border-style:dashed}
+  .filebtn.on{background:var(--c);border-color:var(--c);color:#fff;border-style:solid}
+  .filebar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;font-size:12.5px;line-height:1.45;color:var(--muted)}
+  .filebar[hidden]{display:none}
+  .chip{display:inline-block;max-width:100%;padding:3px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+  .chip[hidden]{display:none}
+  .filehint{flex:1 1 100%;word-break:keep-all}
+
   .msg{display:none;margin:0;padding:9px 11px;border-radius:10px;background:var(--msg-bg);color:var(--msg-ink);font-size:13px;line-height:1.5;font-weight:600;word-break:keep-all}
   .msg.on{display:block}
 
   .frame{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
   .frame > .host,.frame > iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+  .frame > video{position:absolute;inset:0;width:100%;height:100%;background:#000;border:0;display:block;object-fit:contain}
   .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:var(--ph-ink);font-size:13.5px;line-height:1.6;background:repeating-linear-gradient(135deg,#10141c,#10141c 12px,#161b25 12px,#161b25 24px)}
   .ph-txt{max-width:100%;word-break:keep-all}
   .ph b{color:#fff}
@@ -154,7 +164,7 @@
 <div class="band">
   <header class="top">
     <h1>🎸 가족밴드 <span class="hl">동시 재생</span></h1>
-    <p class="sub">파트마다 유튜브 연주 영상을 하나씩 넣고, 시작점·속도·소리를 맞춰 <b>▶ 동시 재생</b> 하나로 같이 틀어요.</p>
+    <p class="sub">파트마다 유튜브 연주 영상이나 내 기기에 있는 영상 파일을 하나씩 넣고, 시작점·속도·소리를 맞춰 <b>▶ 동시 재생</b> 하나로 같이 틀어요.</p>
   </header>
 
   <div class="master" id="master">
@@ -186,6 +196,7 @@
     <div class="tips">
       <p>💡 <b>처음 한 번은</b> 폰·태블릿 브라우저 정책 때문에 자동 재생이 막힐 수 있어요. 각 영상의 재생 버튼(▶)을 한 번 눌러 준 뒤 위의 <b>▶ 동시 재생</b>을 누르면 부드럽게 맞춰져요.</p>
       <p>🎧 두 영상 모두 원곡이 크게 깔려 있으면 소리가 겹쳐요. 보면서 연주하는 영상은 <b>음소거</b>로 두고, 기준이 되는 영상 하나만 소리를 켜 두는 게 편해요.</p>
+      <p>📁 <b>내 기기 영상</b>은 폰·태블릿·PC에 저장된 동영상 파일(mp4·webm·mov 등)을 그대로 틀어요. 파일은 서버에 올라가지 않고 이 화면에서만 재생돼요. 새로 열면 다시 선택해 주세요. 유튜브 영상과 섞어서 써도 돼요.</p>
     </div>
   </main>
 
@@ -269,8 +280,11 @@
   function newSlotData(i, src) {
     src = src || {};
     var label = (typeof src.l === 'string' && src.l.trim()) ? src.l.trim().slice(0, 14) : baseLabel(i);
+    var v = cleanId(src.v);
+    var local = !v && (src.k === 'local' || src.k === 'l' || src.k === true);
     return {
-      v: cleanId(src.v),
+      v: v,
+      k: local ? 'local' : '',
       t: parseSec(src.t, 0),
       l: label,
       m: ('m' in src) ? !!src.m : (i > 0),
@@ -300,7 +314,11 @@
 
   function save() {
     try {
-      var out = { rate: state.rate, players: slots.map(function (s) { return { v: s.v, t: s.t, l: s.l, m: s.m, vol: s.vol }; }) };
+      var out = { rate: state.rate, players: slots.map(function (s) {
+        var local = s.mode === 'local';
+        /* 내 기기 영상(blob:) 주소는 저장하지 않고 '이 자리는 내 기기 영상 자리'라는 표시만 남긴다 */
+        return { v: local ? '' : s.v, k: local ? 'local' : '', t: s.t, l: s.l, m: s.m, vol: s.vol };
+      }) };
       localStorage.setItem(LS_KEY, JSON.stringify(out));
     } catch (e) { /* 저장 공간이 막혀 있어도 동작은 계속 */ }
   }
@@ -312,10 +330,13 @@
     p.set('n', String(slots.length));
     slots.forEach(function (s, i) {
       var k = i + 1;
-      p.set('v' + k, s.v || '');
+      var local = s.mode === 'local';
+      p.set('v' + k, local ? '' : (s.v || ''));
+      if (local) p.set('k' + k, 'local');
       p.set('t' + k, fmtNum(s.t));
       p.set('l' + k, s.l || '');
       p.set('m' + k, s.m ? '1' : '0');
+      p.set('vol' + k, String(s.vol));
     });
     p.set('r', fmtNum(state.rate));
     u.search = p.toString();
@@ -337,7 +358,7 @@
     var hasFull = sp.has('n');
     var maxIdx = 0;
     for (var i = 1; i <= MAX; i++) {
-      if (sp.has('v' + i) || sp.has('t' + i) || sp.has('l' + i) || sp.has('m' + i)) { hasFull = true; maxIdx = i; }
+      if (sp.has('v' + i) || sp.has('t' + i) || sp.has('l' + i) || sp.has('m' + i) || sp.has('k' + i)) { hasFull = true; maxIdx = i; }
     }
     if (!hasFull) {
       if (sp.has('r')) {
@@ -355,10 +376,11 @@
       var rawL = sp.get('l' + idx);
       players.push(newSlotData(k, {
         v: parseVideoId(sp.get('v' + idx) || ''),
+        k: sp.get('k' + idx) || '',
         t: sp.get('t' + idx),
         l: (rawL == null) ? d.l : rawL,
         m: sp.has('m' + idx) ? (sp.get('m' + idx) === '1') : d.m,
-        vol: 100
+        vol: sp.has('vol' + idx) ? sp.get('vol' + idx) : 100
       }));
     }
     return { players: players, rate: parseRate(sp.get('r')) };
@@ -376,6 +398,11 @@
         '<input class="url" type="text" inputmode="url" enterkeyhint="go" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="유튜브 링크 붙여넣기 (youtu.be/…)" aria-label="' + n + '번 파트 유튜브 링크">' +
         '<button class="btn load" type="submit">불러오기</button>' +
       '</form>' +
+      '<div class="filerow">' +
+        '<button class="btn filebtn" type="button">📁 내 기기 영상</button>' +
+        '<input class="filein" type="file" accept="video/*" hidden>' +
+      '</div>' +
+      '<div class="filebar" hidden><span class="chip" hidden></span><span class="filehint"></span></div>' +
       '<p class="msg" role="alert"></p>' +
       '<div class="frame"><div class="ph"><div class="ph-txt"></div></div></div>' +
       '<div class="timebar"><span class="now">지금 0:00.0</span><span class="pstate"></span></div>' +
@@ -405,6 +432,8 @@
   function createSlot(data, idx) {
     var s = {
       uid: ++uidSeq, v: data.v, t: data.t, l: data.l, m: data.m, vol: data.vol,
+      mode: data.k === 'local' ? 'local' : 'youtube',
+      fileName: '', objUrl: null, video: null, _played: false,
       player: null, ready: false, error: false, ytState: -1
     };
     var el = document.createElement('section');
@@ -419,6 +448,11 @@
       remove: el.querySelector('.remove'),
       form: el.querySelector('.loadrow'),
       url: el.querySelector('.url'),
+      filebtn: el.querySelector('.filebtn'),
+      filein: el.querySelector('.filein'),
+      filebar: el.querySelector('.filebar'),
+      chip: el.querySelector('.chip'),
+      filehint: el.querySelector('.filehint'),
       msg: el.querySelector('.msg'),
       frame: el.querySelector('.frame'),
       ph: el.querySelector('.ph'),
@@ -446,6 +480,8 @@
       s.refs.num.textContent = String(n);
       s.refs.label.setAttribute('aria-label', n + '번 파트 이름');
       s.refs.url.setAttribute('aria-label', n + '번 파트 유튜브 링크');
+      s.refs.filebtn.setAttribute('aria-label', n + '번 파트 내 기기 영상 고르기');
+      s.refs.filein.setAttribute('aria-label', n + '번 파트 내 기기 영상 파일 고르기');
       s.refs.t.setAttribute('aria-label', n + '번 파트 시작 초');
       s.refs.vol.setAttribute('aria-label', n + '번 파트 볼륨');
       s.refs.remove.setAttribute('aria-label', n + '번 파트 빼기');
@@ -463,8 +499,9 @@
 
   /* ── 카드 UI 갱신 ────────────────────────── */
   function phIdle(s) { s.el.classList.remove('has-video'); s.refs.ph.className = 'ph'; s.refs.phtxt.innerHTML = PH_IDLE; }
-  function phLoading(s) { s.el.classList.remove('has-video'); s.refs.ph.className = 'ph'; s.refs.phtxt.textContent = '⏳ 영상을 불러오는 중이에요…'; }
+  function phLoading(s, text) { s.el.classList.remove('has-video'); s.refs.ph.className = 'ph'; s.refs.phtxt.textContent = text || '⏳ 영상을 불러오는 중이에요…'; }
   function phError(s, text) { s.el.classList.remove('has-video'); s.refs.ph.className = 'ph err'; s.refs.phtxt.textContent = '⚠️ ' + text; }
+  function phLocalEmpty(s) { s.el.classList.remove('has-video'); s.refs.ph.className = 'ph'; s.refs.phtxt.innerHTML = '<b>📁 내 기기 영상</b><br>기기에 있는 영상 파일은 새로 열 때 다시 선택해 주세요'; }
   function hidePh(s) { s.el.classList.add('has-video'); }
 
   function setMsg(s, text) { s.refs.msg.textContent = text; s.refs.msg.classList.add('on'); }
@@ -479,27 +516,100 @@
     s.refs.vval.textContent = String(s.vol);
   }
 
+  function hasSource(s) {
+    return s.mode === 'local' ? !!(s.video && s.objUrl) : !!s.v;
+  }
+  function slotPlayable(s) {
+    if (s.mode === 'local') return !!(s.video && s.objUrl && s.ready && !s.error);
+    return !!(s.player && s.ready && s.v && !s.error);
+  }
+  /* 내 기기 영상의 상태를 유튜브 플레이어 상태 번호(1 재생·2 멈춤·3 버퍼링·0 끝·5 준비)에 맞춘다 */
+  function localState(s) {
+    var v = s.video;
+    if (!v || !s.objUrl || s.error || v.error) return -1;
+    if (v.ended) return 0;
+    if (!v.paused) return v.readyState < 3 ? 3 : 1;
+    return s._played ? 2 : 5;
+  }
+  function slotState(s) {
+    return s.mode === 'local' ? localState(s) : s.ytState;
+  }
+  function getTime(s) {
+    if (s.mode === 'local') {
+      try { var t = Number(s.video ? s.video.currentTime : NaN); return isFinite(t) ? t : NaN; } catch (e) { return NaN; }
+    }
+    try { return Number(s.player.getCurrentTime()); } catch (e) { return NaN; }
+  }
+  function clampToDuration(v, t) {
+    var d = (v && isFinite(v.duration) && v.duration > 0) ? v.duration : 0;
+    if (d) t = Math.min(t, Math.max(0, d - 0.05));
+    return Math.max(0, t);
+  }
+  function seekVideo(v, t) {
+    if (!v) return;
+    try { v.currentTime = clampToDuration(v, Number(t) || 0); } catch (e) { /* 무시 */ }
+  }
+  function seekAbs(s, t) {
+    if (s.mode === 'local') { seekVideo(s.video, t); }
+    else { try { s.player.seekTo(t, true); } catch (e) { /* 무시 */ } }
+  }
+
+  function updateFileUI(s) {
+    var local = s.mode === 'local';
+    s.refs.filebtn.classList.toggle('on', local);
+    s.refs.filebar.hidden = !local;
+    if (!local) {
+      s.refs.chip.hidden = true;
+      s.refs.chip.textContent = '';
+      s.refs.filehint.textContent = '';
+      return;
+    }
+    if (s.fileName) {
+      s.refs.chip.hidden = false;
+      s.refs.chip.textContent = '📁 ' + s.fileName;
+      s.refs.chip.title = s.fileName;
+      s.refs.filehint.textContent = '내 기기 영상은 서버에 올라가지 않고 이 화면에서만 재생돼요.';
+    } else {
+      s.refs.chip.hidden = true;
+      s.refs.chip.textContent = '';
+      s.refs.chip.removeAttribute('title');
+      s.refs.filehint.textContent = '기기에 있는 영상 파일은 새로 열 때 다시 선택해 주세요.';
+    }
+  }
+
   function updateSlotStateUI(s) {
     var txt = '';
-    var st = s.ytState;
+    var st = slotState(s);
     if (s.error) txt = '⚠️ 재생 불가';
-    else if (!s.v) txt = '';
+    else if (!hasSource(s)) txt = '';
+    else if (!s.ready) txt = '불러오는 중…';
     else if (st === 1) txt = '▶ 재생 중';
     else if (st === 2) txt = '⏸ 멈춤';
     else if (st === 3) txt = '⏳ 준비 중…';
     else if (st === 0) txt = '■ 끝';
-    else if (st === 5 || st === -1) txt = s.ready ? '준비됨' : '불러오는 중…';
+    else txt = '준비됨';
     s.refs.pstate.textContent = txt;
-    s.el.classList.toggle('is-playing', !s.error && st === 1);
+    s.el.classList.toggle('is-playing', !s.error && st === 1 && hasSource(s));
   }
 
   function syncSlotUI(s) {
     s.refs.label.value = s.l;
     s.refs.t.value = fmtNum(s.t);
-    s.refs.url.value = s.v ? ('https://www.youtube.com/watch?v=' + s.v) : '';
+    updateFileUI(s);
+    if (s.mode === 'local') {
+      s.refs.url.value = '';
+      if (s.video && s.objUrl) {
+        if (s.ready) hidePh(s);
+        else phLoading(s, '⏳ 내 기기 영상을 여는 중이에요…');
+      } else {
+        phLocalEmpty(s);
+      }
+    } else {
+      s.refs.url.value = s.v ? ('https://www.youtube.com/watch?v=' + s.v) : '';
+      if (s.v) phLoading(s); else phIdle(s);
+    }
     updateAudioUI(s);
     updateSlotStateUI(s);
-    if (s.v) phLoading(s); else phIdle(s);
   }
 
   /* ── 유튜브 플레이어 ─────────────────────── */
@@ -520,20 +630,25 @@
   function onYtReady() {
     ytFailed = false;
     slots.forEach(function (s) {
-      if (s.v && !s.error && !s.player) mountPlayer(s);
+      if (s.mode !== 'local' && s.v && !s.error && !s.player) mountPlayer(s);
     });
   }
 
   function onYtFail() {
     if (ytReady || ytFailed) return;
     ytFailed = true;
+    var needYt = false;
     slots.forEach(function (s) {
-      if (s.v && !s.player) phError(s, '유튜브를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
+      if (s.mode !== 'local' && s.v && !s.player) {
+        needYt = true;
+        phError(s, '유튜브를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
+      }
     });
-    toast('유튜브를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.');
+    if (needYt) toast('유튜브를 불러오지 못했어요. 인터넷 연결을 확인한 뒤 새로고침해 주세요.');
   }
 
   function mountPlayer(s) {
+    if (s.mode === 'local') return;
     if (!ytReady || !window.YT || !s.v) return;
     if (s.player) { cueSlot(s); return; }
     s.error = false;
@@ -562,17 +677,29 @@
   }
 
   function cueSlot(s) {
-    if (!s.player || !s.ready || !s.v) return;
+    if (s.mode === 'local' || !s.player || !s.ready || !s.v) return;
     s.error = false;
     try { s.player.cueVideoById({ videoId: s.v, startSeconds: s.t }); } catch (e) { /* 아직 준비 전이면 다음 기회에 */ }
     applySettings(s);
   }
 
   function applyRate(s) {
+    if (s.mode === 'local') {
+      if (!s.video) return;
+      try { s.video.playbackRate = state.rate; } catch (e) { /* 무시 */ }
+      try { s.video.defaultPlaybackRate = state.rate; } catch (e) { /* 무시 */ }
+      return;
+    }
     if (!s.player || !s.ready) return;
     try { s.player.setPlaybackRate(state.rate); } catch (e) { /* 무시 */ }
   }
   function applyAudio(s) {
+    if (s.mode === 'local') {
+      if (!s.video) return;
+      try { s.video.muted = !!s.m; } catch (e) { /* 무시 */ }
+      try { s.video.volume = clamp(Number(s.vol) / 100, 0, 1); } catch (e) { /* 무시 */ }
+      return;
+    }
     if (!s.player || !s.ready) return;
     try { s.player.setVolume(s.vol); } catch (e) { /* 무시 */ }
     try { if (s.m) s.player.mute(); else s.player.unMute(); } catch (e) { /* 무시 */ }
@@ -601,6 +728,7 @@
   }
 
   function checkRate(s) {
+    if (s.mode === 'local') return;
     try {
       if (!s.player || typeof s.player.getPlaybackRate !== 'function') return;
       if (s.ytState !== 1) return;
@@ -627,6 +755,105 @@
     toast('⚠️ ' + (s.l || '파트') + ' 영상을 재생할 수 없어요');
   }
 
+  /* ── 내 기기 영상 ────────────────────────── */
+  function destroyYT(s) {
+    try { if (s.player && typeof s.player.destroy === 'function') s.player.destroy(); } catch (e) { /* 무시 */ }
+    s.player = null;
+    s.ready = false;
+    s.ytState = -1;
+    if (s.refs && s.refs.frame) {
+      var kids = s.refs.frame.querySelectorAll('.host, iframe');
+      for (var i = 0; i < kids.length; i++) {
+        if (kids[i].parentNode) kids[i].parentNode.removeChild(kids[i]);
+      }
+    }
+  }
+
+  function clearLocal(s) {
+    if (s.objUrl) {
+      try { URL.revokeObjectURL(s.objUrl); } catch (e) { /* 무시 */ }
+      s.objUrl = null;
+    }
+    if (s.video) {
+      try { s.video.pause(); } catch (e) { /* 무시 */ }
+      try { s.video.removeAttribute('src'); s.video.load(); } catch (e) { /* 무시 */ }
+      if (s.video.parentNode) s.video.parentNode.removeChild(s.video);
+      s.video = null;
+    }
+    s.fileName = '';
+    s._played = false;
+    s.ready = false;
+    s.ytState = -1;
+  }
+
+  function onLocalMeta(s) {
+    if (s.mode !== 'local' || !s.video || s.error) return;
+    s.ready = true;
+    if (!s._played) seekVideo(s.video, s.t);
+    applySettings(s);
+    s.ytState = localState(s);
+    updateSlotStateUI(s);
+  }
+
+  function onLocalError(s) {
+    if (s.mode !== 'local' || !s.video) return;
+    s.error = true;
+    s.ready = false;
+    var msg = '이 영상 파일을 재생할 수 없어요. 다른 동영상 파일(mp4·webm·mov)을 골라 주세요.';
+    setMsg(s, msg);
+    phError(s, msg);
+    updateSlotStateUI(s);
+    toast('⚠️ ' + (s.l || '파트') + ' 영상 파일을 재생할 수 없어요');
+  }
+
+  function loadLocalFile(s, file) {
+    if (!file) return;
+    var name = String(file.name || '').slice(0, 60);
+    var isVideo = /^video\//i.test(file.type || '') || /\.(mp4|m4v|webm|mov|mkv|ogv|ogm|3gp|3g2|avi|ts|mts|m2ts)$/i.test(name);
+    if (!isVideo) {
+      setMsg(s, '영상 파일이 아니에요. mp4 · webm · mov 같은 동영상 파일을 골라 주세요.');
+      return;
+    }
+    destroyYT(s);
+    clearLocal(s);
+    s.error = false;
+    s.v = '';
+    s.mode = 'local';
+    s.fileName = name || '영상';
+    s.objUrl = URL.createObjectURL(file);
+
+    var v = document.createElement('video');
+    v.className = 'localvideo';
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+    v.setAttribute('preload', 'auto');
+    v.controls = true;
+    v.setAttribute('aria-label', (s.l || '파트') + ' 내 기기 영상');
+    v.addEventListener('loadedmetadata', function () { onLocalMeta(s); });
+    v.addEventListener('loadeddata', function () { if (!s.error) hidePh(s); });
+    v.addEventListener('play', function () {
+      s._played = true;
+      hidePh(s);
+      applyRate(s);
+      updateSlotStateUI(s);
+    });
+    v.addEventListener('pause', function () { updateSlotStateUI(s); });
+    v.addEventListener('ended', function () { updateSlotStateUI(s); });
+    v.addEventListener('error', function () { onLocalError(s); });
+    s.video = v;
+    s.refs.frame.insertBefore(v, s.refs.frame.firstChild);
+    v.src = s.objUrl;
+
+    s.refs.url.value = '';
+    clearMsg(s);
+    phLoading(s, '⏳ 내 기기 영상을 여는 중이에요…');
+    updateFileUI(s);
+    updateSlotStateUI(s);
+    applySettings(s);
+    save(); scheduleUrl();
+    toast('“' + (s.l || '파트') + '”에 📁 ' + s.fileName + ' 넣었어요');
+  }
+
   /* ── 사용자 동작 ─────────────────────────── */
   function loadFromUrl(s, raw) {
     var rawStr = String(raw == null ? '' : raw).trim();
@@ -640,9 +867,12 @@
       return;
     }
     s.error = false;
+    if (s.mode === 'local') clearLocal(s);
+    s.mode = 'youtube';
     s.v = id;
     s.refs.url.value = 'https://www.youtube.com/watch?v=' + id;
     clearMsg(s);
+    updateFileUI(s);
     phLoading(s);
     updateSlotStateUI(s);
     save(); scheduleUrl();
@@ -658,9 +888,9 @@
   }
 
   function setStartFromCurrent(s) {
-    if (!s.player || !s.ready || !s.v || s.error) { toast('영상을 먼저 불러와 주세요.'); return; }
-    var cur = 0;
-    try { cur = Number(s.player.getCurrentTime()) || 0; } catch (e) { cur = 0; }
+    if (!slotPlayable(s)) { toast('영상을 먼저 불러와 주세요.'); return; }
+    var cur = getTime(s);
+    if (!isFinite(cur)) cur = 0;
     cur = Math.max(0, Math.round(cur * 10) / 10);
     s.t = cur;
     s.refs.t.value = fmtNum(cur);
@@ -669,7 +899,14 @@
   }
 
   function previewSeek(s) {
-    if (!s.player || !s.ready || !s.v || s.error) return;
+    if (!slotPlayable(s)) return;
+    if (s.mode === 'local') {
+      var v = s.video;
+      if (!v || !v.paused) return; /* 재생 중에는 방해하지 않음 */
+      seekVideo(v, s.t);
+      applyRate(s);
+      return;
+    }
     try {
       var st = s.player.getPlayerState();
       if (st === 1 || st === 3) return; /* 재생 중에는 방해하지 않음 */
@@ -688,33 +925,45 @@
   }
 
   function readySlots() {
-    return slots.filter(function (s) { return !!(s.player && s.ready && s.v && !s.error); });
+    return slots.filter(slotPlayable);
   }
 
   function playAll() {
     var list = readySlots();
     if (!list.length) {
       var anyBroken = slots.some(function (s) { return s.error; });
-      var anyLoaded = slots.some(function (s) { return !!s.v && !s.error; });
-      if (anyBroken) toast('재생할 수 없는 영상이에요. 링크를 확인해 주세요.');
+      var anyLoaded = slots.some(function (s) { return hasSource(s) && !s.error; });
+      if (anyBroken) toast('재생할 수 없는 영상이에요. 링크나 파일을 확인해 주세요.');
       else if (anyLoaded) toast('영상이 아직 준비 중이에요. 잠시 뒤에 다시 눌러 주세요.');
-      else toast('먼저 영상 링크를 넣어 주세요.');
+      else toast('먼저 유튜브 링크를 넣거나 📁 내 기기 영상을 골라 주세요.');
       return;
     }
     list.forEach(function (s) {
       applySettings(s);
       s._syncCount = 0;
       s._lastSyncSeek = 0;
-      try {
-        if (s.player.getPlayerState() === 0) s.player.seekTo(s.t, true);
-        s.player.playVideo();
-      } catch (e) { /* 무시 */ }
+      if (s.mode === 'local') {
+        var v = s.video;
+        if (!v) return;
+        try {
+          /* 끝까지 갔거나 시작한 적 없이 0초에 멈춰 있으면 시작점으로 맞춘 뒤 재생 */
+          if (v.ended || (!s._played && Math.abs(v.currentTime) < 0.01 && s.t > 0)) seekVideo(v, s.t);
+          s._played = true;
+          var pr = v.play();
+          if (pr && typeof pr.catch === 'function') pr.catch(function () { /* 자동 재생 차단·중단은 조용히 넘어감 */ });
+        } catch (e) { /* 무시 */ }
+      } else {
+        try {
+          if (s.player.getPlayerState() === 0) s.player.seekTo(s.t, true);
+          s.player.playVideo();
+        } catch (e) { /* 무시 */ }
+      }
     });
     sync.active = true;
     sync.startedAt = Date.now();
     sync.warned = false;
     sync.total = 0;
-    var waiting = slots.filter(function (s) { return s.v && !s.error && !(s.player && s.ready); }).length;
+    var waiting = slots.filter(function (s) { return hasSource(s) && !s.error && !slotPlayable(s); }).length;
     var broken = slots.filter(function (s) { return s.error; }).length;
     if (waiting) toast('아직 준비 중인 영상이 있어요. 잠시 후 다시 눌러 주세요.');
     else if (broken) toast('재생할 수 없는 영상은 빼고 재생해요.');
@@ -724,11 +973,22 @@
     var list = readySlots();
     if (!list.length) { toast('재생 중인 영상이 없어요.'); return; }
     sync.active = false;
-    list.forEach(function (s) { try { s.player.pauseVideo(); } catch (e) { /* 무시 */ } });
+    list.forEach(function (s) {
+      if (s.mode === 'local') { try { if (s.video) s.video.pause(); } catch (e) { /* 무시 */ } }
+      else { try { s.player.pauseVideo(); } catch (e) { /* 무시 */ } }
+    });
     toast('⏸ 일시정지했어요');
   }
 
   function seekSlotToStart(s) {
+    if (s.mode === 'local') {
+      var v = s.video;
+      if (!v) return;
+      try { v.pause(); } catch (e) { /* 무시 */ }
+      seekVideo(v, s.t);
+      applyRate(s);
+      return;
+    }
     try {
       var st = s.player.getPlayerState();
       if (st === 5 || st === -1) {
@@ -769,8 +1029,10 @@
   function copyShare() {
     var url = buildShareUrl();
     try { history.replaceState(null, '', url); } catch (e) { /* 무시 */ }
+    var hasLocal = slots.some(function (s) { return s.mode === 'local'; });
     function done(ok) {
-      toast(ok ? '🔗 링크를 복사했어요! 카카오톡에 붙여넣어 보내 보세요.' : '주소창의 링크를 길게 눌러 복사해 보내 주세요.');
+      if (!ok) { toast('주소창의 링크를 길게 눌러 복사해 보내 주세요.'); return; }
+      toast(hasLocal ? '🔗 링크를 복사했어요! 📁 내 기기 영상 파일은 링크에 담기지 않아요.' : '🔗 링크를 복사했어요! 카카오톡에 붙여넣어 보내 보세요.');
     }
     function legacy() {
       try {
@@ -818,8 +1080,8 @@
     if (slots.length <= 1) { toast('파트는 최소 1개는 있어야 해요'); return; }
     var idx = slots.indexOf(s);
     if (idx < 0) return;
-    try { if (s.player && typeof s.player.destroy === 'function') s.player.destroy(); } catch (e) { /* 무시 */ }
-    s.player = null;
+    destroyYT(s);
+    clearLocal(s);
     if (s.el && s.el.parentNode) s.el.parentNode.removeChild(s.el);
     slots.splice(idx, 1);
     refreshOrder(); save(); scheduleUrl();
@@ -852,6 +1114,15 @@
       try { r.url.blur(); } catch (e) { /* 무시 */ }
     });
 
+    r.filebtn.addEventListener('click', function () {
+      try { r.filein.click(); } catch (e) { /* 무시 */ }
+    });
+    r.filein.addEventListener('change', function () {
+      var f = r.filein.files && r.filein.files[0];
+      try { r.filein.value = ''; } catch (e) { /* 같은 파일을 다시 고를 수 있게 비워 둠 */ }
+      if (f) loadLocalFile(s, f);
+    });
+
     r.t.addEventListener('input', function () {
       var raw = r.t.value.trim();
       if (raw === '') return;
@@ -864,6 +1135,7 @@
       }
     });
     r.t.addEventListener('change', function () {
+      if (tInputTimer) { clearTimeout(tInputTimer); tInputTimer = null; }
       var v = parseSec(r.t.value, 0);
       s.t = v;
       r.t.value = fmtNum(v);
@@ -873,6 +1145,7 @@
 
     for (var i = 0; i < r.nudge.length; i++) {
       r.nudge[i].addEventListener('click', function () {
+        if (tInputTimer) { clearTimeout(tInputTimer); tInputTimer = null; }
         var d = parseFloat(this.getAttribute('data-d')) || 0;
         setStart(s, Math.max(0, s.t + d));
         previewSeek(s);
@@ -892,6 +1165,20 @@
 
   /* ── 시간 표시 갱신 ──────────────────────── */
   function updateNow(s) {
+    if (s.mode === 'local') {
+      var v = s.video;
+      if (!v || !s.objUrl || s.error) return;
+      try {
+        var lt = v.currentTime;
+        if (typeof lt === 'number' && isFinite(lt)) s.refs.now.textContent = '지금 ' + fmtTime(lt);
+        var lst = localState(s);
+        if (lst !== s.ytState) {
+          s.ytState = lst;
+          updateSlotStateUI(s);
+        }
+      } catch (e) { /* 무시 */ }
+      return;
+    }
     if (!s.player || !s.ready || !s.v || s.error) return;
     try {
       var t = s.player.getCurrentTime();
@@ -912,15 +1199,14 @@
     var list = readySlots();
     if (list.length < 2) return;
     var playing = 0;
-    for (var i = 0; i < list.length; i++) { if (list[i].ytState === 1) playing++; }
+    for (var i = 0; i < list.length; i++) { if (slotState(list[i]) === 1) playing++; }
     if (playing === 0) { sync.active = false; return; }
     if (playing < list.length) return; /* 한 영상이라도 준비/버퍼링 중이면 기다림 */
     var el = [];
     var ref = -Infinity;
     for (var j = 0; j < list.length; j++) {
       var s = list[j];
-      var cur = 0;
-      try { cur = Number(s.player.getCurrentTime()); } catch (e) { return; }
+      var cur = getTime(s);
       if (!isFinite(cur)) return;
       var e = cur - s.t;
       el.push(e);
@@ -940,7 +1226,7 @@
       slot._lastSyncSeek = now;
       slot._syncCount = (slot._syncCount || 0) + 1;
       sync.total = (sync.total || 0) + 1;
-      try { slot.player.seekTo(slot.t + ref, true); } catch (e2) { /* 무시 */ }
+      seekAbs(slot, slot.t + ref);
     }
   }
 
@@ -987,6 +1273,9 @@
     parseRate: parseRate,
     fmtTime: fmtTime,
     buildShareUrl: buildShareUrl,
+    localState: localState,
+    slotState: slotState,
+    getTime: getTime,
     slots: function () { return slots; },
     state: function () { return state; }
   };
