@@ -213,6 +213,8 @@
   var toastTimer = null;
   var tInputTimer = null;
   var rateWarned = {};
+  var lastSyncCheck = 0;
+  var sync = { active: false, startedAt: 0, warned: false };
 
   var gridEl = document.getElementById('grid');
   var btnAdd = document.getElementById('btnAdd');
@@ -546,6 +548,7 @@
       s.player = new window.YT.Player(host.id, {
         width: '100%',
         height: '100%',
+        videoId: s.v,
         playerVars: pv,
         events: {
           onReady: function () { onPlayerReady(s); },
@@ -700,11 +703,16 @@
     }
     list.forEach(function (s) {
       applySettings(s);
+      s._syncCount = 0;
+      s._lastSyncSeek = 0;
       try {
         if (s.player.getPlayerState() === 0) s.player.seekTo(s.t, true);
         s.player.playVideo();
       } catch (e) { /* 무시 */ }
     });
+    sync.active = true;
+    sync.startedAt = Date.now();
+    sync.warned = false;
     var waiting = slots.filter(function (s) { return s.v && !s.error && !(s.player && s.ready); }).length;
     var broken = slots.filter(function (s) { return s.error; }).length;
     if (waiting) toast('아직 준비 중인 영상이 있어요. 잠시 후 다시 눌러 주세요.');
@@ -714,6 +722,7 @@
   function pauseAll() {
     var list = readySlots();
     if (!list.length) { toast('재생 중인 영상이 없어요.'); return; }
+    sync.active = false;
     list.forEach(function (s) { try { s.player.pauseVideo(); } catch (e) { /* 무시 */ } });
     toast('⏸ 일시정지했어요');
   }
@@ -734,6 +743,7 @@
   function restartAll() {
     var list = readySlots();
     if (!list.length) { toast('먼저 영상 링크를 넣어 주세요.'); return; }
+    sync.active = false;
     list.forEach(seekSlotToStart);
     toast('↺ 시작점으로 되돌렸어요. ▶ 동시 재생을 누르면 시작해요');
   }
@@ -893,9 +903,50 @@
     } catch (e) { /* 무시 */ }
   }
 
+  /* 달리기 시작한 영상들이 서로 어긋나면(버퍼링 차이 등) 뒤처진 영상을 앞으로 당겨 맞춘다. */
+  function syncCheck() {
+    if (!sync.active) return;
+    var now = Date.now();
+    if (now - sync.startedAt < 1200) return;
+    var list = readySlots();
+    if (list.length < 2) return;
+    var playing = 0;
+    for (var i = 0; i < list.length; i++) { if (list[i].ytState === 1) playing++; }
+    if (playing === 0) { sync.active = false; return; }
+    if (playing < list.length) return; /* 한 영상이라도 준비/버퍼링 중이면 기다림 */
+    var el = [];
+    var ref = -Infinity;
+    for (var j = 0; j < list.length; j++) {
+      var s = list[j];
+      var cur = 0;
+      try { cur = Number(s.player.getCurrentTime()); } catch (e) { return; }
+      if (!isFinite(cur)) return;
+      var e = cur - s.t;
+      el.push(e);
+      if (e > ref) ref = e;
+    }
+    for (var k = 0; k < list.length; k++) {
+      var slot = list[k];
+      if (ref - el[k] <= 0.25) continue;
+      if (now - (slot._lastSyncSeek || 0) < 3000) continue;
+      if ((slot._syncCount || 0) >= 4) {
+        if (!sync.warned) {
+          sync.warned = true;
+          toast('“' + (slot.l || '파트') + '” 영상이 자주 끊겨서 자동 맞춤을 멈췄어요. 잠시 후 다시 ▶ 동시 재생을 눌러 주세요.');
+        }
+        continue;
+      }
+      slot._lastSyncSeek = now;
+      slot._syncCount = (slot._syncCount || 0) + 1;
+      try { slot.player.seekTo(slot.t + ref, true); } catch (e2) { /* 무시 */ }
+    }
+  }
+
   function startTicker() {
     setInterval(function () {
       for (var i = 0; i < slots.length; i++) updateNow(slots[i]);
+      var now = Date.now();
+      if (now - lastSyncCheck >= 600) { lastSyncCheck = now; syncCheck(); }
     }, 200);
   }
 
