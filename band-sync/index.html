@@ -20,6 +20,7 @@
     --bg:#f1f3f8; --card:#ffffff; --ink:#131a27; --muted:#5a6477; --line:#d9deea; --soft:#eaeef6;
     --brand:#2f55d4; --brand-2:#2343b0; --on-brand:#ffffff;
     --msg-bg:#fdebe9; --msg-ink:#982a1f;
+    --ok-bg:#e3f5ee; --ok-line:#b7e2d2; --ok:#0b6b5a;
     --shadow:0 2px 12px rgba(18,28,58,.06);
     --ph-ink:#c3cbdb; --ph-err:#ffc4ba;
   }
@@ -28,6 +29,7 @@
       --bg:#0d1016; --card:#161b25; --ink:#eef2f9; --muted:#9ba5b9; --line:#2a3140; --soft:#1d2432;
       --brand:#3f63e6; --brand-2:#3352c6; --on-brand:#ffffff;
       --msg-bg:#3b1c18; --msg-ink:#ffb6aa;
+      --ok-bg:#12332c; --ok-line:#1f5c4f; --ok:#7fe0c6;
       --shadow:0 2px 12px rgba(0,0,0,.35);
       --ph-ink:#8d97ad; --ph-err:#ffb4a8;
     }
@@ -125,6 +127,10 @@
   .chip{display:inline-block;max-width:100%;padding:3px 10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
   .chip[hidden]{display:none}
   .filehint{flex:1 1 100%;word-break:keep-all}
+  .filedelete{flex:0 0 auto;padding:0 10px;font-size:13px;background:var(--soft);color:var(--muted)}
+  .filedelete[hidden]{display:none}
+  .savedbadge{display:inline-block;max-width:100%;padding:3px 9px;border-radius:999px;background:var(--ok-bg);border:1px solid var(--ok-line);color:var(--ok);font-weight:800;font-size:12px;white-space:nowrap;vertical-align:middle}
+  .savedbadge[hidden]{display:none}
 
   .msg{display:none;margin:0;padding:9px 11px;border-radius:10px;background:var(--msg-bg);color:var(--msg-ink);font-size:13px;line-height:1.5;font-weight:600;word-break:keep-all}
   .msg.on{display:block}
@@ -166,6 +172,18 @@
   .addwrap{display:flex;justify-content:center;margin:14px 0 4px}
   .add{min-height:50px;padding:0 22px;font-size:16px;border-style:dashed;border-width:2px;border-radius:14px;background:var(--card);color:var(--ink)}
   .add:disabled{font-size:14.5px;font-weight:700}
+
+  .storage{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:860px;margin:14px auto 0;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--shadow)}
+  .storage[hidden]{display:none}
+  .storage-info{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .storage-sum{font-size:13.5px;font-weight:800;color:var(--ink)}
+  .storage-hint{font-size:12px;color:var(--muted);line-height:1.45;word-break:keep-all}
+  .storage-acts{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .storage-clear{min-height:42px;font-size:13px;padding:0 12px;background:var(--soft)}
+  .storage-clear[hidden]{display:none}
+  .storage-confirm{display:inline-flex;gap:6px;align-items:center}
+  .storage-confirm[hidden]{display:none}
+  .storage-yes{min-height:42px;font-size:13px;padding:0 12px;background:#c0392b;border-color:#c0392b;color:#fff}
 
   .tips{max-width:960px;margin:20px auto 0;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:13px 15px;font-size:13.5px;line-height:1.65;color:var(--muted)}
   .tips p{margin:0;word-break:keep-all}
@@ -220,12 +238,27 @@
       <button id="btnAdd" class="btn add" type="button">＋ 파트 추가</button>
     </div>
 
+    <div class="storage" id="storageBar" hidden>
+      <div class="storage-info">
+        <span class="storage-sum" id="storageSummary"></span>
+        <span class="storage-hint">이 기기 브라우저에만 저장된 영상이에요. 공간을 비우려면 지울 수 있어요.</span>
+      </div>
+      <div class="storage-acts">
+        <button id="btnClearStored" class="btn storage-clear" type="button">저장된 영상 모두 지우기</button>
+        <span class="storage-confirm" id="storageConfirm" hidden>
+          <button id="btnClearStoredYes" class="btn storage-yes" type="button">정말 지울게요</button>
+          <button id="btnClearStoredNo" class="btn" type="button">취소</button>
+        </span>
+      </div>
+    </div>
+
     <div class="tips">
       <p>💡 <b>처음 한 번은</b> 폰·태블릿 브라우저 정책 때문에 자동 재생이 막힐 수 있어요. 각 영상의 재생 버튼(▶)을 한 번 눌러 준 뒤 위의 <b>▶ 동시 재생</b>을 누르면 부드럽게 맞춰져요.</p>
       <p>🎧 두 영상 모두 원곡이 크게 깔려 있으면 소리가 겹쳐요. 보면서 연주하는 영상은 <b>음소거</b>로 두고, 기준이 되는 영상 하나만 소리를 켜 두는 게 편해요.</p>
-      <p>📁 <b>내 기기 영상</b>은 폰·태블릿·PC에 저장된 동영상 파일(mp4·webm·mov 등)을 그대로 틀어요. 파일은 서버에 올라가지 않고 이 화면에서만 재생돼요. 새로 열면 다시 선택해 주세요. 유튜브 영상과 섞어서 써도 돼요.</p>
+      <p>📁 <b>내 기기 영상</b>은 폰·태블릿·PC에 저장된 동영상 파일(mp4·webm·mov 등)을 그대로 틀어요. 파일은 서버에 올라가지 않고 <b>이 기기 브라우저에 자동으로 저장</b>돼서, 다음에 열면 다시 고르지 않아도 바로 틀 수 있어요. 같은 파트에 다른 파일을 고르면 새 영상으로 바뀌어요. 유튜브 영상과 섞어서 써도 돼요.</p>
       <p>🔗 <b>연동 재생</b>이 켜져 있으면 아무 영상이나 ▶ 눌러도 다 같이 출발해요! (한 파트만 따로 들을 땐 끄기)</p>
       <p>✨ <b>소리 자동 싱크</b>는 내 기기 영상 2개 이상을 불러온 뒤 누르면, 각 영상의 소리에서 박자·음이 바뀌는 지점을 찾아 시작점을 저절로 맞춰 줘요. 결과가 아쉬우면 <b>-0.1초 · +0.1초</b> 버튼으로 살짝 조절하세요. 유튜브 영상은 건드리지 않아요.</p>
+      <p>💾 저장된 영상은 <b>이 기기·이 브라우저에만</b> 남아요. 다른 기기나 다른 브라우저에서는 그 기기의 파일을 골라 주세요. 카카오톡 미리보기 창처럼 앱 안에서 연 경우에는 저장이 지워질 수 있으니, 크롬·사파리 같은 브라우저로 열어 두면 더 오래 남아요. 브라우저 방문 기록/저장 데이터를 지우면 저장된 영상도 지워져요.</p>
     </div>
   </main>
 
@@ -265,6 +298,12 @@
   var btnAutoSync = document.getElementById('btnAutoSync');
   var syncInfoEl = document.getElementById('syncInfo');
   var btnLinked = document.getElementById('btnLinked');
+  var storageBarEl = document.getElementById('storageBar');
+  var storageSummaryEl = document.getElementById('storageSummary');
+  var storageConfirmEl = document.getElementById('storageConfirm');
+  var btnClearStoredEl = document.getElementById('btnClearStored');
+  var btnClearStoredYesEl = document.getElementById('btnClearStoredYes');
+  var btnClearStoredNoEl = document.getElementById('btnClearStoredNo');
 
   /* ── 작은 도우미 ─────────────────────────── */
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
@@ -311,6 +350,179 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove('on'); toastTimer = null; }, ms || 3200);
   }
 
+  /* ── 💾 기기에 영상 자동 저장 (IndexedDB) ─────────────────
+     - 동시 재생(index.html)과 함께 합주 방(room.html)은 같은 DB를 쓰되
+       서로 다른 저장소(index_videos / room_videos)를 써서 부딪히지 않는다.
+     - 영상 원본은 이 기기 브라우저 안에만 저장된다. 서버·localStorage·공유 링크로는 보내지 않는다. */
+  var MEDIA_DB_NAME = 'band-sync-media-v1';
+  var MEDIA_DB_VER = 1;
+  var MEDIA_STORES = ['index_videos', 'room_videos'];
+  var MEDIA_STORE = 'index_videos';
+  var mediaDb = { promised: null, db: null, reason: '' };
+  var mediaQueue = Promise.resolve();
+  var storeStats = { count: 0, bytes: 0 };
+
+  function guessVideoType(name) {
+    name = String(name || '').toLowerCase();
+    if (/\.webm$/.test(name)) return 'video/webm';
+    if (/\.mov$/.test(name)) return 'video/quicktime';
+    if (/\.mkv$/.test(name)) return 'video/x-matroska';
+    return 'video/mp4';
+  }
+  function newSlotKey() {
+    return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  function fmtStoreSize(b) {
+    b = Number(b) || 0;
+    if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+    if (b >= 1024) return Math.round(b / 1024) + ' KB';
+    return b + ' B';
+  }
+  function mediaDbReset() {
+    if (mediaDb.db) { try { mediaDb.db.close(); } catch (e) { /* 무시 */ } }
+    mediaDb.db = null;
+    mediaDb.promised = null;
+  }
+  function mediaDbOpen() {
+    if (mediaDb.db) return Promise.resolve(mediaDb.db);
+    if (mediaDb.promised) return mediaDb.promised;
+    mediaDb.promised = new Promise(function (resolve) {
+      var idb = null;
+      try { idb = window.indexedDB || null; } catch (e) { idb = null; }
+      if (!idb) { mediaDb.reason = 'unavailable'; mediaDb.promised = null; resolve(null); return; }
+      var req;
+      try { req = idb.open(MEDIA_DB_NAME, MEDIA_DB_VER); }
+      catch (e2) { mediaDb.reason = (e2 && e2.name) || 'unavailable'; mediaDb.promised = null; resolve(null); return; }
+      var settled = false;
+      function done(db) {
+        if (settled) return;
+        settled = true;
+        mediaDb.db = db || null;
+        if (!db) { mediaDb.promised = null; resolve(null); }
+        else {
+          try { db.onversionchange = function () { mediaDbReset(); }; } catch (e4) { /* 무시 */ }
+          resolve(db);
+        }
+      }
+      req.onupgradeneeded = function () {
+        try {
+          var db = req.result;
+          for (var i = 0; i < MEDIA_STORES.length; i++) {
+            if (!db.objectStoreNames.contains(MEDIA_STORES[i])) db.createObjectStore(MEDIA_STORES[i], { keyPath: 'key' });
+          }
+        } catch (e3) { /* 무시 */ }
+      };
+      req.onsuccess = function () { done(req.result); };
+      req.onerror = function () { mediaDb.reason = (req.error && req.error.name) || 'open'; done(null); };
+      req.onblocked = function () { mediaDb.reason = 'blocked'; done(null); };
+      setTimeout(function () { if (!settled) { mediaDb.reason = mediaDb.reason || 'timeout'; done(null); } }, 5000);
+    });
+    return mediaDb.promised;
+  }
+  /* 한 번에 하나씩 순서대로 실행해서 "저장 → 삭제" 같은 순서가 뒤집히지 않게 한다 */
+  function mediaOp(fn) {
+    var p = mediaQueue.then(fn, fn);
+    mediaQueue = p.then(function () {}, function () {});
+    return p;
+  }
+  function mediaTx(mode, fn) {
+    return mediaDbOpen().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        var result = null, failed = false, settled = false;
+        function finish(v) { if (settled) return; settled = true; resolve(failed ? null : v); }
+        var tx;
+        try { tx = db.transaction(MEDIA_STORE, mode); }
+        catch (e) { mediaDb.reason = (e && e.name) || 'tx'; mediaDbReset(); finish(null); return; }
+        tx.oncomplete = function () { finish(result); };
+        tx.onerror = function () { failed = true; mediaDb.reason = (tx.error && tx.error.name) || mediaDb.reason || 'error'; };
+        tx.onabort = function () { failed = true; mediaDb.reason = (tx.error && tx.error.name) || mediaDb.reason || 'abort'; finish(null); };
+        try {
+          fn(tx.objectStore(MEDIA_STORE), tx, function (v) { result = v; });
+        } catch (e2) {
+          failed = true; mediaDb.reason = (e2 && e2.name) || 'error';
+          try { tx.abort(); } catch (e3) { /* 무시 */ }
+          finish(null);
+        }
+      });
+    }, function () { return null; });
+  }
+  function idbPut(rec) {
+    return mediaTx('readwrite', function (store, tx, set) {
+      var r = store.put(rec);
+      r.onsuccess = function () { set(true); };
+      r.onerror = function () { if (r.error && r.error.name) mediaDb.reason = r.error.name; };
+    }).then(function (v) { return v === true; });
+  }
+  function idbGet(key) {
+    return mediaTx('readonly', function (store, tx, set) {
+      var r = store.get(key);
+      r.onsuccess = function () { set(r.result || null); };
+    });
+  }
+  function idbDelete(key) {
+    return mediaTx('readwrite', function (store, tx, set) {
+      var r = store.delete(key);
+      r.onsuccess = function () { set(true); };
+    }).then(function (v) { return v === true; });
+  }
+  function idbAll() {
+    return mediaTx('readonly', function (store, tx, set) {
+      var r = store.getAll();
+      r.onsuccess = function () { set(r.result || []); };
+    }).then(function (v) { return v || []; });
+  }
+  function idbClear() {
+    return mediaTx('readwrite', function (store, tx, set) {
+      var r = store.clear();
+      r.onsuccess = function () { set(true); };
+    }).then(function (v) { return v === true; });
+  }
+  function idbStats() {
+    return mediaTx('readonly', function (store, tx, set) {
+      var count = 0, bytes = 0;
+      var r = store.openCursor();
+      r.onsuccess = function () {
+        var cur = r.result;
+        if (!cur) { set({ count: count, bytes: bytes }); return; }
+        count++;
+        bytes += Number(cur.value && cur.value.size) || 0;
+        try { cur.continue(); } catch (e) { /* 무시 */ }
+      };
+    }).then(function (v) { return v || { count: 0, bytes: 0 }; });
+  }
+
+  /* ── 저장된 영상 현황(아래 저장 바) ─────────── */
+  function renderStorageUI() {
+    if (!storageBarEl) return;
+    var n = storeStats.count;
+    if (!n) {
+      storageBarEl.hidden = true;
+      if (storageConfirmEl) storageConfirmEl.hidden = true;
+      if (btnClearStoredEl) btnClearStoredEl.hidden = false;
+      if (storageSummaryEl) storageSummaryEl.textContent = '';
+      return;
+    }
+    storageBarEl.hidden = false;
+    if (storageSummaryEl) storageSummaryEl.textContent = '💾 저장됨 · ' + n + '개 · ' + fmtStoreSize(storeStats.bytes);
+  }
+  function refreshStorageUI() {
+    return mediaOp(function () { return idbStats(); }).then(function (st) {
+      storeStats = st || { count: 0, bytes: 0 };
+      renderStorageUI();
+      return storeStats;
+    });
+  }
+  function askClearStored() {
+    if (!storeStats.count) return;
+    if (btnClearStoredEl) btnClearStoredEl.hidden = true;
+    if (storageConfirmEl) storageConfirmEl.hidden = false;
+  }
+  function cancelClearStored() {
+    if (storageConfirmEl) storageConfirmEl.hidden = true;
+    if (btnClearStoredEl) btnClearStoredEl.hidden = false;
+  }
+
   /* ── 🔗 연동 재생 도우미 ─────────────────── */
   function nowMs() {
     try { if (window.performance && typeof performance.now === 'function') return performance.now(); } catch (e) { /* 무시 */ }
@@ -335,9 +547,11 @@
     var label = (typeof src.l === 'string' && src.l.trim()) ? src.l.trim().slice(0, 14) : baseLabel(i);
     var v = cleanId(src.v);
     var local = !v && (src.k === 'local' || src.k === 'l' || src.k === true);
+    var pk = (typeof src.pk === 'string' && /^[A-Za-z0-9_-]{4,32}$/.test(src.pk)) ? src.pk : newSlotKey();
     return {
       v: v,
       k: local ? 'local' : '',
+      pk: pk, /* 이 파트 칸이 기기에 저장한 영상(IndexedDB)을 찾을 때 쓰는 고정 열쇠 */
       t: parseSec(src.t, 0),
       l: label,
       m: ('m' in src) ? !!src.m : (i > 0),
@@ -369,8 +583,9 @@
     try {
       var out = { rate: state.rate, linked: state.linked ? 1 : 0, players: slots.map(function (s) {
         var local = s.mode === 'local';
-        /* 내 기기 영상(blob:) 주소는 저장하지 않고 '이 자리는 내 기기 영상 자리'라는 표시만 남긴다 */
-        return { v: local ? '' : s.v, k: local ? 'local' : '', t: s.t, l: s.l, m: s.m, vol: s.vol };
+        /* 내 기기 영상(blob:) 주소는 저장하지 않고 '이 자리는 내 기기 영상 자리'라는 표시만 남긴다.
+           영상 내용은 IndexedDB에 pk 열쇠로 따로 저장된다. */
+        return { v: local ? '' : s.v, k: local ? 'local' : '', pk: s.pk, t: s.t, l: s.l, m: s.m, vol: s.vol };
       }) };
       localStorage.setItem(LS_KEY, JSON.stringify(out));
     } catch (e) { /* 저장 공간이 막혀 있어도 동작은 계속 */ }
@@ -386,6 +601,7 @@
       var local = s.mode === 'local';
       p.set('v' + k, local ? '' : (s.v || ''));
       if (local) p.set('k' + k, 'local');
+      if (s.pk) p.set('pk' + k, s.pk);
       p.set('t' + k, fmtNum(s.t));
       p.set('l' + k, s.l || '');
       p.set('m' + k, s.m ? '1' : '0');
@@ -433,7 +649,8 @@
         t: sp.get('t' + idx),
         l: (rawL == null) ? d.l : rawL,
         m: sp.has('m' + idx) ? (sp.get('m' + idx) === '1') : d.m,
-        vol: sp.has('vol' + idx) ? sp.get('vol' + idx) : 100
+        vol: sp.has('vol' + idx) ? sp.get('vol' + idx) : 100,
+        pk: sp.get('pk' + idx) || ''
       }));
     }
     return { players: players, rate: parseRate(sp.get('r')) };
@@ -453,9 +670,10 @@
       '</form>' +
       '<div class="filerow">' +
         '<button class="btn filebtn" type="button">📁 내 기기 영상</button>' +
+        '<button class="btn filedelete" type="button" hidden aria-label="' + n + '번 파트에 저장된 영상 삭제" title="이 기기에 저장된 이 파트 영상을 지워요">🗑 저장 영상 삭제</button>' +
         '<input class="filein" type="file" accept="video/*" hidden>' +
       '</div>' +
-      '<div class="filebar" hidden><span class="chip" hidden></span><span class="filehint"></span></div>' +
+      '<div class="filebar" hidden><span class="chip" hidden></span><span class="savedbadge" hidden></span><span class="filehint"></span></div>' +
       '<p class="msg" role="alert"></p>' +
       '<div class="frame"><div class="ph"><div class="ph-txt"></div></div></div>' +
       '<div class="timebar"><span class="now">지금 0:00.0</span><span class="pstate"></span></div>' +
@@ -487,8 +705,10 @@
   function createSlot(data, idx) {
     var s = {
       uid: ++uidSeq, v: data.v, t: data.t, l: data.l, m: data.m, vol: data.vol,
+      pk: data.pk || newSlotKey(),
       mode: data.k === 'local' ? 'local' : 'youtube',
       fileName: '', localFile: null, objUrl: null, video: null, _played: false,
+      savedOnDevice: false, _saving: false, _mediaTok: 0, _storeMsg: '',
       player: null, ready: false, error: false, ytState: -1
     };
     var el = document.createElement('section');
@@ -504,9 +724,11 @@
       form: el.querySelector('.loadrow'),
       url: el.querySelector('.url'),
       filebtn: el.querySelector('.filebtn'),
+      filedelete: el.querySelector('.filedelete'),
       filein: el.querySelector('.filein'),
       filebar: el.querySelector('.filebar'),
       chip: el.querySelector('.chip'),
+      savedbadge: el.querySelector('.savedbadge'),
       filehint: el.querySelector('.filehint'),
       msg: el.querySelector('.msg'),
       frame: el.querySelector('.frame'),
@@ -556,7 +778,7 @@
   function phIdle(s) { s.el.classList.remove('has-video'); s.refs.ph.className = 'ph'; s.refs.phtxt.innerHTML = PH_IDLE; }
   function phLoading(s, text) { s.el.classList.remove('has-video'); s.refs.ph.className = 'ph'; s.refs.phtxt.textContent = text || '⏳ 영상을 불러오는 중이에요…'; }
   function phError(s, text) { s.el.classList.remove('has-video'); s.refs.ph.className = 'ph err'; s.refs.phtxt.textContent = '⚠️ ' + text; }
-  function phLocalEmpty(s) { s.el.classList.remove('has-video'); s.refs.ph.className = 'ph'; s.refs.phtxt.innerHTML = '<b>📁 내 기기 영상</b><br>기기에 있는 영상 파일은 새로 열 때 다시 선택해 주세요'; }
+  function phLocalEmpty(s) { s.el.classList.remove('has-video'); s.refs.ph.className = 'ph'; s.refs.phtxt.innerHTML = '<b>📁 내 기기 영상</b><br>영상 파일을 고르면 이 기기에 자동으로 저장돼요'; }
   function hidePh(s) { s.el.classList.add('has-video'); }
 
   function setMsg(s, text) { s.refs.msg.textContent = text; s.refs.msg.classList.add('on'); }
@@ -613,22 +835,32 @@
     var local = s.mode === 'local';
     s.refs.filebtn.classList.toggle('on', local);
     s.refs.filebar.hidden = !local;
+    if (s.refs.filedelete) s.refs.filedelete.hidden = !(local && (s.savedOnDevice || s._saving));
     if (!local) {
       s.refs.chip.hidden = true;
       s.refs.chip.textContent = '';
       s.refs.filehint.textContent = '';
+      if (s.refs.savedbadge) { s.refs.savedbadge.hidden = true; s.refs.savedbadge.textContent = ''; }
       return;
     }
     if (s.fileName) {
       s.refs.chip.hidden = false;
       s.refs.chip.textContent = '📁 ' + s.fileName;
       s.refs.chip.title = s.fileName;
-      s.refs.filehint.textContent = '내 기기 영상은 서버에 올라가지 않고 이 화면에서만 재생돼요.';
+      if (s.refs.savedbadge) {
+        if (s.savedOnDevice) { s.refs.savedbadge.hidden = false; s.refs.savedbadge.textContent = '💾 기기 저장됨'; }
+        else if (s._saving) { s.refs.savedbadge.hidden = false; s.refs.savedbadge.textContent = '💾 저장 중…'; }
+        else { s.refs.savedbadge.hidden = true; s.refs.savedbadge.textContent = ''; }
+      }
+      s.refs.filehint.textContent = s.savedOnDevice
+        ? '이 기기에 저장돼서 다음에 열 때 바로 불러와요. (서버에는 안 올라가요)'
+        : '내 기기 영상은 서버에 올라가지 않고 이 화면에서만 재생돼요.';
     } else {
       s.refs.chip.hidden = true;
       s.refs.chip.textContent = '';
       s.refs.chip.removeAttribute('title');
-      s.refs.filehint.textContent = '기기에 있는 영상 파일은 새로 열 때 다시 선택해 주세요.';
+      if (s.refs.savedbadge) { s.refs.savedbadge.hidden = true; s.refs.savedbadge.textContent = ''; }
+      s.refs.filehint.textContent = '영상 파일을 고르면 이 기기에 자동으로 저장돼요.';
     }
   }
 
@@ -883,22 +1115,27 @@
     toast('⚠️ ' + (s.l || '파트') + ' 영상 파일을 재생할 수 없어요');
   }
 
-  function loadLocalFile(s, file) {
+  function loadLocalFile(s, file, opts) {
+    opts = opts || {};
     if (!file) return;
-    var name = String(file.name || '').slice(0, 60);
-    var isVideo = /^video\//i.test(file.type || '') || /\.(mp4|m4v|webm|mov|mkv|ogv|ogm|3gp|3g2|avi|ts|mts|m2ts)$/i.test(name);
+    var name = String(opts.name || file.name || '').slice(0, 60);
+    var isVideo = !!opts.restored || /^video\//i.test(file.type || '') || /\.(mp4|m4v|webm|mov|mkv|ogv|ogm|3gp|3g2|avi|ts|mts|m2ts)$/i.test(name);
     if (!isVideo) {
       setMsg(s, '영상 파일이 아니에요. mp4 · webm · mov 같은 동영상 파일을 골라 주세요.');
       return;
     }
     destroyYT(s);
     clearLocal(s);
+    s._mediaTok++;
+    s._storeMsg = '';
     s.error = false;
     s.v = '';
     s.mode = 'local';
     s.fileName = name || '영상';
     s.localFile = file;
     s.objUrl = URL.createObjectURL(file);
+    s.savedOnDevice = !!opts.restored;
+    s._saving = false;
 
     var v = document.createElement('video');
     v.className = 'localvideo';
@@ -931,13 +1168,153 @@
 
     s.refs.url.value = '';
     clearMsg(s);
-    phLoading(s, '⏳ 내 기기 영상을 여는 중이에요…');
+    phLoading(s, opts.restored ? '⏳ 저장된 영상을 여는 중이에요…' : '⏳ 내 기기 영상을 여는 중이에요…');
     updateFileUI(s);
     updateSlotStateUI(s);
     applySettings(s);
     save(); scheduleUrl();
     updateAutoSyncUI();
-    toast('“' + (s.l || '파트') + '”에 📁 ' + s.fileName + ' 넣었어요');
+    if (opts.restored) {
+      updateFileUI(s);
+    } else {
+      updateFileUI(s);
+      saveSlotStored(s);
+      toast('“' + (s.l || '파트') + '”에 📁 ' + s.fileName + ' 넣었어요');
+    }
+  }
+
+  /* ── 파트별 기기 저장(IndexedDB) ──────────────── */
+  function setStoreMsg(s, text) {
+    s._storeMsg = text || '';
+    setMsg(s, text);
+  }
+  function clearStoreMsg(s) {
+    if (!s._storeMsg) return;
+    s._storeMsg = '';
+    if (!s.error) clearMsg(s);
+  }
+
+  /* 이 파트의 영상을 이 기기에 저장한다 (같은 파트에 새 파일을 고르면 덮어쓰기) */
+  function saveSlotStored(s) {
+    if (!s || s.mode !== 'local' || !s.localFile || !s.pk) return;
+    var tok = ++s._mediaTok;
+    var blob = s.localFile;
+    var name = s.fileName || '영상';
+    var rec = {
+      key: s.pk,
+      blob: blob,
+      name: name,
+      type: blob.type || guessVideoType(name),
+      size: Number(blob.size) || 0,
+      updatedAt: Date.now()
+    };
+    s._saving = true;
+    s.savedOnDevice = false;
+    updateFileUI(s);
+    mediaOp(function () { return idbPut(rec); }).then(function (ok) {
+      if (s._mediaTok !== tok) { refreshStorageUI(); return; }
+      s._saving = false;
+      if (ok) {
+        s.savedOnDevice = true;
+        clearStoreMsg(s);
+      } else {
+        s.savedOnDevice = false;
+        if (mediaDb.reason === 'QuotaExceededError') {
+          setStoreMsg(s, '브라우저 저장 공간이 부족해서 이 영상은 임시로만 불러왔어요. 새로 열면 다시 골라야 해요. (아래 “저장된 영상 모두 지우기”로 공간을 비울 수 있어요)');
+        } else {
+          setStoreMsg(s, '이 브라우저에서는 기기 저장을 쓸 수 없어서 이 영상은 임시로만 불러왔어요. 새로 열면 다시 골라야 해요. (시크릿 모드에서는 저장이 막힐 수 있어요)');
+        }
+        updateFileUI(s);
+        toast('⚠️ 이 영상은 기기에 저장하지 못했어요. 이번에만 임시로 재생돼요.', 4500);
+      }
+      updateFileUI(s);
+      refreshStorageUI();
+    }, function () {
+      if (s._mediaTok !== tok) return;
+      s._saving = false;
+      s.savedOnDevice = false;
+      updateFileUI(s);
+      refreshStorageUI();
+    });
+  }
+
+  /* 이 파트의 저장 영상을 지운다 (파트가 YouTube로 바뀜·빼기·저장 삭제 버튼) */
+  function forgetSlotStored(s, opts) {
+    opts = opts || {};
+    if (!s) return;
+    s._mediaTok++;
+    s.savedOnDevice = false;
+    s._saving = false;
+    if (!s.pk) return;
+    var key = s.pk;
+    mediaOp(function () { return idbDelete(key); }).then(function () {
+      if (!opts.quiet) refreshStorageUI();
+    });
+  }
+
+  /* 🗑 저장 영상 삭제 — 이 파트에 저장된 영상을 지우고 파트를 빈 칸으로 되돌린다 */
+  function deleteStoredForSlot(s) {
+    if (!s || s.mode !== 'local') return;
+    var hadName = s.fileName || '영상';
+    forgetSlotStored(s);
+    clearLocal(s);
+    s._storeMsg = '';
+    s.mode = 'youtube';
+    s.v = '';
+    s.error = false;
+    clearMsg(s);
+    syncSlotUI(s);
+    save(); scheduleUrl(); updateAutoSyncUI();
+    toast('“' + (s.l || '파트') + '”에 저장된 영상을 지웠어요 (' + hadName + ')');
+  }
+
+  /* 페이지를 열면 저장된 영상을 파트에 다시 올린다 */
+  function restoreStoredVideos() {
+    var targets = slots.filter(function (s) { return s.mode === 'local' && s.pk; });
+    if (!targets.length) { refreshStorageUI(); return; }
+    mediaOp(function () { return idbAll(); }).then(function (all) {
+      var map = {};
+      (all || []).forEach(function (rec) { if (rec && rec.key) map[rec.key] = rec; });
+      var n = 0;
+      targets.forEach(function (s) {
+        if (slots.indexOf(s) < 0 || s.mode !== 'local') return;
+        var rec = map[s.pk];
+        if (!rec || !rec.blob) return;
+        var blob = rec.blob;
+        if (rec.type && blob.type !== rec.type) {
+          try { blob = new Blob([rec.blob], { type: rec.type }); } catch (e) { blob = rec.blob; }
+        }
+        loadLocalFile(s, blob, { restored: true, name: rec.name || '영상' });
+        n++;
+      });
+      refreshStorageUI();
+      if (n > 0) toast('💾 저장된 영상 ' + n + '개를 불러왔어요');
+    });
+  }
+
+  function clearAllStored() {
+    var before = { count: storeStats.count, bytes: storeStats.bytes };
+    slots.forEach(function (s) {
+      if (s.mode !== 'local') return;
+      s._mediaTok++;
+      s.savedOnDevice = false;
+      s._saving = false;
+      s._storeMsg = '';
+      clearLocal(s);
+      s.mode = 'youtube';
+      s.v = '';
+      s.error = false;
+      clearMsg(s);
+      syncSlotUI(s);
+    });
+    cancelClearStored();
+    save(); scheduleUrl(); updateAutoSyncUI();
+    mediaOp(function () { return idbClear(); }).then(function (ok) {
+      return refreshStorageUI().then(function () { return ok; });
+    }).then(function (ok) {
+      if (ok) toast('저장된 영상을 모두 지웠어요' + (before.count ? ' (' + before.count + '개 · ' + fmtStoreSize(before.bytes) + ')' : ''));
+      else toast('저장된 영상을 지우지 못했어요. 브라우저 설정을 확인해 주세요.');
+    });
   }
 
   /* ── 소리 자동 싱크 ──────────────────────── */
@@ -1629,7 +2006,7 @@
       return;
     }
     s.error = false;
-    if (s.mode === 'local') clearLocal(s);
+    if (s.mode === 'local') { clearLocal(s); forgetSlotStored(s); }
     s.mode = 'youtube';
     s.v = id;
     s.refs.url.value = 'https://www.youtube.com/watch?v=' + id;
@@ -1929,6 +2306,7 @@
     if (idx < 0) return;
     destroyYT(s);
     clearLocal(s);
+    forgetSlotStored(s);
     if (s.el && s.el.parentNode) s.el.parentNode.removeChild(s.el);
     slots.splice(idx, 1);
     refreshOrder(); save(); scheduleUrl();
@@ -1970,6 +2348,7 @@
       try { r.filein.value = ''; } catch (e) { /* 같은 파일을 다시 고를 수 있게 비워 둠 */ }
       if (f) loadLocalFile(s, f);
     });
+    if (r.filedelete) r.filedelete.addEventListener('click', function () { deleteStoredForSlot(s); });
 
     r.t.addEventListener('input', function () {
       var raw = r.t.value.trim();
@@ -2103,6 +2482,7 @@
     updateLinkedUI();
     startTicker();
     loadYTApi();
+    restoreStoredVideos();
 
     document.getElementById('btnPlay').addEventListener('click', playAll);
     document.getElementById('btnPause').addEventListener('click', pauseAll);
@@ -2111,6 +2491,9 @@
     if (btnLinked) btnLinked.addEventListener('click', toggleLinked);
     btnAutoSync.addEventListener('click', function () { runAutoSync(); });
     btnAdd.addEventListener('click', onAdd);
+    if (btnClearStoredEl) btnClearStoredEl.addEventListener('click', askClearStored);
+    if (btnClearStoredYesEl) btnClearStoredYesEl.addEventListener('click', clearAllStored);
+    if (btnClearStoredNoEl) btnClearStoredNoEl.addEventListener('click', cancelClearStored);
     var spds = document.querySelectorAll('.spd');
     for (var i = 0; i < spds.length; i++) {
       spds[i].addEventListener('click', function () {
@@ -2143,7 +2526,12 @@
     linked: function () { return !!state.linked; },
     toggleLinked: toggleLinked,
     syncState: function () { return sync; },
-    isQuiet: function (s) { return isQuietPlay(s) || isQuietPause(s) || isQuietSeek(s); }
+    isQuiet: function (s) { return isQuietPlay(s) || isQuietPause(s) || isQuietSeek(s); },
+    mediaDbName: MEDIA_DB_NAME,
+    mediaStore: MEDIA_STORE,
+    storeStats: function () { return storeStats; },
+    deleteStoredForSlot: deleteStoredForSlot,
+    restoreStoredVideos: restoreStoredVideos
   };
 
   init();

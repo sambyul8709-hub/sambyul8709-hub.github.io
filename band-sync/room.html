@@ -113,6 +113,8 @@
   .apply-row{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}
   .apply-chip{flex:1 1 200px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:6px 10px;border-radius:11px;background:var(--soft);border:1px solid var(--line);font-size:12.5px;font-weight:800;text-align:center;word-break:keep-all;line-height:1.4}
   .apply-chip.ok{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+  .stored-badge{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:4px 10px;border-radius:999px;background:var(--ok-bg);border:1px solid var(--ok-line);color:var(--ok);font-weight:800;font-size:12px;white-space:nowrap;line-height:1.2}
+  .store-note{margin:0;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font-size:12.5px;font-weight:700;line-height:1.45;word-break:keep-all}
   .stage{position:relative;width:100%;aspect-ratio:16/9;max-height:62dvh;min-height:170px;background:#000;border-radius:14px;overflow:hidden}
   .stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none}
   .stage.has-video video{display:block}
@@ -193,6 +195,9 @@
   .pi-off-in{width:72px !important;text-align:right;padding:0 8px !important;min-height:44px !important}
   .pi-file{flex:1 1 120px;font-size:12px;font-weight:700;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pi-file.has{color:var(--ok)}
+  .pi-store{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+  .pi-store .stored-badge{min-height:30px;padding:2px 8px;font-size:11.5px}
+  .pi-note{flex:1 1 100%;font-size:11.5px;font-weight:700;color:var(--warn-ink);line-height:1.4;word-break:keep-all}
   .autosync{width:100%;min-height:50px;font-size:15.5px;font-weight:900;border-color:transparent;background:linear-gradient(135deg,#6a3df0 0%,#2f55d4 58%,#0e8f88 100%);color:#fff;box-shadow:0 4px 14px rgba(79,66,214,.26)}
   .autosync.is-off{background:var(--soft);border-color:var(--line);color:var(--muted);box-shadow:none}
   .sync-info{margin:0;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-size:12.5px;font-weight:800;line-height:1.45;text-align:center;word-break:keep-all}
@@ -202,6 +207,11 @@
   .tips{display:flex;flex-direction:column;gap:6px}
   .tip{font-size:12.5px;color:var(--muted);line-height:1.55;word-break:keep-all;margin:0}
   .tip b{color:var(--ink)}
+  .store-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+  .store-sum{flex:1 1 160px;font-size:12.5px;font-weight:800;color:var(--ink)}
+  .store-acts{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .store-confirm{display:inline-flex;gap:6px;align-items:center}
+  .btn.danger{background:#c0392b;border-color:#c0392b;color:#fff}
 
   #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(92vw,560px);background:#1a2233;color:#fff;padding:10px 14px;border-radius:12px;font-size:13.5px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.3);z-index:300;opacity:0;pointer-events:none;transition:opacity .18s ease;text-align:center;word-break:keep-all;line-height:1.5}
   #toast.show{opacity:1}
@@ -285,8 +295,11 @@
       </div>
       <div class="apply-row">
         <div class="apply-chip" id="applyChip">👑 방장님이 세팅한 시작점이 자동으로 적용돼요</div>
+        <span class="stored-badge" id="storedBadge" hidden>💾 기기 저장됨</span>
+        <button type="button" class="btn sm ghost" id="btnDeleteStored" hidden>🗑 저장 영상 삭제</button>
         <a class="btn sm" id="btnSaveVideo" hidden download="내파트영상.mp4" href="#">💾 내 기기에 저장</a>
       </div>
+      <p class="store-note" id="storeNote" hidden></p>
       <div class="stage" id="stage">
         <video id="vid" playsinline webkit-playsinline preload="auto" controls></video>
         <div class="stage-empty" id="stageEmpty"><span class="big">🎼</span><span id="stageEmptyText">악보 영상이 여기에 크게 나와요</span></div>
@@ -388,9 +401,19 @@
 
     <!-- 안내 -->
     <section class="card area-tips tips">
+      <div class="store-bar" id="storeBar" hidden>
+        <span class="store-sum" id="storeSummary"></span>
+        <span class="store-acts">
+          <button type="button" class="btn sm ghost" id="btnClearStore">저장된 영상 모두 지우기</button>
+          <span class="store-confirm" id="storeConfirm" hidden>
+            <button type="button" class="btn sm danger" id="btnClearStoreYes">정말 지워요</button>
+            <button type="button" class="btn sm ghost" id="btnClearStoreNo">취소</button>
+          </span>
+        </span>
+      </div>
       <p class="tip">💡 <b>사용법</b> — 방장: 방 코드를 정하고 파트 영상·시작점을 다 올린 뒤 <b>🔗 초대 링크 복사</b>를 카톡으로 보내요. 가족: 링크를 열고 <b>내 파트만 딱 한 번</b> 누르면 끝! 방장이 <b>▶ 같이 시작</b>을 누르면 <b>3 · 2 · 1</b> 뒤 다 같이 출발해요.</p>
       <p class="tip">📶 같은 집 와이파이에서 가장 빠르고 안정적이에요. 영상은 방장 화면이 켜져 있는 동안 가족 기기로 직접 전송돼요(인터넷 서버에는 안 올라가요).</p>
-      <p class="tip">💾 방장에게 영상을 한 번 받은 뒤 <b>💾 내 기기에 저장</b>해 두면, 방장이 집에 없어도 <b>📁 직접 파일 고르기</b>로 같이 연습할 수 있어요.</p>
+      <p class="tip">💾 방장이 올린 영상이나 가족이 받은 영상은 <b>이 기기 브라우저에 자동으로 저장</b>돼요. 그래서 방장이 집에 없어도 같은 초대 링크로 다시 들어오면 저장된 영상으로 바로 연습할 수 있어요. (다른 기기에서는 그 기기에서 다시 저장해야 해요. 브라우저 방문 기록/저장 데이터를 지우면 저장된 영상도 지워져요.)</p>
     </section>
 
   </div>
@@ -501,6 +524,15 @@
   var toastEl = $('toast');
   var fileInput = $('fileInput');
   var btnFallbackFile = $('btnFallbackFile');
+  var storedBadge = $('storedBadge');
+  var btnDeleteStored = $('btnDeleteStored');
+  var storeNote = $('storeNote');
+  var storeBar = $('storeBar');
+  var storeSummary = $('storeSummary');
+  var storeConfirm = $('storeConfirm');
+  var btnClearStore = $('btnClearStore');
+  var btnClearStoreYes = $('btnClearStoreYes');
+  var btnClearStoreNo = $('btnClearStoreNo');
 
   /* ── state ─────────────────────────────────── */
   var myId = 'p' + Math.random().toString(36).slice(2, 8);
@@ -536,7 +568,8 @@
   var selectedLabel = '';            // member's chosen part label
   var memberOverride = null;         // member manual offset (null = follow host)
   var memberOverrides = {};          // per-label overrides saved in localStorage
-  var memberState = { label: '', overrides: {} };
+  var memberHostOffsets = {};        // 방장이 맞춘 값 중 마지막으로 알게 된 시작점(파트이름→초). 방장이 없을 때도 저장된 영상으로 이어 연습하려고 기억해 둔다
+  var memberState = { label: '', overrides: {}, hostOffsets: {} };
 
   var clockOffset = 0;               // refClock - localClock (ms)
   var clockErrMs = null;             // ± error estimate (ms)
@@ -572,6 +605,19 @@
   var beepOscs = [];
   var wakeLock = null;
   var autoSyncBusy = false;
+
+  /* ── 💾 기기 저장(IndexedDB) 상태 ── */
+  var MEDIA_DB_NAME = 'band-sync-media-v1';
+  var MEDIA_DB_VER = 1;
+  var MEDIA_STORES = ['index_videos', 'room_videos'];
+  var MEDIA_STORE = 'room_videos';
+  var mediaDb = { promised: null, db: null, reason: '' };
+  var mediaQueue = Promise.resolve();
+  var roomStoreStats = { count: 0, bytes: 0 };
+  var memberSave = { tok: 0, key: '', label: '', size: 0, saved: false, busy: false };
+  var memberStoreIssue = '';
+  var memberStale = false;
+  var memberRestore = { tok: 0, label: '' };
 
   var logs = [];
   function debugLog(ev, data) {
@@ -624,12 +670,196 @@
     return e;
   }
 
+  /* ── 💾 기기 저장 도우미 (IndexedDB) ─────────────────────
+     - 동시 재생(index.html)과 같은 DB를 쓰되 서로 다른 저장소(index_videos / room_videos)를 쓴다.
+     - 방장 영상: host:<방코드>:<파트id> / 가족 영상: member:<방코드>:<파트이름>
+     - 영상 원본은 이 기기 브라우저 안에만 저장된다. 서버·localStorage·공유 링크로는 보내지 않는다. */
+  function hostMediaKey(roomCode, partId) { return 'host:' + roomCode + ':' + partId; }
+  function memberMediaKey(roomCode, label) { return 'member:' + roomCode + ':' + label; }
+  function mediaDbReset() {
+    if (mediaDb.db) { try { mediaDb.db.close(); } catch (e) { /* 무시 */ } }
+    mediaDb.db = null;
+    mediaDb.promised = null;
+  }
+  function mediaDbOpen() {
+    if (mediaDb.db) return Promise.resolve(mediaDb.db);
+    if (mediaDb.promised) return mediaDb.promised;
+    mediaDb.promised = new Promise(function (resolve) {
+      var idb = null;
+      try { idb = window.indexedDB || null; } catch (e) { idb = null; }
+      if (!idb) { mediaDb.reason = 'unavailable'; mediaDb.promised = null; resolve(null); return; }
+      var req;
+      try { req = idb.open(MEDIA_DB_NAME, MEDIA_DB_VER); }
+      catch (e2) { mediaDb.reason = (e2 && e2.name) || 'unavailable'; mediaDb.promised = null; resolve(null); return; }
+      var settled = false;
+      function done(db) {
+        if (settled) return;
+        settled = true;
+        mediaDb.db = db || null;
+        if (!db) { mediaDb.promised = null; resolve(null); }
+        else {
+          try { db.onversionchange = function () { mediaDbReset(); }; } catch (e4) { /* 무시 */ }
+          resolve(db);
+        }
+      }
+      req.onupgradeneeded = function () {
+        try {
+          var db = req.result;
+          for (var i = 0; i < MEDIA_STORES.length; i++) {
+            if (!db.objectStoreNames.contains(MEDIA_STORES[i])) db.createObjectStore(MEDIA_STORES[i], { keyPath: 'key' });
+          }
+        } catch (e3) { /* 무시 */ }
+      };
+      req.onsuccess = function () { done(req.result); };
+      req.onerror = function () { mediaDb.reason = (req.error && req.error.name) || 'open'; done(null); };
+      req.onblocked = function () { mediaDb.reason = 'blocked'; done(null); };
+      setTimeout(function () { if (!settled) { mediaDb.reason = mediaDb.reason || 'timeout'; done(null); } }, 5000);
+    });
+    return mediaDb.promised;
+  }
+  /* 한 번에 하나씩 순서대로 실행해서 "저장 → 삭제" 같은 순서가 뒤집히지 않게 한다 */
+  function mediaOp(fn) {
+    var p = mediaQueue.then(fn, fn);
+    mediaQueue = p.then(function () {}, function () {});
+    return p;
+  }
+  function mediaTx(mode, fn) {
+    return mediaDbOpen().then(function (db) {
+      if (!db) return null;
+      return new Promise(function (resolve) {
+        var result = null, failed = false, settled = false;
+        function finish(v) { if (settled) return; settled = true; resolve(failed ? null : v); }
+        var tx;
+        try { tx = db.transaction(MEDIA_STORE, mode); }
+        catch (e) { mediaDb.reason = (e && e.name) || 'tx'; mediaDbReset(); finish(null); return; }
+        tx.oncomplete = function () { finish(result); };
+        tx.onerror = function () { failed = true; mediaDb.reason = (tx.error && tx.error.name) || mediaDb.reason || 'error'; };
+        tx.onabort = function () { failed = true; mediaDb.reason = (tx.error && tx.error.name) || mediaDb.reason || 'abort'; finish(null); };
+        try {
+          fn(tx.objectStore(MEDIA_STORE), tx, function (v) { result = v; });
+        } catch (e2) {
+          failed = true; mediaDb.reason = (e2 && e2.name) || 'error';
+          try { tx.abort(); } catch (e3) { /* 무시 */ }
+          finish(null);
+        }
+      });
+    }, function () { return null; });
+  }
+  function idbPut(rec) {
+    return mediaTx('readwrite', function (store, tx, set) {
+      var r = store.put(rec);
+      r.onsuccess = function () { set(true); };
+      r.onerror = function () { if (r.error && r.error.name) mediaDb.reason = r.error.name; };
+    }).then(function (v) { return v === true; });
+  }
+  function idbGet(key) {
+    return mediaTx('readonly', function (store, tx, set) {
+      var r = store.get(key);
+      r.onsuccess = function () { set(r.result || null); };
+    });
+  }
+  function idbDelete(key) {
+    return mediaTx('readwrite', function (store, tx, set) {
+      var r = store.delete(key);
+      r.onsuccess = function () { set(true); };
+    }).then(function (v) { return v === true; });
+  }
+  function idbAll() {
+    return mediaTx('readonly', function (store, tx, set) {
+      var r = store.getAll();
+      r.onsuccess = function () { set(r.result || []); };
+    }).then(function (v) { return v || []; });
+  }
+  function idbClear() {
+    return mediaTx('readwrite', function (store, tx, set) {
+      var r = store.clear();
+      r.onsuccess = function () { set(true); };
+    }).then(function (v) { return v === true; });
+  }
+  function idbStats() {
+    return mediaTx('readonly', function (store, tx, set) {
+      var count = 0, bytes = 0;
+      var r = store.openCursor();
+      r.onsuccess = function () {
+        var cur = r.result;
+        if (!cur) { set({ count: count, bytes: bytes }); return; }
+        count++;
+        bytes += Number(cur.value && cur.value.size) || 0;
+        try { cur.continue(); } catch (e) { /* 무시 */ }
+      };
+    }).then(function (v) { return v || { count: 0, bytes: 0 }; });
+  }
+  function typedBlob(rec) {
+    var blob = rec.blob;
+    if (rec.type && blob && blob.type !== rec.type) {
+      try { return new Blob([rec.blob], { type: rec.type }); } catch (e) { return rec.blob; }
+    }
+    return blob;
+  }
+
+  /* ── 아래 저장 바(이 기기에 저장된 영상 현황) ── */
+  function renderRoomStoreUI() {
+    if (!storeBar) return;
+    var n = roomStoreStats.count;
+    if (!n) {
+      storeBar.hidden = true;
+      if (storeConfirm) storeConfirm.hidden = true;
+      if (btnClearStore) btnClearStore.hidden = false;
+      if (storeSummary) storeSummary.textContent = '';
+      return;
+    }
+    storeBar.hidden = false;
+    if (storeSummary) storeSummary.textContent = '💾 이 기기에 저장된 영상 · ' + n + '개 · ' + fmtBytes(roomStoreStats.bytes);
+  }
+  function refreshRoomStoreUI() {
+    return mediaOp(function () { return idbStats(); }).then(function (st) {
+      roomStoreStats = st || { count: 0, bytes: 0 };
+      renderRoomStoreUI();
+      return roomStoreStats;
+    });
+  }
+  function askClearRoomStore() {
+    if (!roomStoreStats.count) return;
+    if (btnClearStore) btnClearStore.hidden = true;
+    if (storeConfirm) storeConfirm.hidden = false;
+  }
+  function cancelClearRoomStore() {
+    if (storeConfirm) storeConfirm.hidden = true;
+    if (btnClearStore) btnClearStore.hidden = false;
+  }
+
+  /* 무대 위 저장 배지·삭제 버튼·안내문 갱신 */
+  function updateStageStoreUI() {
+    if (!storedBadge) return;
+    var badge = false, del = false, note = '', txt = '💾 기기 저장됨';
+    if (role === 'host') {
+      var p = hostViewPart();
+      badge = !!(p && (p.savedOnDevice || p._saving));
+      del = false; /* 방장은 파트 목록의 🗑 저장 버튼으로 지워요 */
+      if (p && p._saving && !p.savedOnDevice) txt = '💾 저장 중…';
+      if (p && p.storeIssue) note = '⚠️ ' + p.storeIssue;
+    } else {
+      var isStored = (media.source === 'stored') || memberSave.saved || memberSave.busy;
+      badge = !!isStored && !!(selectedLabel || mediaUrl);
+      del = !!(selectedLabel && (memberSave.saved || media.source === 'stored'));
+      if (memberSave.busy && !memberSave.saved && media.source !== 'stored') txt = '💾 저장 중…';
+      if (memberStoreIssue) note = '⚠️ ' + memberStoreIssue;
+      else if (memberStale) note = 'ℹ️ 방장이 올린 영상과 이 기기에 저장된 영상이 달라요. 새로 받으려면 🗑 저장 영상 삭제를 누른 뒤 파트를 다시 눌러 주세요.';
+    }
+    storedBadge.hidden = !badge;
+    storedBadge.textContent = txt;
+    btnDeleteStored.hidden = !del;
+    btnDeleteStored.setAttribute('aria-label', (selectedLabel || '내 파트') + ' 저장 영상 삭제');
+    storeNote.hidden = !note;
+    storeNote.textContent = note;
+  }
+
   /* ════════════════════════════════════════════
      HOST PARTS
      ════════════════════════════════════════════ */
   function resetHostPartsDefault() {
     hostParts = DEFAULT_PART_LABELS.map(function (label, i) {
-      return { id: 'p' + (i + 1), label: label, offset: 0, file: null, url: null, fileName: '', fileSize: 0, fileType: '' };
+      return { id: 'p' + (i + 1), label: label, offset: 0, file: null, url: null, fileName: '', fileSize: 0, fileType: '', savedOnDevice: false, _saving: false, _mediaTok: 0, storeIssue: '' };
     });
     partSeq = 3;
     hostViewPartId = 'p1';
@@ -652,7 +882,7 @@
   function addHostPart(label, offset) {
     if (hostParts.length >= MAX_PARTS) { toast('파트는 최대 ' + MAX_PARTS + '개까지 만들어요.'); return null; }
     partSeq += 1;
-    var p = { id: 'p' + partSeq, label: label || nextPartLabel(), offset: clampOff(offset || 0), file: null, url: null, fileName: '', fileSize: 0, fileType: '' };
+    var p = { id: 'p' + partSeq, label: label || nextPartLabel(), offset: clampOff(offset || 0), file: null, url: null, fileName: '', fileSize: 0, fileType: '', savedOnDevice: false, _saving: false, _mediaTok: 0, storeIssue: '' };
     hostParts.push(p);
     return p;
   }
@@ -664,6 +894,12 @@
     var p = hostParts[idx];
     closeHostConnsForPart(id);
     if (p.url) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
+    p._mediaTok++;
+    p.savedOnDevice = false; p._saving = false; p.storeIssue = '';
+    if (room) {
+      var dkey = hostMediaKey(room, id);
+      mediaOp(function () { return idbDelete(dkey); }).then(function () { refreshRoomStoreUI(); });
+    }
     hostParts.splice(idx, 1);
     if (hostViewPartId === id) {
       hostViewPartId = hostParts[0].id;
@@ -686,12 +922,126 @@
     p.fileSize = file.size || 0;
     p.fileType = file.type || guessVideoType(p.fileName);
     p.url = URL.createObjectURL(file);
+    p.savedOnDevice = false; p._saving = false; p.storeIssue = '';
     manifestRev += 1;
     saveHostConfig(); scheduleBroadcastManifest(120);
     if (hostViewPartId === partId) attachHostPreview();
     renderAll();
     renderMembers();
     toast('“' + p.label + '”에 영상 올렸어요 (' + fmtBytes(p.fileSize) + '). 가족이 그 파트를 고르면 자동으로 보내 줘요.');
+    saveHostStored(p);
+  }
+
+  /* ── 방장 파트 영상을 이 기기에 저장(IndexedDB) ── */
+  function saveHostStored(p) {
+    if (!p || !p.file) return;
+    if (!room) { p.savedOnDevice = false; p._saving = false; refreshHostPartStore(p); return; }
+    var rc = room;
+    var key = hostMediaKey(rc, p.id);
+    var tok = ++p._mediaTok;
+    var nm = p.fileName || (p.label + '.mp4');
+    var rec = { key: key, blob: p.file, name: nm, type: p.fileType || guessVideoType(nm), size: Number(p.fileSize) || 0, updatedAt: Date.now() };
+    p._saving = true;
+    p.savedOnDevice = false;
+    p.storeIssue = '';
+    refreshHostPartStore(p);
+    updateStageStoreUI();
+    mediaOp(function () { return idbPut(rec); }).then(function (ok) {
+      if (p._mediaTok !== tok) { refreshRoomStoreUI(); return; }
+      p._saving = false;
+      if (ok) {
+        p.savedOnDevice = true;
+        p.storeIssue = '';
+      } else {
+        p.savedOnDevice = false;
+        p.storeIssue = (mediaDb.reason === 'QuotaExceededError')
+          ? '브라우저 저장 공간이 부족해서 이번 영상은 기기에 저장하지 못했어요(임시로만 보내요).'
+          : '이 브라우저에서는 기기 저장을 쓸 수 없어서 이번 영상은 임시로만 보내요.';
+        toast('⚠️ 영상을 기기에 저장하지 못했어요. 이번에만 임시로 보내요.', 4500);
+      }
+      refreshHostPartStore(p);
+      updateStageStoreUI();
+      refreshRoomStoreUI();
+    }, function () {
+      if (p._mediaTok !== tok) return;
+      p._saving = false;
+      p.savedOnDevice = false;
+      p.storeIssue = '기기에 저장하지 못했어요(임시로만 보내요).';
+      refreshHostPartStore(p);
+      updateStageStoreUI();
+      refreshRoomStoreUI();
+    });
+  }
+
+  /* 방에 들어가기 전에 영상을 올렸거나 저장이 안 된 파트가 있으면 방 코드가 정해진 뒤 저장한다 */
+  function hostPersistUnsaved() {
+    if (role !== 'host' || !room) return;
+    hostParts.forEach(function (p) { if (p.file && !p.savedOnDevice && !p._saving) saveHostStored(p); });
+  }
+
+  /* 같은 방으로 다시 들어오면 이 기기에 저장해 둔 방장 영상을 자동으로 올린다 */
+  function restoreHostStored() {
+    if (role !== 'host' || !room) return;
+    var rc = room;
+    var targets = hostParts.filter(function (p) { return !p.file; });
+    if (!targets.length) { refreshRoomStoreUI(); return; }
+    mediaOp(function () { return idbAll(); }).then(function (all) {
+      if (role !== 'host' || room !== rc) return;
+      var map = {};
+      (all || []).forEach(function (rec) { if (rec && rec.key) map[rec.key] = rec; });
+      var n = 0;
+      hostParts.forEach(function (p) {
+        if (p.file) return;
+        var rec = map[hostMediaKey(rc, p.id)];
+        if (!rec || !rec.blob) return;
+        var blob = typedBlob(rec);
+        p.file = blob;
+        p.fileName = rec.name || (p.label + '.mp4');
+        p.fileSize = Number(rec.size) || blob.size || 0;
+        p.fileType = rec.type || guessVideoType(p.fileName);
+        p.url = URL.createObjectURL(blob);
+        p.savedOnDevice = true; p._saving = false; p.storeIssue = ''; p._mediaTok++;
+        n++;
+      });
+      if (n > 0) {
+        manifestRev += 1;
+        saveHostConfig();
+        scheduleBroadcastManifest(100);
+        if (hostViewPartId && hostPartById(hostViewPartId)) attachHostPreview();
+        debugLog('host-restored', { n: n });
+        toast('💾 저장된 영상 ' + n + '개를 바로 올렸어요');
+      }
+      renderAll();
+      refreshRoomStoreUI();
+    });
+  }
+
+  /* 저장된 영상까지 내리고 파트 영상을 빈 칸으로 되돌린다 */
+  function clearHostPartFile(p) {
+    if (!p) return;
+    closeHostConnsForPart(p.id);
+    hostTransfers.forEach(function (t, k) { if (t.partId === p.id) hostTransfers.delete(k); });
+    if (p.url) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
+    p.file = null; p.url = null; p.fileName = ''; p.fileSize = 0; p.fileType = '';
+    p.savedOnDevice = false; p._saving = false; p.storeIssue = '';
+  }
+
+  /* 🗑 저장 영상 삭제(방장 파트) */
+  function deleteHostStored(partId) {
+    var p = hostPartById(partId);
+    if (!p) return;
+    p._mediaTok++;
+    if (room) {
+      var key = hostMediaKey(room, p.id);
+      mediaOp(function () { return idbDelete(key); }).then(function () { refreshRoomStoreUI(); });
+    }
+    clearHostPartFile(p);
+    manifestRev += 1;
+    saveHostConfig(); scheduleBroadcastManifest(120);
+    if (hostViewPartId === p.id) attachHostPreview();
+    renderAll();
+    renderMembers();
+    toast('“' + p.label + '”에 저장된 영상을 지웠어요');
   }
   function guessVideoType(name) {
     name = String(name || '').toLowerCase();
@@ -774,7 +1124,8 @@
           id: String(sp.id || ('p' + (i + 1))).slice(0, 8) || ('p' + (i + 1)),
           label: String(sp.label || '파트').slice(0, 10) || '파트',
           offset: clampOff(sp.offset),
-          file: null, url: null, fileName: '', fileSize: 0, fileType: ''
+          file: null, url: null, fileName: '', fileSize: 0, fileType: '',
+          savedOnDevice: false, _saving: false, _mediaTok: 0, storeIssue: ''
         });
       });
       if (!parts.length) return false;
@@ -860,7 +1211,7 @@
     return selectedLabel || '';
   }
   function memberSelfReady() {
-    return !!(media.ready && selectedLabel && (media.source === 'p2p' || media.source === 'local'));
+    return !!(media.ready && selectedLabel && (media.source === 'p2p' || media.source === 'local' || media.source === 'stored'));
   }
   function memberPresenceMsg() {
     return { type: 'presence', role: 'member', part: memberSelfPart(), ready: memberSelfReady(), state: syncStateName() };
@@ -1085,7 +1436,12 @@
         if (role === 'member') { memberLastFailed = ''; }
       }
       var offs = sanitizeOffsetsMap(msg.offsets);
-      if (offs) hostPresenceOffsets = offs;
+      if (offs) {
+        hostPresenceOffsets = offs;
+        var offList = [];
+        for (var ok in offs) if (Object.prototype.hasOwnProperty.call(offs, ok)) offList.push({ label: ok, offset: offs[ok] });
+        rememberHostOffsets(offList);
+      }
       if (role === 'member' && !manifest) {
         renderMemberPicker();
         updateApplyChip();
@@ -1221,7 +1577,10 @@
   function memberTargetOffset() {
     if (memberOverride != null) return clampOff(memberOverride);
     var p = memberCurrentPart();
-    return p ? clampOff(p.offset) : 0;
+    if (p) return clampOff(p.offset);
+    /* 방장이 지금 꺼져 있어도, 마지막으로 알게 된 방장 시작점을 그대로 기억해서 쓴다 */
+    if (selectedLabel && memberHostOffsets[selectedLabel] != null) return clampOff(memberHostOffsets[selectedLabel]);
+    return 0;
   }
   function clampTime(t) {
     if (!isFinite(t)) t = 0;
@@ -1240,6 +1599,7 @@
   }
   function attachMediaUrl(url, opts) {
     opts = opts || {};
+    resetMemberSave();
     if (mediaUrl && mediaOwned && mediaUrl !== url) { try { URL.revokeObjectURL(mediaUrl); } catch (e) {} }
     if (mediaUrl && mediaOwned && url !== mediaUrl) { try { URL.revokeObjectURL(mediaUrl); } catch (e2) {} }
     mediaUrl = url;
@@ -1259,6 +1619,7 @@
     updateStageEmpty();
   }
   function releaseMedia() {
+    resetMemberSave();
     if (mediaUrl && mediaOwned) { try { URL.revokeObjectURL(mediaUrl); } catch (e) {} }
     mediaUrl = null; mediaOwned = false; media.ready = false; media.partId = null; media.source = ''; media.fileName = '';
     try { video.pause(); } catch (e2) {}
@@ -1281,7 +1642,7 @@
     }
   }
   function updateSaveButton() {
-    var show = !!(mediaUrl && media.source === 'p2p');
+    var show = !!(mediaUrl && (media.source === 'p2p' || media.source === 'stored'));
     btnSaveVideo.hidden = !show;
     if (show) {
       var name = media.fileName || (selectedLabel ? (selectedLabel + '.mp4') : '내파트영상.mp4');
@@ -1653,9 +2014,10 @@
     rate = r;
     if (media.ready) { try { video.playbackRate = r; } catch (e) {} }
     if (sched) sched.rate = r;
-    if (!fromRemote) saveLocalRate();
     if (role === 'host' && fromRemote) { manifestRev += 1; scheduleBroadcastManifest(60); }
     if (!fromRemote) publish({ type: 'rate', rate: r });
+    saveLocalRate(); /* 방장이 바꾼 속도, 가족이 바꾼 속도 모두 이 기기에 저장해 두고 다음에 열 때 그대로 시작 */
+    if (role === 'host' && room) saveHostConfig(); /* 방장 설정에도 속도를 바로 적어 둔다 (다음에 방을 열 때 그 속도로) */
     updateRemoteUI(); updateApplyChip(); updateSessionLine(); updateOffsetUI();
   }
   function saveLocalRate() { try { localStorage.setItem(LS + 'rate', String(rate)); } catch (e) {} }
@@ -2086,6 +2448,7 @@
   }
   function finishMemberVideo(rec) {
     if (memberTransfer === rec) memberTransfer = null;
+    memberRestore.tok += 1; memberRestore.label = '';
     var type = rec.type || 'video/mp4';
     var blob;
     try { blob = new Blob(rec.chunks, { type: type }); }
@@ -2095,11 +2458,165 @@
     try { rec.pc.close(); } catch (e3) {}
     var url = URL.createObjectURL(blob);
     debugLog('member-blob', { bytes: rec.recv, size: rec.size, type: type, label: rec.label });
-    attachMediaUrl(url, { owned: true, partId: selectedLabel, source: 'p2p', fileName: rec.meta && rec.meta.name ? rec.meta.name : (selectedLabel + '.mp4') });
+    var fname = rec.meta && rec.meta.name ? rec.meta.name : ((rec.label || selectedLabel) + '.mp4');
+    attachMediaUrl(url, { owned: true, partId: selectedLabel, source: 'p2p', fileName: fname });
+    saveMemberStored(rec.label || selectedLabel, blob, fname);
     hideProgress();
     updateSaveButton();
     updateApplyChip(); updateSessionLine(); updateOffsetUI();
     renderMemberPicker();
+    updateStageStoreUI();
+  }
+
+  /* ════════════════════════════════════════════
+     MEMBER MEDIA STORE (IndexedDB 자동 저장)
+     ════════════════════════════════════════════ */
+  function resetMemberSave() {
+    memberSave.tok += 1;
+    memberSave.key = ''; memberSave.label = ''; memberSave.size = 0; memberSave.saved = false; memberSave.busy = false;
+    memberStoreIssue = '';
+    memberStale = false;
+  }
+
+  /* 가족이 받은(P2P) 영상이나 직접 고른 영상을 이 기기에 저장한다 */
+  function saveMemberStored(label, blob, name) {
+    if (role !== 'member' || !room || !label || !blob) return;
+    var rc = room;
+    var key = memberMediaKey(rc, label);
+    var tok = ++memberSave.tok;
+    var nm = name || (label + '.mp4');
+    var rec = { key: key, blob: blob, name: nm, type: blob.type || guessVideoType(nm), size: Number(blob.size) || 0, updatedAt: Date.now() };
+    memberSave.key = key; memberSave.label = label; memberSave.size = rec.size; memberSave.saved = false; memberSave.busy = true;
+    memberStoreIssue = ''; memberStale = false;
+    updateStageStoreUI();
+    mediaOp(function () { return idbPut(rec); }).then(function (ok) {
+      if (memberSave.tok !== tok) { refreshRoomStoreUI(); return; }
+      memberSave.busy = false;
+      if (ok) {
+        memberSave.saved = true;
+        memberStoreIssue = '';
+        checkMemberStale();
+      } else {
+        memberSave.saved = false;
+        memberStoreIssue = (mediaDb.reason === 'QuotaExceededError')
+          ? '브라우저 저장 공간이 부족해서 이 영상은 임시로만 불러왔어요. 새로 열면 방장에게서 다시 받아야 해요. (아래 “저장된 영상 모두 지우기”로 공간을 비울 수 있어요)'
+          : '이 브라우저에서는 기기 저장을 쓸 수 없어서 이 영상은 임시로만 불러왔어요. 새로 열면 방장에게서 다시 받아야 해요.';
+        toast('⚠️ 영상을 기기에 저장하지 못했어요. 이번에만 임시로 재생돼요.', 4500);
+      }
+      updateStageStoreUI();
+      refreshRoomStoreUI();
+      renderMemberPicker();
+    }, function () {
+      if (memberSave.tok !== tok) return;
+      memberSave.busy = false; memberSave.saved = false;
+      updateStageStoreUI(); refreshRoomStoreUI();
+    });
+  }
+
+  function manifestPartFileSize(label) {
+    if (!manifest || !manifest.parts) return 0;
+    for (var i = 0; i < manifest.parts.length; i++) {
+      if (manifest.parts[i].label === label) return manifest.parts[i].hasFile ? (Number(manifest.parts[i].fileSize) || 0) : -1;
+    }
+    return 0;
+  }
+  /* 방장이 나중에 다른 영상으로 바꿔 올렸는데 이 기기에는 예전 영상이 저장돼 있으면 알려 준다 */
+  function checkMemberStale() {
+    memberStale = false;
+    if (role !== 'member' || !selectedLabel || !manifest) return;
+    if (media.source !== 'stored' || !memberSave.saved) return;
+    var want = manifestPartFileSize(selectedLabel);
+    if (want > 0 && memberSave.size > 0 && want !== memberSave.size) memberStale = true;
+  }
+
+  /* 같은 방·같은 파트로 다시 들어오면 이 기기에 저장된 영상을 자동으로 올린다 */
+  function tryRestoreMemberMedia(label) {
+    if (role !== 'member' || !room) return Promise.resolve(false);
+    var lab = label || '';
+    var partId = lab || 'local';
+    if (media.ready && media.partId === partId) return Promise.resolve(true);
+    var rc = room;
+    var tok = ++memberRestore.tok;
+    memberRestore.label = lab;
+    var key = memberMediaKey(rc, partId);
+    return mediaOp(function () { return idbGet(key); }).then(function (rec) {
+      if (memberRestore.tok === tok && memberRestore.label === lab) memberRestore.label = '';
+      if (!(memberRestore.tok === tok && role === 'member' && room === rc && (selectedLabel || '') === lab)) return false;
+      if (media.ready && media.partId === partId) return true;
+      if (!rec || !rec.blob) {
+        maybeMemberSync(true);
+        return false;
+      }
+      cancelMemberTransfer();
+      hideErrBox();
+      var blob = typedBlob(rec);
+      var url = URL.createObjectURL(blob);
+      attachMediaUrl(url, { owned: true, partId: partId, source: 'stored', fileName: rec.name || (partId + '.mp4') });
+      memberSave.key = key; memberSave.label = partId; memberSave.size = Number(rec.size) || 0; memberSave.saved = true; memberSave.busy = false;
+      checkMemberStale();
+      debugLog('member-restored', { label: lab, size: rec.size });
+      toast('✅ 저장된 영상 불러옴 — “' + partId + '”', 2800);
+      renderMemberPicker();
+      updateApplyChip(); updateOffsetUI(); updateSessionLine(); updateStageStoreUI(); updateSaveButton(); updateStageEmpty();
+      refreshRoomStoreUI();
+      return true;
+    });
+  }
+
+  /* 🗑 저장 영상 삭제(가족 파트) — 지우고 나면 방장이 있으면 새로 받는다 */
+  function deleteMemberStored() {
+    if (role !== 'member' || !room || !selectedLabel) return;
+    if (!(memberSave.saved || media.source === 'stored')) return;
+    var key = memberMediaKey(room, selectedLabel);
+    if (playingSynced || sched) { sessionRel = currentRel(); cancelScheduleLocal(); playingSynced = false; releaseWakeLock(); }
+    resetMemberSave();
+    mediaOp(function () { return idbDelete(key); }).then(function () { refreshRoomStoreUI(); });
+    releaseMedia();
+    hideErrBox();
+    renderMemberPicker(); updateApplyChip(); updateSessionLine(); updateOffsetUI(); updateStageStoreUI(); updateSaveButton(); updateStageEmpty();
+    toast('“' + selectedLabel + '”에 저장된 영상을 지웠어요');
+    memberLastFailed = '';
+    maybeMemberSync(true);
+  }
+
+  /* 저장된 영상 모두 지우기 (이 기기의 room_videos 저장소 전체) */
+  function clearAllRoomStore() {
+    var before = { count: roomStoreStats.count, bytes: roomStoreStats.bytes };
+    cancelClearRoomStore();
+    if (role === 'host') {
+      var changed = false;
+      hostParts.forEach(function (p) {
+        if (p.savedOnDevice || p._saving) {
+          p._mediaTok++;
+          clearHostPartFile(p);
+          changed = true;
+        }
+      });
+      if (changed) {
+        manifestRev += 1;
+        saveHostConfig(); scheduleBroadcastManifest(120);
+        attachHostPreview();
+        renderAll(); renderMembers();
+      }
+    } else {
+      var had = memberSave.saved || media.source === 'stored' || memberSave.busy;
+      memberRestore.tok += 1;
+      memberRestore.label = '';
+      if (had) {
+        if (playingSynced || sched) { sessionRel = currentRel(); cancelScheduleLocal(); playingSynced = false; releaseWakeLock(); }
+        resetMemberSave();
+        releaseMedia();
+        hideErrBox();
+        renderMemberPicker(); updateApplyChip(); updateSessionLine(); updateOffsetUI(); updateStageStoreUI(); updateSaveButton(); updateStageEmpty();
+        renderMembers();
+      }
+    }
+    mediaOp(function () { return idbClear(); }).then(function (ok) {
+      return refreshRoomStoreUI().then(function () { return ok; });
+    }).then(function (ok) {
+      if (ok) toast('저장된 영상을 모두 지웠어요' + (before.count ? ' (' + before.count + '개 · ' + fmtBytes(before.bytes) + ')' : ''));
+      else toast('저장된 영상을 지우지 못했어요. 브라우저 설정을 확인해 주세요.');
+    });
   }
 
   /* ════════════════════════════════════════════
@@ -2107,23 +2624,44 @@
      ════════════════════════════════════════════ */
   function saveMemberState() {
     try {
-      memberState = { label: selectedLabel, overrides: memberOverrides };
+      memberState = { label: selectedLabel, overrides: memberOverrides, hostOffsets: memberHostOffsets };
       localStorage.setItem(LS + 'member.' + (room || 'x'), JSON.stringify(memberState));
     } catch (e) {}
   }
   function loadMemberState(roomCode) {
     memberOverrides = {};
+    memberHostOffsets = {};
     try {
       var raw = localStorage.getItem(LS + 'member.' + roomCode);
-      if (!raw) return { label: '', overrides: {} };
+      if (!raw) return { label: '', overrides: {}, hostOffsets: {} };
       var obj = JSON.parse(raw);
       var ov = {};
       if (obj && obj.overrides && typeof obj.overrides === 'object') {
         for (var k in obj.overrides) if (Object.prototype.hasOwnProperty.call(obj.overrides, k) && isFinite(Number(obj.overrides[k]))) ov[k] = clampOff(obj.overrides[k]);
       }
+      var ho = {};
+      if (obj && obj.hostOffsets && typeof obj.hostOffsets === 'object') {
+        for (var k2 in obj.hostOffsets) if (Object.prototype.hasOwnProperty.call(obj.hostOffsets, k2) && isFinite(Number(obj.hostOffsets[k2]))) ho[String(k2).slice(0, 20)] = clampOff(obj.hostOffsets[k2]);
+      }
       memberOverrides = ov;
-      return { label: obj && typeof obj.label === 'string' ? obj.label.slice(0, 20) : '', overrides: ov };
-    } catch (e) { return { label: '', overrides: {} }; }
+      memberHostOffsets = ho;
+      return { label: obj && typeof obj.label === 'string' ? obj.label.slice(0, 20) : '', overrides: ov, hostOffsets: ho };
+    } catch (e) { memberOverrides = {}; memberHostOffsets = {}; return { label: '', overrides: {}, hostOffsets: {} }; }
+  }
+  /* 방장이 맞춘 시작점을 알게 될 때마다 파트별로 기억해 둔다 (방장이 꺼져 있을 때도 이어 연습하도록) */
+  function rememberHostOffsets(list) {
+    if (role !== 'member' || !Array.isArray(list) || !list.length) return;
+    var changed = false;
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!p || !p.label) continue;
+      var n = Number(p.offset);
+      if (!isFinite(n)) continue;
+      var off = clampOff(n);
+      var lab = String(p.label).slice(0, 20);
+      if (memberHostOffsets[lab] !== off) { memberHostOffsets[lab] = off; changed = true; }
+    }
+    if (changed) saveMemberState();
   }
   function selectMemberLabel(label) {
     if (role !== 'member') return;
@@ -2135,6 +2673,7 @@
     memberOverride = (memberOverrides[label] != null) ? clampOff(memberOverrides[label]) : null;
     memberLastFailed = '';
     saveMemberState();
+    if (room) updateUrlForMember(); /* 주소의 ?part= 도 골라 둔 파트로 맞춰, 다음에 열거나 즐겨찾기해도 같은 파트로 열린다 */
     if (changed || !media.ready || media.partId !== label) {
       // 바꾸기 전에 놀고 있던 재생 상태는 정리
       if (playingSynced || sched) { sessionRel = currentRel(); cancelScheduleLocal(); playingSynced = false; releaseWakeLock(); }
@@ -2148,6 +2687,7 @@
     publishPresenceNow();
     updateSaveButton();
     ensureStageVisible();
+    if (room) tryRestoreMemberMedia(label);
     maybeMemberSync(true);
   }
   function ensureStageVisible() {
@@ -2162,6 +2702,8 @@
     var p = memberCurrentPart();
     if (!p) { renderMemberPicker(); return; }
     if (media.ready) { updateApplyChip(); return; }
+    if (memberRestore.label === selectedLabel) return; /* 이 기기에 저장된 영상 확인 중 */
+    if (media.source === 'stored' && mediaUrl && !force) return; /* 저장된 영상을 여는 중 */
     if (memberTransfer && (memberTransfer.state === 'connecting' || memberTransfer.state === 'receiving')) return;
     if (manifest && p.hasFile === false) { updateStageEmpty(); return; }
     var failKey = selectedLabel + '|' + (manifest ? manifest.rev : 0);
@@ -2206,6 +2748,7 @@
     var prevHost = hostId;
     manifest = m;
     if (m.hostId) hostId = m.hostId;
+    rememberHostOffsets(parts); /* 방장이 맞춘 시작점을 파트별로 기억 (나중에 방장이 꺼져 있어도 이어서 연습) */
     debugLog('manifest', { hostId: m.hostId, rev: m.rev, parts: parts.map(function (p) { return p.label + ':' + p.offset + (p.hasFile ? 'F' : '-'); }) });
     if (m.rate !== rate) applyRate(m.rate, true);
     if (selectedLabel) {
@@ -2219,8 +2762,9 @@
         maybeMemberSync();
       }
     }
+    checkMemberStale();
     renderMemberPicker();
-    updateApplyChip(); updateOffsetUI(); updateSessionLine(); updateRemoteUI();
+    updateApplyChip(); updateOffsetUI(); updateSessionLine(); updateRemoteUI(); updateStageStoreUI();
     renderMembers();
   }
 
@@ -2362,10 +2906,13 @@
       ow.appendChild(document.createTextNode('초'));
       r1.appendChild(ow);
       item.appendChild(r1);
-      // row 2: 파일 상태 · 올리기 · 빼기
+      // row 2: 파일 상태 · 저장 상태 · 올리기 · 빼기
       var r2 = el('div', 'pi-row');
       var fst = el('span', 'pi-file' + (p.file ? ' has' : ''), p.file ? ('🎬 ' + p.fileName + ' · ' + fmtBytes(p.fileSize)) : '영상 없음 — 아직 안 올렸어요');
       r2.appendChild(fst);
+      var store = el('span', 'pi-store');
+      store.setAttribute('data-id', p.id);
+      r2.appendChild(store);
       var pick = el('button', 'btn sm ' + (p.file ? 'ghost' : 'primary') + ' pi-pick', p.file ? '📁 바꾸기' : '📁 영상');
       pick.type = 'button'; pick.setAttribute('data-id', p.id);
       pick.setAttribute('aria-label', p.label + ' 영상 고르기');
@@ -2377,9 +2924,32 @@
       r2.appendChild(rm);
       item.appendChild(r2);
       partList.appendChild(item);
+      refreshHostPartStore(p);
     });
     syncOffsetInputs();
     updateAutoSyncButton();
+  }
+  /* 방장 파트 한 줄의 저장 배지·삭제 버튼·안내만 다시 그린다 (입력 칸을 건드리지 않도록) */
+  function refreshHostPartStore(p) {
+    if (!p) return;
+    var cell = partList.querySelector('.pi-store[data-id="' + p.id + '"]');
+    if (!cell) return;
+    cell.innerHTML = '';
+    if (p.savedOnDevice) {
+      cell.appendChild(el('span', 'stored-badge', '💾 기기 저장됨'));
+    } else if (p._saving) {
+      cell.appendChild(el('span', 'stored-badge', '💾 저장 중…'));
+    }
+    if (p.savedOnDevice || p._saving) {
+      var d = el('button', 'btn sm ghost pi-delstore', '🗑 저장');
+      d.type = 'button';
+      d.setAttribute('data-id', p.id);
+      d.setAttribute('aria-label', p.label + ' 저장 영상 삭제');
+      d.title = '이 기기에 저장된 이 파트 영상을 지워요';
+      cell.appendChild(d);
+    }
+    if (p.storeIssue) cell.appendChild(el('span', 'pi-note', '⚠️ ' + p.storeIssue));
+    cell.hidden = !cell.childNodes.length;
   }
   function renderMemberPicker() {
     if (role !== 'member') return;
@@ -2413,7 +2983,7 @@
       var pl = el('span', 'pl', p.label);
       b.appendChild(pl);
       var badgeText;
-      if (selected && media.ready && media.partId === p.label) badgeText = '✓ 선택됨 · ' + fmtOff(memberTargetOffset()) + '초';
+      if (selected && media.ready && media.partId === p.label) badgeText = (media.source === 'stored' ? '✅ 저장됨 · ' : '✓ 선택됨 · ') + fmtOff(memberTargetOffset()) + '초';
       else if (selected && memberTransfer && memberTransfer.label === p.label) badgeText = '영상 받는 중…';
       else if (!has) badgeText = '영상 없음';
       else badgeText = '시작점 ' + fmtOff(p.offset) + '초';
@@ -2448,7 +3018,8 @@
         text = '🔧 내가 조정한 시작점: ' + fmtOff(off) + '초 (방장 설정 ' + fmtOff(cur ? cur.offset : off) + '초)';
         ok = !!media.ready;
       } else if (media.ready) {
-        text = '👑 방장이 맞춘 시작점: ' + fmtOff(off) + '초 자동 적용됨 ✅';
+        var pfx = (media.source === 'stored') ? '✅ 저장된 영상 불러옴 · ' : '';
+        text = pfx + '👑 방장이 맞춘 시작점: ' + fmtOff(off) + '초 자동 적용됨 ✅';
         ok = true;
       } else {
         text = '👑 방장 세팅 · 시작점 ' + fmtOff(off) + '초 · 영상이 오면 바로 적용돼요';
@@ -2540,6 +3111,7 @@
     updateStatusPill();
     updateSaveButton();
     updateStageEmpty();
+    updateStageStoreUI();
   }
 
   /* ════════════════════════════════════════════
@@ -2565,11 +3137,15 @@
     sessionRel = 0;
     memberLastFailed = '';
     room = null;
+    memberRestore.tok += 1;
+    memberRestore.label = '';
+    resetMemberSave();
   }
   function updateUrlForMember() {
     try {
       var p = new URLSearchParams();
       if (room) p.set('room', room);
+      if (selectedLabel) p.set('part', selectedLabel);
       if (testBrokerParam) p.set('broker', testBrokerParam);
       var qs = p.toString();
       history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
@@ -2577,7 +3153,6 @@
   }
   function updateUrlForHost() {
     try {
-      if (!params.get('host')) return;
       var p = new URLSearchParams();
       if (room) p.set('room', room);
       p.set('host', '1');
@@ -2606,14 +3181,20 @@
       if (!hostPartById(hostViewPartId)) hostViewPartId = hostParts[0].id;
       updateUrlForHost();
       if (hostViewPart() && hostViewPart().url) attachHostPreview(); else releaseMedia();
+      restoreHostStored();
+      hostPersistUnsaved();
     } else {
       hostId = null; manifest = null; hostPresenceOffsets = null;
       memberState = loadMemberState(room);
       memberOverrides = memberState.overrides || {};
+      memberHostOffsets = memberState.hostOffsets || {};
       selectedLabel = urlPartParam || memberState.label || '';
       memberOverride = (selectedLabel && memberOverrides[selectedLabel] != null) ? clampOff(memberOverrides[selectedLabel]) : null;
       memberLastFailed = '';
+      if (urlPresets) rememberHostOffsets(urlPresets);
+      if (selectedLabel) saveMemberState();
       updateUrlForMember();
+      tryRestoreMemberMedia(selectedLabel);
     }
     debugLog('join', { room: room, role: role });
     renderAll();
@@ -3055,6 +3636,8 @@
       if (v) { setHostViewPart(v.getAttribute('data-id')); return; }
       var pk = t.closest('.pi-pick');
       if (pk) { pendingFileTarget = pk.getAttribute('data-id'); fileInput.click(); return; }
+      var ds = t.closest('.pi-delstore');
+      if (ds) { deleteHostStored(ds.getAttribute('data-id')); return; }
       var rm = t.closest('.pi-remove');
       if (rm) { removeHostPart(rm.getAttribute('data-id')); return; }
     });
@@ -3100,6 +3683,10 @@
       renderAll();
     });
     btnAutoSync.addEventListener('click', runAutoSync);
+    btnDeleteStored.addEventListener('click', deleteMemberStored);
+    btnClearStore.addEventListener('click', askClearRoomStore);
+    btnClearStoreYes.addEventListener('click', clearAllRoomStore);
+    btnClearStoreNo.addEventListener('click', cancelClearRoomStore);
 
     // host offset card
     hostOffsetCard.addEventListener('click', function (e) {
@@ -3234,13 +3821,15 @@
     if (!isVideoFile(file)) { toast('영상 파일이 아니에요. 갤러리의 동영상을 골라 주세요.'); return; }
     cancelMemberTransfer();
     hideErrBox();
+    memberRestore.tok += 1; memberRestore.label = '';
     var url = URL.createObjectURL(file);
     attachMediaUrl(url, { owned: true, partId: selectedLabel || 'local', source: 'local', fileName: file.name || 'video.mp4' });
+    saveMemberStored(selectedLabel || 'local', file, file.name || 'video.mp4');
     toast('내 기기 영상으로 준비했어요.' + (selectedLabel ? ' 방장이 맞춘 시작점 ' + fmtOff(memberTargetOffset()) + '초를 그대로 적용할게요.' : ' 파트를 먼저 고르면 방장이 맞춘 시작점이 자동으로 적용돼요.'));
     pickerExpanded = false;
     renderMemberPicker();
     ensureStageVisible();
-    updateApplyChip(); updateSessionLine(); updateOffsetUI();
+    updateApplyChip(); updateSessionLine(); updateOffsetUI(); updateStageStoreUI(); updateSaveButton();
   }
 
   /* ════════════════════════════════════════════
@@ -3308,6 +3897,7 @@
     document.body.classList.toggle('role-member', role === 'member');
     try { video.muted = muted; } catch (e2) {}
     renderAll();
+    refreshRoomStoreUI();
     startTimers();
     debugLog('init', { role: role, room: roomParam, presets: urlPresets ? urlPresets.length : 0 });
     if (/^\d{4}$/.test(roomParam)) {
@@ -3330,9 +3920,9 @@
         room: room, role: role, myId: myId, connected: connected, broker: conn.url, connState: conn.state,
         peers: plist, hostId: hostId,
         manifest: manifest ? { hostId: manifest.hostId, rev: manifest.rev, rate: manifest.rate, parts: manifest.parts.map(function (p) { return { id: p.id, label: p.label, offset: p.offset, hasFile: p.hasFile, fileSize: p.fileSize }; }) } : null,
-        selectedLabel: selectedLabel, memberOffset: memberTargetOffset(), memberOverride: memberOverride,
+        selectedLabel: selectedLabel, memberOffset: memberTargetOffset(), memberOverride: memberOverride, memberHostOffsets: memberHostOffsets,
         hostViewPartId: hostViewPartId,
-        hostParts: hostParts.map(function (p) { return { id: p.id, label: p.label, offset: p.offset, hasFile: !!p.file, fileName: p.fileName, fileSize: p.fileSize }; }),
+        hostParts: hostParts.map(function (p) { return { id: p.id, label: p.label, offset: p.offset, hasFile: !!p.file, fileName: p.fileName, fileSize: p.fileSize, savedOnDevice: !!p.savedOnDevice, saving: !!p._saving, storeIssue: p.storeIssue || '' }; }),
         rate: rate, muted: muted,
         mediaReady: media.ready, mediaPartId: media.partId, mediaSource: media.source,
         mediaUrlKind: mediaUrl ? (mediaUrl.indexOf('blob:') === 0 ? 'blob' : 'url') : null,
@@ -3346,10 +3936,24 @@
         hostTransfers: (function () { var o = {}; hostTransfers.forEach(function (v, k) { o[k] = { partId: v.partId, state: v.state, sent: v.sent, size: v.size }; }); return o; })(),
         applyChip: applyChip.textContent, statusText: $('statusText').textContent,
         countdownVisible: !countdownEl.hidden, countText: countNum.textContent,
-        saveBtnVisible: !btnSaveVideo.hidden, saveHref: btnSaveVideo.getAttribute('href') ? 'blob' : null
+        saveBtnVisible: !btnSaveVideo.hidden, saveHref: btnSaveVideo.getAttribute('href') ? 'blob' : null,
+        memberSaved: !!memberSave.saved, memberSavedKey: memberSave.key, memberSaving: !!memberSave.busy, memberStoreIssue: memberStoreIssue || '', memberStale: !!memberStale,
+        memberRestorePending: memberRestore.label || '', storeStats: { count: roomStoreStats.count, bytes: roomStoreStats.bytes },
+        storeBarVisible: !storeBar.hidden, storeSummary: storeSummary.textContent,
+        storedBadgeVisible: !storedBadge.hidden, storedBadgeText: storedBadge.textContent,
+        deleteStoredVisible: !btnDeleteStored.hidden, storeNote: storeNote.hidden ? '' : storeNote.textContent
       };
     },
-    getLogs: function () { return logs.slice(); }
+    getLogs: function () { return logs.slice(); },
+    /* 테스트용: 방장에게서 WebRTC(P2P)로 받은 것처럼 가족 수신 마무리 단계를 실행한다 */
+    debugMemberReceive: function (label, name, b64) {
+      var bin = atob(b64);
+      var u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      var ab = u8.buffer;
+      var rec = { label: label, type: guessVideoType(name), chunks: [ab], recv: ab.byteLength, size: ab.byteLength, meta: { name: name }, dc: null, pc: null, state: 'receiving' };
+      finishMemberVideo(rec);
+    }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
