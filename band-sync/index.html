@@ -1871,7 +1871,7 @@
     sync.startedAt = Date.now();
     sync.warned = false;
     sync.total = 0;
-    slots.forEach(function (x) { x._syncCount = 0; x._lastSyncSeek = 0; });
+    slots.forEach(function (x) { x._syncCount = 0; x._lastSyncSeek = 0; x._syncStartup = 0; });
   }
 
   /* 다른 파트를 '이 음악 위치(target초)'에서 같이 출발시킨다 */
@@ -2134,6 +2134,7 @@
       applySettings(s);
       s._syncCount = 0;
       s._lastSyncSeek = 0;
+      s._syncStartup = 0;
       if (s.mode !== 'local') return;
       var v = s.video;
       if (!v) return;
@@ -2418,11 +2419,16 @@
     } catch (e) { /* 무시 */ }
   }
 
-  /* 달리기 시작한 영상들이 서로 어긋나면(버퍼링 차이 등) 뒤처진 영상을 앞으로 당겨 맞춘다. */
+  /* 달리기 시작한 영상들이 서로 어긋나면(버퍼링 차이 등) 뒤처진 영상을 앞으로 당겨 맞춘다.
+     실제 폰의 MP4 재생이 끊기지 않도록 하드 seek는 드물게만 쓴다:
+     · seek 중이거나 버퍼가 부족한 영상은 건드리지 않는다
+     · 시작 직후(≤1.8초)에는 0.45초 넘게 어긋났을 때 슬롯마다 한 번만
+     · 재생 중에는 0.8초 넘게 크게 벌어졌을 때만, 5초 쿨다운·세션당 최대 2회 */
   function syncCheck() {
     if (!sync.active) return;
     var now = Date.now();
-    if (now - sync.startedAt < 1200) return;
+    var elapsed = now - sync.startedAt;
+    if (elapsed < 1200) return;
     var list = readySlots();
     if (list.length < 2) return;
     var playing = 0;
@@ -2439,11 +2445,18 @@
       el.push(e);
       if (e > ref) ref = e;
     }
+    var isStartup = elapsed <= 1800;
+    var threshold = isStartup ? 0.45 : 0.8;
     for (var k = 0; k < list.length; k++) {
       var slot = list[k];
-      if (ref - el[k] <= 0.35) continue;
-      if (now - (slot._lastSyncSeek || 0) < 4000) continue;
-      if ((slot._syncCount || 0) >= 3 || (sync.total || 0) >= 5) {
+      if (slot.mode === 'local') {
+        var lv = slot.video;
+        if (!lv || lv.seeking || lv.readyState < 2) continue;
+      }
+      if (ref - el[k] <= threshold) continue;
+      if (now - (slot._lastSyncSeek || 0) < 5000) continue;
+      if (isStartup && (slot._syncStartup || 0) >= 1) continue;
+      if ((slot._syncCount || 0) >= 2 || (sync.total || 0) >= 2) {
         if (!sync.warned) {
           sync.warned = true;
           toast('“' + (slot.l || '파트') + '” 영상이 자주 끊겨서 자동 맞춤을 멈췄어요. 잠시 후 다시 ▶ 동시 재생을 눌러 주세요.');
@@ -2452,6 +2465,7 @@
       }
       slot._lastSyncSeek = now;
       slot._syncCount = (slot._syncCount || 0) + 1;
+      if (isStartup) slot._syncStartup = 1;
       sync.total = (sync.total || 0) + 1;
       quietSeek(slot);
       seekAbs(slot, slot.t + ref);

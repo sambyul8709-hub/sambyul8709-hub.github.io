@@ -451,6 +451,12 @@
   var HEARTBEAT_MS = 4000;
   var STALE_MS = 12500;
   var PING_MS = 2000;
+  /* 재생 중 맞춤(하드 seek) 안전 장치 — 실제 폰에서 MP4 키프레임 디코딩 끊김을 막는다 */
+  var DRIFT_STARTUP_END_MS = 1800;   // 시작 직후 정렬 허용 구간
+  var DRIFT_STARTUP_ERR = 0.45;      // 시작 구간에서만 허용하는 오차(초)
+  var DRIFT_STEADY_ERR = 1.2;        // 재생 중에는 이만큼 크게 벌어졌을 때만 맞춤
+  var DRIFT_COOLDOWN_MS = 8000;      // 하드 seek 사이 최소 간격
+  var DRIFT_MAX_SEEKS = 2;           // 한 재생 세션에서 하드 seek 최대 횟수
   var CHUNK = 64 * 1024;
   var MAXBUF = 2 * 1024 * 1024;
   var MAX_PARTS = 6;
@@ -1799,6 +1805,8 @@
       if (sched.tickTimer) clearInterval(sched.tickTimer);
       sched = null;
     }
+    /* 멈출 때는 배속을 원래 파트 속도로 깨끗하게 되돌린다 */
+    if (media.ready) { try { video.playbackRate = rate; } catch (e) {} }
     countdownHide();
     cancelBeeps();
   }
@@ -1809,9 +1817,11 @@
     sessionRel = relPos;
     var token = schedToken;
     var off = currentOffset();
+    driftCount = 0;
     sched = {
       startAtLocal: startAtLocal, relPos: relPos, rate: partRate, offsetAtStart: off,
-      fired: false, recorded: false, token: token, tickTimer: 0, fireTimer: 0
+      fired: false, recorded: false, token: token, tickTimer: 0, fireTimer: 0,
+      driftSeeks: 0, driftStartupSeeks: 0, driftLastAt: 0
     };
     if (media.ready) {
       internalPauseUntil = Date.now() + 500;
@@ -1841,6 +1851,11 @@
   function fireStart(token) {
     if (!sched || sched.token !== token || sched.fired) return;
     sched.fired = true;
+    /* 새 재생 세션: 드리프트 보정 횟수·쿨다운을 깨끗이 초기화 */
+    sched.driftSeeks = 0;
+    sched.driftStartupSeeks = 0;
+    sched.driftLastAt = 0;
+    driftCount = 0;
     var now = Date.now();
     showNum('출발!');
     if (!media.ready) {
@@ -1851,7 +1866,12 @@
     }
     var elapsed = Math.max(0, now - sched.startAtLocal);
     var target = clampTime(sched.offsetAtStart + sched.relPos + elapsed / 1000 * sched.rate);
-    progSeek(target);
+    /* 이미 목표 지점에 자리 잡고 있으면 같은 곳으로 다시 seek하지 않는다
+       (시작 순간 키프레임을 다시 디코딩하느라 소리가 끊기는 것을 막는다) */
+    var cur = 0;
+    try { cur = Number(video.currentTime); } catch (e0) { cur = 0; }
+    var alreadyCued = isFinite(cur) && Math.abs(cur - target) <= 0.15;
+    if (!alreadyCued) progSeek(target);
     try { video.playbackRate = sched.rate; } catch (e1) {}
     internalPlayUntil = Date.now() + 700;
     var p;
@@ -1859,7 +1879,7 @@
     Promise.resolve(p).then(function () {
       if (!sched || sched.token !== token) return;
       playingSynced = true;
-      debugLog('fire', { t: Date.now(), target: round2(target), offset: sched.offsetAtStart, rel: sched.relPos });
+      debugLog('fire', { t: Date.now(), target: round2(target), offset: sched.offsetAtStart, rel: sched.relPos, skippedSeek: alreadyCued });
       driftSoon(token, 70);
       driftSoon(token, 420);
       requestWakeLock();
@@ -1874,18 +1894,39 @@
   function driftSoon(token, delay) {
     setTimeout(function () { driftCheck(token); }, delay);
   }
+  /* 재생 중 위치 맞춤 — 소리가 끊기지 않도록 하드 seek를 아주 드물게만 쓴다.
+     · seek 중이거나 버퍼가 부족하거나 멈춘 상태에서는 건드리지 않는다
+     · 시작 직후(≤1.8초)에는 0.45초 넘게 어긋났을 때 한 번만
+     · 재생 중에는 1.2초 넘게 크게 벌어졌을 때만, 8초 쿨다운과 세션당 최대 2회 */
   function driftCheck(token) {
     if (!sched || sched.token !== token || !sched.fired || !playingSynced || !media.ready) return;
     if (video.paused || video.ended) return;
-    var elapsed = Math.max(0, Date.now() - sched.startAtLocal);
-    if (elapsed < 250) return;
+    if (video.seeking) return;
+    if (video.readyState < 2) return;
+    var now = Date.now();
+    var elapsed = Math.max(0, now - sched.startAtLocal);
+    if (elapsed < 350) return;
     var expected = sched.offsetAtStart + sched.relPos + elapsed / 1000 * sched.rate;
     var err = video.currentTime - expected;
-    if (Math.abs(err) > 0.22) {
-      driftCount += 1;
-      debugLog('drift-fix', { err: round2(err), count: driftCount });
-      progSeek(clampTime(expected));
+    if (!isFinite(err)) return;
+    var absErr = Math.abs(err);
+    var used = sched.driftSeeks || 0;
+    if (used >= DRIFT_MAX_SEEKS) return;
+    var lastAt = sched.driftLastAt || 0;
+    if (lastAt && now - lastAt < DRIFT_COOLDOWN_MS) return;
+    var isStartup = elapsed <= DRIFT_STARTUP_END_MS;
+    if (isStartup) {
+      if ((sched.driftStartupSeeks || 0) >= 1) return;
+      if (absErr <= DRIFT_STARTUP_ERR) return;
+    } else {
+      if (absErr <= DRIFT_STEADY_ERR) return;
     }
+    sched.driftSeeks = used + 1;
+    if (isStartup) sched.driftStartupSeeks = (sched.driftStartupSeeks || 0) + 1;
+    sched.driftLastAt = now;
+    driftCount += 1;
+    debugLog('drift-fix', { err: round2(err), count: driftCount, phase: isStartup ? 'startup' : 'steady', elapsed: Math.round(elapsed) });
+    progSeek(clampTime(expected));
   }
   function requireRoomConnected() {
     if (!room) { toast('먼저 방 코드를 넣고 방에 들어가 주세요.'); return false; }
@@ -3930,8 +3971,8 @@
         duration: isFinite(video.duration) ? round2(video.duration) : null,
         clockOffset: Math.round(clockOffset), clockErrMs: clockErrMs, refId: refId,
         playingSynced: playingSynced, sessionRel: round2(sessionRel),
-        sched: sched ? { startAtLocal: sched.startAtLocal, relPos: round2(sched.relPos), rate: sched.rate, offsetAtStart: round2(sched.offsetAtStart), fired: sched.fired } : null,
-        lastStart: lastStart, driftCount: driftCount,
+        sched: sched ? { startAtLocal: sched.startAtLocal, relPos: round2(sched.relPos), rate: sched.rate, offsetAtStart: round2(sched.offsetAtStart), fired: sched.fired, driftSeeks: sched.driftSeeks || 0, driftStartupSeeks: sched.driftStartupSeeks || 0, driftLastAt: sched.driftLastAt || 0 } : null,
+        lastStart: lastStart, driftCount: driftCount, videoSeeking: video.seeking, videoReadyState: video.readyState,
         memberTransfer: memberTransfer ? { state: memberTransfer.state, recv: memberTransfer.recv, size: memberTransfer.size, label: memberTransfer.label } : null,
         hostTransfers: (function () { var o = {}; hostTransfers.forEach(function (v, k) { o[k] = { partId: v.partId, state: v.state, sent: v.sent, size: v.size }; }); return o; })(),
         applyChip: applyChip.textContent, statusText: $('statusText').textContent,
